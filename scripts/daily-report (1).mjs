@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import Anthropic from '@anthropic-ai/sdk';
 import nodemailer from 'nodemailer';
 import webpush from 'web-push';
+import { mhWeekTable } from './mh-table.mjs';
 
 const require = createRequire(import.meta.url);
 const Core = require('./report-core.cjs');
@@ -65,9 +66,6 @@ function loadTemplates() {
     const html = fs.readFileSync('index.html', 'utf8');
     const m = html.match(/var T=(\{"FRM-[\s\S]*?\});\n(?:var NEWF|function)/);
     if (m) return JSON.parse(m[1].replace(/<\\\//g, '</'));
-    /* 포털 빌드가 양식의 글꼴·선 모양을 압축해 넣은 형태: var T=(function(S,o){...})([...],{...}); */
-    const i = html.indexOf('var T=(function(S,o)');
-    if (i >= 0) { const j = html.indexOf('\n', i); const T = new Function('return ' + html.slice(i + 6, j).replace(/;\s*$/, ''))(); if (T && T['FRM-014']) return T; }
   } catch (e) { log('일지 양식 읽기 실패 — 포털 데이터의 양식 사용', e.message); }
   return null;
 }
@@ -174,6 +172,15 @@ async function sendOne(kind, data, cfg, NF, TPL, now) {
   let rep = Core.report(data, NF, base);
   const ai = await aiSummary(cfg, rep.text, kind);
   if (ai) rep = { ...Core.report(data, NF, { ...base, ai }), ai };
+  /* 2026-11-30 일일 보고에 「실 인시생산성」 이번 주 표 (보고 항목에서 끌 수 있음) */
+  if (kind === 'daily' && !(cfg.sections && cfg.sections.mh === false)) {
+    const MH = await mhWeekTable(data, base.date, log);
+    if (MH.html) {
+      const i = rep.html.lastIndexOf('이 보고서는 업무포털'), j = i >= 0 ? rep.html.lastIndexOf('<div', i) : -1;
+      rep = { ...rep, html: j >= 0 ? rep.html.slice(0, j) + MH.html + rep.html.slice(j) : rep.html + MH.html };
+      log('인시생산성 표 포함 ·', MH.text);
+    }
+  }
   log(rep.title, '·', rep.summary, ai ? '· AI 요약 포함' : '');
   let m = { mail: 0 }, mailErr = '';
   try { m = await sendMail(cfg, rep); }
