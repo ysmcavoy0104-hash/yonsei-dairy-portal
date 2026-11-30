@@ -1403,7 +1403,7 @@ const App={
    ]},
    {id:'journal',t:'일지·결재',i:'\u270E',items:[
      {k:'#/journals',t:'일지 작성',i:'\u270E'},
-     {k:'#/approval',t:'전자결재',i:svgIcon.stamp,c:pend},
+     {k:'#/ap2',t:'결재함',i:svgIcon.stamp,c:pend},
      {k:'#/docs',t:'문서관리',i:svgIcon.doc},
    ]},
    {id:'ref',t:'자료·안전',i:svgIcon.file,items:[
@@ -15017,7 +15017,7 @@ App.render=function(){var p=(location.hash||'').split('?')[0];if(p===ROUTE){if(!
   try{this.buildSidebar();this.refreshChrome()}catch(e){}[].forEach.call(document.querySelectorAll('#sidebar a[href="#/approval"],#sidebar [data-r="#/approval"]'),function(a){a.classList.remove('on')});[].forEach.call(document.querySelectorAll('#sidebar a[href="'+ROUTE+'"],#sidebar [data-r="'+ROUTE+'"]'),function(a){a.classList.add('on')});return}
  return _r.apply(this,arguments)};
 var _nav=App.navItems;
-App.navItems=function(){var a=_nav.apply(this,arguments);try{if(!a.some(function(n){return n&&n.k===ROUTE})){var i=-1;a.forEach(function(n,k){if(n&&n.k==='#/approval')i=k});if(i>=0)a.splice(i+1,0,{k:ROUTE,t:'결재 검토 요약표',i:'📋'})}}catch(e){}return a};
+App.navItems=function(){var a=_nav.apply(this,arguments);try{if(!a.some(function(n){return n&&n.k===ROUTE})){var i=-1;a.forEach(function(n,k){if(n&&(n.k==='#/approval'||n.k==='#/ap2'))i=k});if(i>=0)a.splice(i+1,0,{k:ROUTE,t:'결재 검토 요약표',i:'📋'})}}catch(e){}return a};
 var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
 console.log('[확장 모듈 65] 결재 검토 요약표 로드 완료');
 })();
@@ -17505,7 +17505,7 @@ App.navItems=function(){
   {id:'oee',t:'OEE',i:'📈',items:[{k:'#/oee',t:'OEE 설비종합효율',i:'📈'}]},
   {id:'dash',t:'대시보드',i:'▦',items:[{k:'#/juice',t:'착즙 대시보드',i:'❖'},{k:'#/mix',t:'배합 대시보드',i:'⚗'},{k:'#/ster',t:'멸균 대시보드',i:'♨'},{k:'#/pack',t:'포장 대시보드',i:'▣'},{k:'#/delays',t:'지연 사유 대시보드',i:'⏱'}]},
   /* 2026-11-10 메뉴 정리: 일지(작성 · 문서함 · 결재) / 자료(보고서 · 지연·정비 · 설비 매뉴얼) / 부서톡 / AI 비서 */
-  {id:'journal',t:'일지',i:'✎',items:[{k:'#/journals',t:'일지 작성',i:'✎'},{k:'#/docs',t:'문서관리 (일지함)',i:'▤'},{k:'#/approval',t:'전자결재 (잠정 중단)',i:'⏸'}]},
+  {id:'journal',t:'일지',i:'✎',items:[{k:'#/journals',t:'일지 작성',i:'✎'},{k:'#/docs',t:'문서관리 (일지함)',i:'▤'},{k:'#/ap2',t:'결재함',i:'✉'}]},
   {id:'data',t:'자료',i:'📋',items:[{k:'#/reports',t:'업무 보고서함',i:'📋'},{k:'#/notebooklm',t:'설비 매뉴얼 AI (NotebookLM)',i:'✦',act:'NB.open()'}].concat(window.yumKPICan&&yumKPICan()?[{k:'#/notebooklm-set',t:'설비 매뉴얼 AI 연결 설정',i:'⚙',act:'NB.settings()'}]:[])},
   {id:'talk',t:'부서톡',i:'💬',items:[{k:'#/talk',t:'부서톡',i:'💬'}]},
   /* KPI · 인시 · 근태 (팀장 · 부문장 · 관리자만) */
@@ -17576,7 +17576,7 @@ function landing(){
  var menu=document.querySelector('#lnav .menu');if(!menu)return;
  if(!LM){var keep=document.createElement('div');keep.id='lnav-keep';keep.style.display='none';[].slice.call(menu.querySelectorAll('a[id]')).forEach(function(a){keep.appendChild(a)});menu.parentNode.appendChild(keep);LM=1}
  var sup=isSuper(),kc=!!(window.yumKPICan&&yumKPICan()),my=!!(window.yumMixYieldAllowed&&yumMixYieldAllowed()),sig=sup+'/'+kc+'/'+my,A=function(r,t){return '<a href="#'+r.slice(2)+'" onclick="lnavGo(\''+r+'\');return false" style="font-weight:700;color:#ffffff">'+t+'</a>'};
- var h=A('#/journals','일지')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):'')+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'');
+ var h=A('#/journals','일지')+A('#/ap2','결재함')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):'')+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'');
  if(menu.getAttribute('data-sig')!==sig){menu.innerHTML=h;menu.setAttribute('data-sig',sig)}
  /* 영역 카드 */
  var g=document.querySelector('#areas .ha-g');
@@ -24169,6 +24169,12 @@ function act(ids,ok,why){var u=me();if(!u)return;var n=0,toHead=0,toLead={},toW=
  Object.keys(toLead).forEach(function(id){notify([id],'결재 완료 — 인쇄해서 보관하세요',toLead[id].length+'건 · '+HEAD+' 부장 최종 결재',ROUTE+'?t=print','ap2-print')});
  Object.keys(toW).forEach(function(id){notify([id],'일지 반려 '+toW[id].length+'건',(why||'사유 없음')+' · 고쳐서 다시 저장하면 다시 올라갑니다',ROUTE+'?t=mine','ap2-rej')});
  try{U.toast((ok?'결재':'반려')+' '+n+'건 처리했습니다.','ok')}catch(e){}paint()}
+/* 수정 잠금: 결재함으로 넘어간 뒤(반려 제외)에는 팀장 이상만 */
+function boss(u){u=u||me();if(!u)return false;if(isSup(u)||isHead(u)||myLeadTeam(u)||u.role==='admin')return true;return /팀장|부문장|부장|공장장|본부장|임원|이사|상무|전무|대표/.test(String(u.title||'')+' '+String(u.pos||''))}
+function locked(d){return !!(d&&d.ap2&&d.ap2.stage!=='reject'&&!boss())}
+function deny(){try{U.toast('결재함으로 넘어간 일지는 팀장 이상만 수정할 수 있습니다. 고칠 곳이 있으면 팀장에게 반려를 요청하세요.','bad')}catch(e){}}
+function wrapEdit(){try{['inlineEdit','edit'].forEach(function(k){var f=Doc[k];if(typeof f!=='function'||f.__ap2)return;var g=function(id){var d=docs().filter(function(x){return x.id===id})[0];if(locked(d)){deny();return}return f.apply(this,arguments)};g.__ap2=1;Doc[k]=g})}catch(e){}}
+wrapEdit();setTimeout(wrapEdit,2000);setTimeout(wrapEdit,8000);
 function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u))return A.stage==='lead'||A.stage==='head';if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id;if(A.stage==='head')return isHead(u);return false}
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
 function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:A.lead.name,at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
@@ -24222,7 +24228,12 @@ function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u),hd=isHead(u),sp=
   '<div class="ap-flow"><span>작성자 저장</span><i>→</i><span>팀장 결재<small>가공1 황동호 · 가공2 정기영 · 포장1 유강선 · 포장2 임채범</small></span><i>→</i><span>부장 최종 결재<small>'+E(HEAD)+'</small></span><i>→</i><span>팀장 인쇄 · 보관</span></div>'+
   '<div class="ap-tabs">'+tabs.map(function(x){return '<button data-apt="'+x[0]+'"'+(x[0]===t?' class="on"':'')+'>'+x[1]+(x[2]?' <b>'+x[2]+'</b>':'')+'</button>'}).join('')+'</div>'+body+'</div>'}
 function paint(){if(!on())return;var M=document.getElementById('main');if(M)M.innerHTML=view();badge()}
-try{var _r=App.render;App.render=function(){var r=_r.apply(this,arguments);if(on()){try{route()}catch(e){}paint()}return r}}catch(e){}
+try{var _r=App.render;App.render=function(){var r=_r.apply(this,arguments);if(on()){try{route()}catch(e){}paint()}try{badge()}catch(e){}return r}}catch(e){}
+/* 2026-11-30 「전자결재」 없앰 → 일지 안 「결재함」 · 예전 주소(#/approval)로 오면 결재함으로 (임시 · 저장 문서함 tab=saved/temp 은 그대로) */
+try{var _r2=App.render;App.render=function(){var h=location.hash||'',p=h.split('?')[0];if(p==='#/approval'&&!/[?&]tab=(saved|temp)/.test(h)){try{history.replaceState(null,'',ROUTE)}catch(e){location.hash=ROUTE}}
+ /* 결재함으로 넘어간 일지는 팀장 이상만 수정 — 주소로 바로 들어와도 막음 */
+ var m=/^#\/doc-new\?(?:.*&)?edit=([^&]+)/.exec(location.hash||'');if(m){var d=docs().filter(function(x){return x.id===decodeURIComponent(m[1])})[0];if(d&&locked(d)){try{history.replaceState(null,'','#/doc/'+d.id)}catch(e){}deny()}}
+ if((location.hash||'').split('?')[0]===ROUTE)this.baseRoute='#/journals';return _r2.apply(this,arguments)}}catch(e){}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-apt],[data-apok],[data-apno],[data-appr]');if(!t)return;
   if(t.hasAttribute('data-apt')){S.t=t.getAttribute('data-apt');history.replaceState(null,'',ROUTE+'?t='+S.t);paint();return}
  var sec=t.closest('.ap-day'),picked=sec?[].slice.call(sec.querySelectorAll('.ap-ck:checked')).map(function(x){return x.value}):[];
