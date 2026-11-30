@@ -19046,8 +19046,16 @@ function signed(d){var s=d&&d.signs;if(!s)return false;return Object.keys(s).som
 /* 기준 시각 이전에 저장된 일지는 예전 규칙 그대로 「저장완료」 (서명·인쇄 규칙은 이후 새로 쓰는 일지부터) */
 var PH_CUT=Date.parse('2026-11-11T00:00:00+09:00');
 function legacy(d){var t=Date.parse(d.createdAt||d.savedAt||d.updatedAt||'');return isFinite(t)&&t<PH_CUT}
-function writing(d){if(!d)return false;if(d.status==='temp'||d.status==='draft')return true;
+function writing(d){if(!d)return false;if(d.closedAt&&d.status==='saved')return false;if(d.status==='temp'||d.status==='draft')return true;
  return d.status==='saved'&&!legacy(d)&&!signed(d)&&!d.printedAt}
+/* 2026-11-30 정리: 그저께 이전(어제 · 오늘 일지는 그대로) 「작성중」 · 최종 저장 안 된 일지 → 저장완료 (최고관리자 계정으로 한 번) */
+function closeOld(){try{var u=Auth.user();if(!u||u.role!=='superadmin'||!DB.data||!DB.data.docs)return false;DB.data._fixes=DB.data._fixes||{};if(DB.data._fixes.close1130)return true;
+ var t=new Date(Date.now()+9*3600e3-2*864e5).toISOString().slice(0,10),now=new Date().toISOString(),n=0;
+ var P2=function(n){return String(n).padStart(2,'0')},dayOf=function(d){var g=(d.data&&d.data.grid)||{},p=d.data&&d.data.pdate;if(p)return String(p).slice(0,10);if(g.dY&&g.dM&&g.dD)return g.dY+'-'+P2(+g.dM)+'-'+P2(+g.dD);var x=Date.parse(d.createdAt||'');return isNaN(x)?'':new Date(x+9*3600e3).toISOString().slice(0,10)};
+ DB.data.docs.forEach(function(d){if(!d||d.status==='deleted'||d.deleted)return;var day=dayOf(d);if(!day||day>t)return;if(!writing(d))return;d.status='saved';d.savedAt=d.savedAt||d.updatedAt||now;d.closedAt=now;d.updatedAt=now;n++});
+ DB.data._fixes.close1130=now+' · '+n+'건 · '+t+' 이전';try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}
+ try{U.toast(t.slice(5).replace('-','/')+' 이전 작성중 · 미저장 일지 '+n+'건을 저장완료로 바꿨습니다.','ok')}catch(e){}try{if(/docs|journals/.test(location.hash))App.render()}catch(e){}console.log('[일지 정리] 저장완료로',n);return true}catch(e){console.warn('[일지 정리]',e);return false}}
+window.yumCloseOld=closeOld;var kc=0,ivc=setInterval(function(){kc++;if(kc<4)return;if(closeOld()||kc>120)clearInterval(ivc)},5000);
 window.yumDocWriting=writing;
 try{docStatusLabel.temp='작성중'}catch(e){}
 function withPhase(fn){return function(){var all=DB.data.docs,sv=DB.save,out;
