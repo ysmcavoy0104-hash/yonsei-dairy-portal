@@ -22739,7 +22739,7 @@ function bar(){var M=document.getElementById('main'),app=document.getElementById
  var sec=curSec(),old=M.querySelector(':scope > .yum-nb');
  [].forEach.call(document.querySelectorAll('#page-app .sb2-sec'),function(s){s.classList.toggle('nf-cur',s===sec)});
  if(!sec){if(old)old.remove();document.documentElement.classList.remove('nf-on');return}
- var L=items(sec),sid=sec.getAttribute('data-sid');if(sid==='plan'||L.length<2){if(old)old.remove();document.documentElement.classList.remove('nf-on');return}
+ var L=items(sec),sid=sec.getAttribute('data-sid');if(sid==='plan'||L.length<2||base(hash())==='#/mh'){   /* 2026-11-30 인시 · 근태 · 노무비: 위쪽 팀 버튼 줄 없앰 (한 페이지) */if(old)old.remove();document.documentElement.classList.remove('nf-on');return}
  var h=hash(),b=base(h),on=-1;L.forEach(function(n,i){var k;try{k=decodeURIComponent(n.k)}catch(e){k=n.k}if(on<0&&k===h)on=i});if(on<0)L.forEach(function(n,i){if(on<0&&base(n.k)===b)on=i});
  var sig=sid+'|'+on+'|'+L.map(function(n){return n.k}).join(',');document.documentElement.classList.add('nf-on');
  var rib=M.querySelector(':scope > .sec-rib');function placed(x){return rib?rib.nextElementSibling===x:M.firstElementChild===x}
@@ -23498,7 +23498,7 @@ function dash(x){var ym=addD(today(),-1).slice(0,7),mo=+ym.slice(5),M=monthStat(
  var p1=pv(M.pr1,M.h1),p2=pv(M.pr2,M.h2),ps=pv(M.prs,M.hs1+M.hs2);
  var TT=['가공1팀','가공2팀','포장1팀','포장2팀'].map(function(k){var o={k:k,h:0,ot:0,ng:0,n:0};for(var d=1;d<=M.last;d++){var r=day(x,k,ym+'-'+pad(d));if(r.H){o.h+=r.H;o.n+=r.n||0;o.ot+=r.v.ot||0;o.ng+=r.v.ng||0}}return o}),th=TT.reduce(function(a,o){return a+o.h},0),tot=TT.reduce(function(a,o){return a+o.ot},0),tng=TT.reduce(function(a,o){return a+o.ng},0);
  var card=function(lb,v,u,sub,cls){return '<div class="mh3-c '+(cls||'')+'"><small>'+lb+'</small><b>'+v+'<em>'+u+'</em></b><span>'+sub+'</span></div>'};
- var h='<div class="mh3">';   /* 2026-11-30 제목 · 안내 문구 없앰 */
+ var h='<div class="mh3"><div class="mh3-hd"><div class="mh3-eb">MAN-HOUR · 부문 통합</div><h1>인시 · 근태 · 노무비 한눈에</h1><p>'+mo+'월 1일 ~ '+M.last+'일 · 가공 → 포장 → 주간 표 순서</p></div>';
  var PM=pkMonth(x,ym),PL=months().map(function(z){return pkMonth(x,z)}),pp=pv(PM.qs,PM.hs);
  var blk=function(cls,eb,ti,sub){return '<div class="mh3-bk '+cls+'"><div class="mh3-bh"><span class="mh3-bt">'+eb+'</span><h2>'+ti+'</h2><span class="mh3-rg">'+sub+'</span></div>'};
  /* ① 가공 */
@@ -23520,7 +23520,7 @@ function dash(x){var ym=addD(today(),-1).slice(0,7),mo=+ym.slice(5),M=monthStat(
  /* ③ 2026-11-30 「투입 인시 · 노무비」 대신 가공팀 · 포장팀 주간 표 (한 페이지에서 보기) */
  var wmon=ST.wk||monday(today()),WA=actRows(x,wmon);
  h+=blk('gk','가공','가공팀 주간 실 인시생산성',wkLabel(wmon)+' · 「일별 입력」에서 자동');
- h+='<section class="mh3-s"><div class="mh3-sh"><h2>&lt;'+wkLabel(wmon)+' 실 인시생산성&gt;</h2>'+wnav('act')+'</div>'+wtable(WA,false,'act')+'<p class="mh3-n">파란 숫자 = 목표 '+f0(TARGET)+' 이상 · 빨간 숫자 = 미달 · 고치기는 위쪽 「가공1팀」 · 「가공2팀」 버튼</p></section></div>';
+ h+='<section class="mh3-s"><div class="mh3-sh"><h2>&lt;'+wkLabel(wmon)+' 실 인시생산성&gt;</h2>'+wnav('act')+'</div>'+wtable(WA,false,'act')+'<p class="mh3-n">파란 숫자 = 목표 '+f0(TARGET)+' 이상 · 빨간 숫자 = 미달 · 고치기는 맨 아래 「팀별 입력 · 수정」</p></section></div>';
  h+=blk('pk','포장','포장팀 주간 실 인시생산성',wkLabel(wmon)+' · 포장 전체 수량 ÷ 투입시간');
  (function(){var R=[],S={q:0,h1:0,h2:0,n1:0,n2:0},cl=function(v){return v==null?'':v>=PKT?'ok':'lo'};
   for(var i=0;i<7;i++){var ds=addD(wmon,i),a=day(x,'포장1팀',ds),b=day(x,'포장2팀',ds),q=pkProd(ds).v;R.push({ds:ds,q:q,h1:a.H,h2:b.H,n1:a.n,n2:b.n});if(q&&(a.H||b.H))S.q+=q;if(a.H)S.h1+=a.H;if(b.H)S.h2+=b.H;if(a.n)S.n1+=a.n;if(b.n)S.n2+=b.n}
@@ -23529,8 +23529,8 @@ function dash(x){var ym=addD(today(),-1).slice(0,7),mo=+ym.slice(5),M=monthStat(
    '<tr><th>투입시간(h)</th><th>인시생산성(개/h)</th><th>투입시간(h)</th><th>인시생산성(개/h)</th><th>투입시간(h)</th><th>인시생산성(개/h)</th><th>(1,2팀)</th><th>1팀</th><th>2팀</th></tr></thead><tbody>'+
    R.map(function(r){var d=new Date(r.ds+'T00:00:00'),H=hs(r),P=pv(r.q,H);return '<tr'+(r.ds===today()?' class="td"':'')+'><td class="dt">'+(+r.ds.slice(5,7))+'월 '+(+r.ds.slice(8))+'일</td><td class="dw'+(d.getDay()===0?' sun':d.getDay()===6?' sat':'')+'">'+WD[d.getDay()]+'</td><td>'+(r.q?f0(r.q):'')+'</td><td>'+(r.h1==null?'':f1(r.h1))+'</td><td>'+f0(pv(r.q,r.h1))+'</td><td>'+(r.h2==null?'':f1(r.h2))+'</td><td>'+f0(pv(r.q,r.h2))+'</td><td>'+(H==null?'':f1(H))+'</td><td class="sum '+cl(P)+'"><b>'+f0(P)+'</b></td><td>'+(nn(r)==null?'':fx(nn(r)))+'</td><td>'+(r.n1==null?'':fx(r.n1))+'</td><td>'+(r.n2==null?'':fx(r.n2))+'</td></tr>'}).join('')+
    '</tbody><tfoot><tr><td colspan="2">주 합계</td><td>'+f0(S.q)+'</td><td>'+f1(S.h1)+'</td><td>'+f0(pv(S.q,S.h1))+'</td><td>'+f1(S.h2)+'</td><td>'+f0(pv(S.q,S.h2))+'</td><td>'+f1(S.h1+S.h2)+'</td><td class="sum '+cl(pv(S.q,S.h1+S.h2))+'"><b>'+f0(pv(S.q,S.h1+S.h2))+'</b></td><td>'+fx(S.n1+S.n2)+'</td><td>'+fx(S.n1)+'</td><td>'+fx(S.n2)+'</td></tr></tfoot></table></div>'+
-   '<p class="mh3-n">생산수량은 포장 전체(A~F호기) · 합계 인시생산성 목표 '+f0(PKT)+'개/h (파랑 = 이상 · 빨강 = 미달) · 고치기는 위쪽 「포장1팀」 · 「포장2팀」 버튼</p></section></div>'})();
- h+='<p class="mh3-old"><a href="#/mh?old=1">예전 상세 화면 (사람별 근태 · 노무비 단가) ›</a></p></div>';return h}
+   '<p class="mh3-n">생산수량은 포장 전체(A~F호기) · 합계 인시생산성 목표 '+f0(PKT)+'개/h (파랑 = 이상 · 빨강 = 미달) · 고치기는 맨 아래 「팀별 입력 · 수정」</p></section></div>'})();
+ h+='<p class="mh3-old" style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center"><span style="margin-right:auto;color:#64748B">팀별 입력 · 수정: '+['가공1팀','가공2팀','포장1팀','포장2팀'].map(function(k){return '<a href="#/mh?t='+encodeURIComponent(k)+'">'+k+'</a>'}).join(' · ')+'</span><a href="#/mh?old=1">예전 상세 화면 (사람별 근태 · 노무비 단가) ›</a></p></div>';return h}
 function view(){var x=X(),K=hteam(),ed=canEdit();
  if(K==='부문')return dash(x);
  var pk=/^포장/.test(K);ST.tm=K;
