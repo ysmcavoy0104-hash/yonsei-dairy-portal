@@ -24111,5 +24111,154 @@ window.yumWp1130b=run2;var t2=setInterval(function(){try{if(run2())clearInterval
 window.yumWp1130=run;var t=setInterval(function(){try{if(run())clearInterval(t)}catch(e){console.warn('[6주차 시간]',e);clearInterval(t)}},5000);
 })();
 </script>
+<script>
+/* 2026-11-30 일지 결재 간소화 (#/ap2 결재함)
+   · 일지를 저장하면 작성자 소속팀 팀장에게 결재가 올라감 — 가공1팀 황동호 · 가공2팀 정기영 · 포장1팀 유강선 · 포장2팀 임채범
+   · 팀장 결재 → 이국진 부장 최종 결재 → 팀장에게 「인쇄해서 보관하세요」 알림 · 하루 단위로 모아 일괄 인쇄
+   · 반려하면 작성자에게 알림 · 고쳐서 다시 저장하면 처음부터 다시 올라감
+   · 일지 누락: 최근 2주 그 팀(또는 그 사람)이 일한 날 거의 매일 쓰던 일지가 없으면 — 16시 이후엔 오늘, 낮 12시 전엔 어제 — 작성자 · 팀장에게 알림
+   · 이 기능을 켠 뒤(처음 연 때) 저장한 일지부터 적용 · 예전 일지는 그대로 */
+(function(){'use strict';if(window.__YUM_AP2__)return;window.__YUM_AP2__=1;
+var ROUTE='#/ap2',LEADS={'가공1팀':'황동호','가공2팀':'정기영','포장1팀':'유강선','포장2팀':'임채범'},HEAD='이국진',HEAD_EMP='ys19981104',TEAMS=['가공1팀','가공2팀','포장1팀','포장2팀'];
+function E(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function me(){try{return Auth.user()}catch(e){return null}}
+function K(n){return String(n||'').replace(/\s+/g,'')}
+function kst(o){return new Date(Date.now()+9*3600e3+(o||0)*864e5).toISOString().slice(0,10)}
+function kh(){return new Date(Date.now()+9*3600e3).getUTCHours()}
+function nowIso(){return new Date().toISOString()}
+function users(){return (DB.data&&DB.data.users)||[]}
+function userByName(n){return users().filter(function(u){return u&&u.status!=='deleted'&&K(u.name)===K(n)})[0]||null}
+function headUser(){return users().filter(function(u){return u&&(String(u.empNo||'').toLowerCase()===HEAD_EMP)})[0]||userByName(HEAD)}
+function forms(){return (DB.data&&DB.data.forms)||[]}
+function formOf(d){return forms().filter(function(f){return f.id===d.formId})[0]||{}}
+function cfg(){var c=DB.data.ap2Cfg=DB.data.ap2Cfg||{};if(!c.start)c.start=nowIso();return c}
+function pad(n){return String(n).padStart(2,'0')}
+function dayOf(d){var g=(d.data&&d.data.grid)||{},p=d.data&&d.data.pdate;if(p)return String(p).slice(0,10);if(g.dY&&g.dM&&g.dD)return g.dY+'-'+pad(+g.dM)+'-'+pad(+g.dD);var x=Date.parse(d.createdAt||'');return isNaN(x)?'':new Date(x+9*3600e3).toISOString().slice(0,10)}
+function md(ds){return (+ds.slice(5,7))+'/'+(+ds.slice(8))+' ('+'일월화수목금토'[new Date(ds+'T00:00:00Z').getUTCDay()]+')'}
+/* 팀: 작성자 소속팀 → 없으면 양식 팀(멸균 → 가공1팀 · 착즙 · 배합 → 가공2팀) */
+function teamOfUser(u){if(!u)return '';var t=String(u.team||'')+' '+String(u.deptName||'');if(/가공\s*1/.test(t))return '가공1팀';if(/가공\s*2/.test(t))return '가공2팀';if(/포장\s*2/.test(t))return '포장2팀';if(/포장\s*1/.test(t))return '포장1팀';
+ for(var k in LEADS)if(K(LEADS[k])===K(u.name))return k;return ''}
+function teamOfDoc(d){var a=users().filter(function(u){return u.id===d.authorId})[0],t=teamOfUser(a);if(t)return t;var f=formOf(d),j=String(f.jteam||'');if(/멸균/.test(j))return '가공1팀';if(/착즙|배합/.test(j))return '가공2팀';if(/포장/.test(j))return /2/.test(String((a||{}).team||''))?'포장2팀':'포장1팀';return ''}
+function myLeadTeam(u){u=u||me();if(!u)return '';for(var k in LEADS)if(K(LEADS[k])===K(u.name))return k;return ''}
+function isHead(u){u=u||me();if(!u)return false;var h=headUser();return !!(h&&h.id===u.id)||K(u.name)===K(HEAD)}
+function isSup(u){u=u||me();return !!(u&&(u.role==='superadmin'||u.super))}
+function live(d){return d&&d.status!=='deleted'&&!d.deleted}
+function docs(){return ((DB.data&&DB.data.docs)||[]).filter(live)}
+function save(){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}}
+function notify(to,title,body,url,tag){try{if(window.yumNotify&&to&&to.length)yumNotify(to,{title:title,body:body,url:url||ROUTE,tag:tag||'ap2'},'appr')}catch(e){}}
+/* ───── 올리기: 저장된 일지 → 팀장 결재 대기 ───── */
+function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;var c=cfg(),st=c.start,ch=0,toLead={};
+ var sd=new Date(Date.parse(st)+9*3600e3-864e5).toISOString().slice(0,10);
+ DB.data.docs.forEach(function(d){if(!live(d)||d.status!=='saved')return;var A=d.ap2;
+  if(A){if(!(A.stage==='reject'&&String(d.updatedAt||'')>String(A.rejAt||'')))return}   /* 반려 뒤 다시 저장하면 다시 올림 */
+  else{var t=String(d.savedAt||d.createdAt||'');if(t<st)return;var dd=dayOf(d);if(dd&&dd<sd)return}   /* 켠 뒤 저장한 · 날짜가 어제 이후인 일지만 (예전 일지 · 가져온 일지 제외) */   /* 반려 뒤 다시 저장하면 다시 올림 */
+  var team=teamOfDoc(d),ln=LEADS[team],L=ln?userByName(ln):null,H=headUser(),au=users().filter(function(x){return x.id===d.authorId})[0];
+  A=d.ap2={team:team||'',at:nowIso(),lead:{uid:L?L.id:'',name:ln||'',st:'wait'},head:{uid:H?H.id:'',name:H?H.name:HEAD,st:'wait'},stage:'lead',hist:(A&&A.hist||[]).concat([{t:nowIso(),a:'올림',by:(au||{}).name||''}])};
+  if(!L||(au&&L&&au.id===L.id)){A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.stage='head'}   /* 팀장이 쓴 일지 · 팀 미지정 → 바로 부장 */
+  if(au&&H&&au.id===H.id){A.head.st='ok';A.head.at=nowIso();A.stage='done'}
+  d.updatedAt=d.updatedAt||nowIso();ch++;if(A.stage==='lead'&&L)(toLead[L.id]=toLead[L.id]||[]).push(d)});
+ if(ch){save();Object.keys(toLead).forEach(function(id){var L=toLead[id];notify([id],'결재 요청 '+L.length+'건',L.map(function(d){return formOf(d).name||d.title||''}).slice(0,3).join(' · '),ROUTE,'ap2-lead')})}}
+/* ───── 결재 · 반려 ───── */
+function act(ids,ok,why){var u=me();if(!u)return;var n=0,toHead=0,toLead={},toW={};
+ ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!d||!d.ap2)return;var A=d.ap2,step=A.stage==='lead'?A.lead:A.stage==='head'?A.head:null;if(!step)return;
+  if(!can(d,u))return;step.st=ok?'ok':'reject';step.at=nowIso();step.by=u.name+(step.uid&&step.uid!==u.id?' (대리)':'');if(!ok){step.why=why||'';A.stage='reject';A.rejAt=nowIso();(toW[d.authorId]=toW[d.authorId]||[]).push(d)}
+  else if(A.stage==='lead'){A.stage='head';toHead++}else{A.stage='done';A.doneAt=nowIso();if(A.lead.uid)(toLead[A.lead.uid]=toLead[A.lead.uid]||[]).push(d)}
+  A.hist=(A.hist||[]).concat([{t:nowIso(),a:ok?'결재':'반려'+(why?' · '+why:''),by:u.name}]);d.updatedAt=nowIso();n++});
+ if(!n){try{U.toast('결재할 일지가 없습니다.','bad')}catch(e){}return}
+ save();var H=headUser();if(toHead&&H)notify([H.id],'최종 결재 요청 '+toHead+'건',u.name+' 팀장 결재 완료',ROUTE,'ap2-head');
+ Object.keys(toLead).forEach(function(id){notify([id],'결재 완료 — 인쇄해서 보관하세요',toLead[id].length+'건 · '+HEAD+' 부장 최종 결재',ROUTE+'?t=print','ap2-print')});
+ Object.keys(toW).forEach(function(id){notify([id],'일지 반려 '+toW[id].length+'건',(why||'사유 없음')+' · 고쳐서 다시 저장하면 다시 올라갑니다',ROUTE+'?t=mine','ap2-rej')});
+ try{U.toast((ok?'결재':'반려')+' '+n+'건 처리했습니다.','ok')}catch(e){}paint()}
+function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u))return A.stage==='lead'||A.stage==='head';if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id;if(A.stage==='head')return isHead(u);return false}
+/* ───── 일괄 인쇄 (하루 · 팀) ───── */
+function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:A.lead.name,at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
+function batchPrint(ids){var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
+ L.forEach(function(d){var f=formOf(d);if(!f.wtpl||!window.yumWordHTMLTpl){skip.push(d);return}var html='';try{html=yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)})}catch(e){skip.push(d);return}pages.push({h:html,land:!(f.wtpl&&f.wtpl.land===0)})});
+ if(!pages.length){try{U.toast('인쇄할 수 있는 일지가 없습니다.','bad')}catch(e){}return}
+ var w=window.open('','_blank');if(!w){try{U.toast('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.','bad')}catch(e){}return}
+ var out='<!doctype html><html><head><meta charset="utf-8"><title>일괄 인쇄 '+pages.length+'건</title><style>@page port{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}html,body{margin:0;padding:0;background:#fff}.pg{break-after:page;page-break-after:always;overflow:hidden}.pg:last-child{break-after:auto;page-break-after:auto}.pg.p{page:port;width:210mm;height:296mm}.pg.l{page:land;width:297mm;height:209mm}.pg iframe{border:0;width:100%;height:100%;display:block}</style></head><body>'+
+  pages.map(function(p,i){return '<div class="pg '+(p.land?'l':'p')+'"><iframe id="f'+i+'"></iframe></div>'}).join('')+'</body></html>';
+ w.document.open();w.document.write(out);w.document.close();var left=pages.length;
+ pages.forEach(function(p,i){var fr=w.document.getElementById('f'+i);fr.onload=function(){if(--left===0)setTimeout(function(){try{w.focus();w.print()}catch(e){}},700)};fr.srcdoc=p.h});
+ var at=nowIso();L.forEach(function(d){if(skip.indexOf(d)>=0)return;if(d.ap2){d.ap2.printedAt=at;d.ap2.printedBy=(me()||{}).name||''}d.printedAt=d.printedAt||at;d.updatedAt=at});save();
+ if(skip.length)try{U.toast('양식 원본이 없는 일지 '+skip.length+'건은 따로 열어 인쇄해 주세요.','')}catch(e){}setTimeout(paint,300)}
+/* ───── 일지 누락 ───── */
+function habit(){var to=kst(-1),from=kst(-14),byT={},byU={};docs().forEach(function(d){var ds=dayOf(d);if(!ds||ds<from||ds>to)return;var t=teamOfDoc(d);if(t){var o=byT[t]=byT[t]||{days:{},f:{}};o.days[ds]=1;(o.f[d.formId]=o.f[d.formId]||{})[ds]=1}
+  var a=d.authorId;if(a){var p=byU[a]=byU[a]||{days:{},f:{}};p.days[ds]=1;(p.f[d.formId]=p.f[d.formId]||{})[ds]=1}});return {T:byT,U:byU}}
+function missFor(H,ds){var out={T:{},U:{}},on={};docs().forEach(function(d){if(dayOf(d)!==ds)return;var t=teamOfDoc(d);(on[t]=on[t]||{})[d.formId]=1;(on['u:'+d.authorId]=on['u:'+d.authorId]||{})[d.formId]=1});
+ var need=function(o,minD,ratio){var nd=Object.keys(o.days).length;if(nd<minD)return [];return Object.keys(o.f).filter(function(fid){return Object.keys(o.f[fid]).length>=Math.max(minD,Math.ceil(nd*ratio))})};
+ Object.keys(H.T).forEach(function(t){if(!on[t])return;/* 그날 그 팀이 일한 날만 */var L=need(H.T[t],4,0.6).filter(function(fid){return !on[t][fid]});if(L.length)out.T[t]=L});
+ Object.keys(H.U).forEach(function(uid){if(!on['u:'+uid])return;var L=need(H.U[uid],3,0.6).filter(function(fid){return !(on['u:'+uid]||{})[fid]});if(L.length)out.U[uid]=L});return out}
+function checkDay(){var h=kh();return h>=16?kst(0):h<12?kst(-1):null}
+function fname(fid){var f=forms().filter(function(x){return x.id===fid})[0];return f?(f.name||f.code):fid}
+/* ───── 화면 ───── */
+var S={t:'wait'};
+function on(){return (location.hash||'').split('?')[0]===ROUTE}
+function tabQ(){var m=/[?&]t=([a-z]+)/.exec(location.hash||'');return m?m[1]:''}
+function lists(){var u=me(),lt=myLeadTeam(u),hd=isHead(u),sp=isSup(u),D=docs().filter(function(d){return d.ap2});
+ return {wait:D.filter(function(d){return can(d,u)&&(sp||!hd||d.ap2.stage==='head'||K(d.ap2.lead.name)===K(u.name))}),
+  print:D.filter(function(d){return d.ap2.stage==='done'&&!d.ap2.printedAt&&(sp||hd||d.ap2.team===lt)}),
+  printed:D.filter(function(d){return d.ap2.stage==='done'&&d.ap2.printedAt&&(sp||hd||d.ap2.team===lt)}),
+  mine:D.filter(function(d){return d.authorId===(u||{}).id}),
+  team:D.filter(function(d){return sp||hd||d.ap2.team===lt})}}
+function grp(L){var G={};L.forEach(function(d){var k=dayOf(d)||'-';(G[k]=G[k]||[]).push(d)});return Object.keys(G).sort().reverse().map(function(k){return [k,G[k]]})}
+function stTxt(A){return A.stage==='lead'?'팀장 결재 대기 ('+E(A.lead.name)+')':A.stage==='head'?'부장 결재 대기 ('+E(A.head.name)+')':A.stage==='done'?(A.printedAt?'완료 · 인쇄함':'완료 · 인쇄 대기'):A.stage==='reject'?'반려'+(A.lead.why||A.head.why?' · '+E(A.lead.why||A.head.why):''):''}
+function row(d,sel){var f=formOf(d),au=users().filter(function(x){return x.id===d.authorId})[0];return '<tr>'+(sel?'<td><input type="checkbox" class="ap-ck" value="'+d.id+'" checked></td>':'')+'<td><b>'+E(f.name||d.title||'')+'</b><small>'+E(f.code||'')+'</small></td><td>'+E(d.ap2.team||'팀 미지정')+'</td><td>'+E((au||{}).name||'')+'</td><td class="ap-st s-'+d.ap2.stage+'">'+stTxt(d.ap2)+'</td><td><a href="#/doc/'+d.id+'">열기</a></td></tr>'}
+function block(L,mode){if(!L.length)return '<div class="ap-none">'+({wait:'결재할 일지가 없습니다.',print:'인쇄할 일지가 없습니다.',mine:'올린 일지가 없습니다.',team:'일지가 없습니다.',printed:'인쇄한 일지가 없습니다.'}[mode]||'없음')+'</div>';
+ return grp(L).map(function(g){var ids=g[1].map(function(d){return d.id}).join(','),sel=mode==='wait'||mode==='print';
+  var btn=mode==='wait'?'<button class="ap-b ok" data-apok="'+ids+'">이 날 '+g[1].length+'건 일괄 결재</button><button class="ap-b no" data-apno="'+ids+'">고른 것 반려</button>':mode==='print'?'<button class="ap-b pr" data-appr="'+ids+'">🖨 이 날 '+g[1].length+'건 일괄 인쇄</button>':'';
+  return '<section class="ap-day"><div class="ap-dh"><b>'+md(g[0])+'</b><span>'+g[1].length+'건</span>'+btn+'</div><table class="ap-t"><thead><tr>'+(sel?'<th></th>':'')+'<th>일지</th><th>팀</th><th>작성자</th><th>상태</th><th></th></tr></thead><tbody>'+g[1].map(function(d){return row(d,sel)}).join('')+'</tbody></table></section>'}).join('')}
+function missHtml(){var u=me(),lt=myLeadTeam(u),hd=isHead(u)||isSup(u),H=habit(),out='';[kst(0),kst(-1)].forEach(function(ds){var M=missFor(H,ds),L=[];
+  if(M.U[(u||{}).id])L.push('<li><b>내 일지</b> · '+M.U[u.id].map(function(f){return E(fname(f))}).join(', ')+'</li>');
+  Object.keys(M.T).forEach(function(t){if(hd||t===lt)L.push('<li><b>'+E(t)+'</b> · '+M.T[t].map(function(f){return E(fname(f))}).join(', ')+'</li>')});
+  out+='<section class="ap-day"><div class="ap-dh"><b>'+md(ds)+(ds===kst(0)?' · 오늘':' · 어제')+'</b><span>'+(L.length?'누락 의심 '+L.length:'누락 없음')+'</span></div>'+(L.length?'<ul class="ap-ms">'+L.join('')+'</ul>':'')+'</section>'});
+ return out+'<p class="ap-n">누락 기준: 최근 2주 동안 그 팀(또는 그 사람)이 일지를 쓴 날의 60% 이상 쓰던 일지가, 일지를 쓴 날 빠졌으면 누락으로 봅니다 · 오늘은 아직 작성 중일 수 있습니다</p>'}
+function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u),hd=isHead(u),sp=isSup(u),Lx=lists(),t=tabQ()||S.t;
+ var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp}).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
+ if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
+ var who=sp?'최고관리자 (모든 팀 · 대리 결재 가능)':hd?'부장 · 최종 결재':lt?lt+' 팀장 · 1차 결재':'작성자';
+ var body=t==='miss'?missHtml():block(t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,t);
+ return '<div class="ap"><div class="ap-hd"><h1>결재함</h1><span>'+E(u.name)+' · '+who+'</span></div>'+
+  '<div class="ap-flow"><span>작성자 저장</span><i>→</i><span>팀장 결재<small>가공1 황동호 · 가공2 정기영 · 포장1 유강선 · 포장2 임채범</small></span><i>→</i><span>부장 최종 결재<small>'+E(HEAD)+'</small></span><i>→</i><span>팀장 인쇄 · 보관</span></div>'+
+  '<div class="ap-tabs">'+tabs.map(function(x){return '<button data-apt="'+x[0]+'"'+(x[0]===t?' class="on"':'')+'>'+x[1]+(x[2]?' <b>'+x[2]+'</b>':'')+'</button>'}).join('')+'</div>'+body+'</div>'}
+function paint(){if(!on())return;var M=document.getElementById('main');if(M)M.innerHTML=view();badge()}
+try{var _r=App.render;App.render=function(){var r=_r.apply(this,arguments);if(on()){try{route()}catch(e){}paint()}return r}}catch(e){}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-apt],[data-apok],[data-apno],[data-appr]');if(!t)return;
+  if(t.hasAttribute('data-apt')){S.t=t.getAttribute('data-apt');history.replaceState(null,'',ROUTE+'?t='+S.t);paint();return}
+ var sec=t.closest('.ap-day'),picked=sec?[].slice.call(sec.querySelectorAll('.ap-ck:checked')).map(function(x){return x.value}):[];
+ if(t.hasAttribute('data-apok')){if(!picked.length)return;if(!confirm(picked.length+'건을 결재할까요?'))return;act(picked,true);return}
+ if(t.hasAttribute('data-apno')){if(!picked.length)return;var why=prompt('반려 사유 ('+picked.length+'건)','');if(why==null)return;act(picked,false,why);return}
+ if(t.hasAttribute('data-appr')){if(!picked.length)return;batchPrint(picked)}});
+/* ───── 알림 (포털 안) ───── */
+function badge(){var u=me();if(!u)return;var Lx=lists(),n=Lx.wait.length+Lx.print.length+Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length;
+ /* 위쪽 ✉ 「내 결재함」 단추 → 새 결재함 · 숫자 = 결재 대기 + 인쇄 대기 + 반려 */
+ var b=document.querySelector('.topbar button[title="내 결재함"],.topbar button[data-ap2]');if(b){if(!b.getAttribute('data-ap2')){b.setAttribute('data-ap2','1');b.title='결재함 (결재 · 인쇄 · 누락)';b.onclick=function(){App.go(ROUTE)}}
+  var dt=b.querySelector('.dot')||document.getElementById('tb-appr');if(dt){dt.textContent=n;dt.style.display=n?'':'none'}}}
+var SAID={};
+function remind(){var u=me();if(!u||!window.U)return;var Lx=lists(),day=kst(0),msgs=[];
+ if(Lx.wait.length&&!SAID['w'+day]){SAID['w'+day]=1;msgs.push('결재할 일지 '+Lx.wait.length+'건이 있습니다.')}
+ if(Lx.print.length&&!SAID['p'+day]&&(myLeadTeam(u)||isSup(u))){SAID['p'+day]=1;msgs.push('최종 결재가 끝난 일지 '+Lx.print.length+'건 — 인쇄해서 보관하세요.')}
+ var rj=Lx.mine.filter(function(d){return d.ap2.stage==='reject'});if(rj.length&&!SAID['r'+day]){SAID['r'+day]=1;msgs.push('반려된 일지 '+rj.length+'건 — 고쳐서 다시 저장해 주세요.')}
+ var cd=checkDay();if(cd&&!SAID['m'+cd+((kh()/4)|0)]){var M=missFor(habit(),cd),lt=myLeadTeam(u),mine=M.U[u.id]||[],tm=lt?M.T[lt]||[]:[];
+  if(mine.length||tm.length){SAID['m'+cd+((kh()/4)|0)]=1;msgs.push((cd===kst(0)?'오늘':'어제')+' 일지 누락 — '+(mine.length?'내 일지 '+mine.map(fname).slice(0,3).join(', '):'')+(tm.length?(mine.length?' · ':'')+lt+' '+tm.map(fname).slice(0,3).join(', '):''))}}
+ if(msgs.length)try{U.toast(msgs.join(' / ')+' (결재함에서 확인)','')}catch(e){}}
+/* 인쇄 칸 결재란: 팀장 = 검토, 부장 = 승인 */
+function wrapSigns(){var w=window.yumWordSigns;if(w&&w.__ap2)return;var g=function(d){var s={};try{if(w)s=w.apply(this,arguments)||{}}catch(e){}if(d&&d.ap2){var A=d.ap2;s=Object.assign({},s);if(A.lead&&A.lead.st==='ok'&&!A.lead.auto)s.review={name:A.lead.name,at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return s};g.__ap2=1;window.yumWordSigns=g}
+var st=document.createElement('style');st.textContent=
+'.ap{max-width:1180px}.ap-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}.ap-hd h1{margin:0;font-size:24px}.ap-hd span{color:#64748B;font-size:13px}'+
+'.ap-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}.ap-flow span{background:#fff;border:1px solid #E2E8F0;border-radius:9px;padding:5px 10px;font-weight:700}.ap-flow small{display:block;font-weight:500;color:#64748B;font-size:11px}.ap-flow i{font-style:normal;color:#94A3B8}'+
+'.ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.ap-tabs button{border:1px solid #DCE3EE;background:#fff;border-radius:10px;padding:8px 14px;font:700 13.5px inherit;cursor:pointer}.ap-tabs button.on{background:#0F172A;color:#fff;border-color:#0F172A}.ap-tabs b{background:#EF4444;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:12px}'+
+'.ap-day{background:#fff;border:1px solid #E5E9F2;border-radius:14px;padding:12px 14px;margin-bottom:10px}.ap-dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.ap-dh b{font-size:15.5px}.ap-dh span{color:#64748B;font-size:12.5px;margin-right:auto}'+
+'.ap-b{border:0;border-radius:9px;padding:7px 13px;font:800 13px inherit;cursor:pointer}.ap-b.ok{background:#16A34A;color:#fff}.ap-b.no{background:#FEE2E2;color:#B91C1C}.ap-b.pr{background:#1D4ED8;color:#fff}'+
+'.ap-t{width:100%;border-collapse:collapse;font-size:13px}.ap-t th{background:#F8FAFC;color:#475569;text-align:left;padding:6px 8px;border-bottom:1px solid #E2E8F0}.ap-t td{padding:7px 8px;border-bottom:1px solid #F1F5F9}.ap-t small{display:block;color:#94A3B8;font-size:11px}.ap-t a{color:#1D4ED8;font-weight:700}'+
+'.ap-st{font-weight:700}.ap-st.s-lead,.ap-st.s-head{color:#B45309}.ap-st.s-done{color:#15803D}.ap-st.s-reject{color:#B91C1C}.ap-none{background:#fff;border:1px dashed #CBD5E1;border-radius:12px;padding:22px;text-align:center;color:#64748B}'+
+'.ap-ms{margin:0;padding-left:18px;font-size:13.5px;line-height:1.8}.ap-n{font-size:12px;color:#64748B}'+
+'.ap-nb{display:inline-flex;align-items:center;gap:4px;margin-right:10px;padding:6px 11px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13px;text-decoration:none}.ap-nb b{background:#EF4444;color:#fff;border-radius:999px;padding:0 7px;font-size:11.5px}';
+document.head.appendChild(st);
+window.yumAP2={route:route,act:act,lists:lists,missFor:function(ds){return missFor(habit(),ds)},batchPrint:batchPrint,teamOfDoc:teamOfDoc};
+setInterval(function(){try{if(typeof DB==='undefined'||!DB.data||!me())return;route();badge();remind();wrapSigns()}catch(e){console.warn('[결재함]',e)}},15000);
+setTimeout(function(){try{if(DB.data&&me()){route();badge();wrapSigns()}}catch(e){}},6000);
+})();
+</script>
 </body>
 </html>
