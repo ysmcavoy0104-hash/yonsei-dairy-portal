@@ -11870,7 +11870,7 @@ function adminHTML(){
   '<div class="rp-row"><span>발송 요일</span>'+[1,2,3,4,5,6,0].map(function(d){return '<label class="rp-day"><input type="checkbox" data-day="'+d+'"'+((c.days||[]).indexOf(d)>=0?' checked':'')+'>'+DOW[d]+'</label>'}).join('')+'</div>'+
   '<div class="rp-row"><span>주간 보고</span>'+chk('ra-w-on',(c.weekly||{}).enabled!==false,'<b>매주 월요일</b> 지난주(월~일) 보고 보내기')+hourSel('ra-w-hour',(c.weekly||{}).hour==null?c.hour:c.weekly.hour)+'</div>'+
   '<div class="rp-row"><span>월간 보고</span>'+chk('ra-m-on',(c.monthly||{}).enabled!==false,'<b>매월 1일</b> 지난달 보고 보내기')+hourSel('ra-m-hour',(c.monthly||{}).hour==null?c.hour:c.monthly.hour)+'</div>'+
-  '<div class="rp-row" style="align-items:flex-start"><span>보고 항목</span><div>'+chk('ra-s-delay',S.delay!==false,'부서별 생산 지연')+chk('ra-s-big',S.big!==false,'2시간 이상 지연')+chk('ra-s-maint',S.maint!==false,'정비')+chk('ra-s-docs',S.docs!==false,'일지 · 결재')+chk('ra-s-plan',S.plan!==false,'다음날 생산계획')+'</div></div>'+
+  '<div class="rp-row" style="align-items:flex-start"><span>보고 항목</span><div>'+chk('ra-s-delay',S.delay!==false,'부서별 생산 지연')+chk('ra-s-big',S.big!==false,'2시간 이상 지연')+chk('ra-s-maint',S.maint!==false,'정비')+chk('ra-s-docs',S.docs!==false,'일지 · 결재')+chk('ra-s-plan',S.plan!==false,'다음날 생산계획')+chk('ra-s-mh',S.mh!==false,'실 인시생산성 표 (이번 주)')+'</div></div>'+
   '<div class="rp-row"><span>AI 요약</span>'+chk('ra-ai',c.ai!==false,'맨 위에 AI 요약 넣기')+'</div>'+
   '<div class="rp-row"><span>Claude 모델</span><input id="ra-model" value="'+esc(c.model||'claude-opus-5-5')+'" style="max-width:220px"><span class="rp-sub">GitHub Secret에 ANTHROPIC_API_KEY가 있을 때</span></div>'+
   '<div class="rp-row"><span>GPT 모델</span><input id="ra-omodel" value="'+esc(c.openaiModel||'')+'" placeholder="OPENAI_API_KEY를 쓸 때만" style="max-width:220px"></div>'+
@@ -11897,7 +11897,7 @@ function collect(){
  var c=cfg();
  c.enabled=$i('ra-en').checked;c.hour=+$i('ra-hour').value;
  c.days=[].map.call(document.querySelectorAll('[data-day]'),function(x){return x.checked?+x.getAttribute('data-day'):null}).filter(function(x){return x!==null});
- c.sections={delay:$i('ra-s-delay').checked,big:$i('ra-s-big').checked,maint:$i('ra-s-maint').checked,docs:$i('ra-s-docs').checked,plan:$i('ra-s-plan').checked};
+ c.sections={delay:$i('ra-s-delay').checked,big:$i('ra-s-big').checked,maint:$i('ra-s-maint').checked,docs:$i('ra-s-docs').checked,plan:$i('ra-s-plan').checked,mh:$i('ra-s-mh').checked};
  c.weekly={enabled:$i('ra-w-on').checked,hour:+$i('ra-w-hour').value};c.monthly={enabled:$i('ra-m-on').checked,hour:+$i('ra-m-hour').value};
  c.ai=$i('ra-ai').checked;c.model=($i('ra-model').value||'').trim()||'claude-opus-5-5';c.openaiModel=($i('ra-omodel').value||'').trim();
  c.portalUrl=($i('ra-url').value||'').trim();c.repoUrl=($i('ra-repo').value||'').trim();
@@ -23333,6 +23333,8 @@ document.addEventListener('change',function(e){var t=e.target;if(!t||!t.getAttri
  if(w){var a3=w.split('|'),z3=Object.assign({},B.w[a3[0]]||{});if(v==null)delete z3[a3[1]];else z3[a3[1]]=v;z3._u=N;z3._by=by;B.w[a3[0]]=z3}
  saveSoon();EDIT=1;paint()});
 document.addEventListener('keydown',function(e){var t=e.target;if(!t||!t.closest||!t.closest('.mh3')||t.tagName!=='INPUT')return;if(e.key==='Enter'){e.preventDefault();var all=[].slice.call(document.querySelectorAll('.mh3 input')),i=all.indexOf(t);t.blur();var nx=all[i+1];if(nx)setTimeout(function(){var k=nx.getAttribute('data-g')||nx.getAttribute('data-w')||nx.getAttribute('data-p');var el=document.querySelector('.mh3 [data-g="'+k+'"],.mh3 [data-w="'+k+'"],.mh3 [data-p="'+k+'"]');if(el){el.focus();el.select()}},30)}});
+/* 2026-11-30 메일(일일 보고)용: 그 주 실 인시생산성 줄 — GitHub Actions가 포털을 화면 없이 열어 이 값을 받아 메일 표로 만듦 */
+window.yumMH3Rows=function(mon){var x=X();return actRows(x,mon).map(function(r){return {ds:r.ds,pr:r.pr,h1:r.h1,h2:r.h2,n1:r.n1,n2:r.n2}})};window.yumMH3Week=function(mon){return wkLabel(mon)};window.yumMH3Target=TARGET;
 window.yumMH3={wage:function(){if(!canEdit())return;var C=CF(),v=prompt('시간당 평균 인건비(원) — 예: 21000',C.wage||'');if(v==null)return;v=String(v).replace(/[^\d.]/g,'');var o=prompt('연장 배율 (보통 1.5)',C.ot||1.5);if(o==null)return;var n=prompt('심야 가산 (보통 0.5)',C.night||0.5);if(n==null)return;C.wage=v?+v:null;C.ot=+o||1.5;C.night=+n||0.5;try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}LASTK='';paint()},
  tab:function(t){ST.tab=t;keep();paint()},tm:function(t){ST.tm=t;keep();paint()},
  wk:function(k){var b=ST.wk||monday(today());ST.wk=k===0?monday(today()):addD(b,k);keep();paint()},
