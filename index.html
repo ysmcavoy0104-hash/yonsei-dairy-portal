@@ -17576,7 +17576,7 @@ function landing(){
  var menu=document.querySelector('#lnav .menu');if(!menu)return;
  if(!LM){var keep=document.createElement('div');keep.id='lnav-keep';keep.style.display='none';[].slice.call(menu.querySelectorAll('a[id]')).forEach(function(a){keep.appendChild(a)});menu.parentNode.appendChild(keep);LM=1}
  var sup=isSuper(),kc=!!(window.yumKPICan&&yumKPICan()),my=!!(window.yumMixYieldAllowed&&yumMixYieldAllowed()),sig=sup+'/'+kc+'/'+my,A=function(r,t){return '<a href="#'+r.slice(2)+'" onclick="lnavGo(\''+r+'\');return false" style="font-weight:700;color:#ffffff">'+t+'</a>'};
- var h=A('#/journals','일지')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):'')+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">⚗ 혼합수율</a>':'');
+ var h=A('#/journals','일지')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):'')+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'');
  if(menu.getAttribute('data-sig')!==sig){menu.innerHTML=h;menu.setAttribute('data-sig',sig)}
  /* 영역 카드 */
  var g=document.querySelector('#areas .ha-g');
