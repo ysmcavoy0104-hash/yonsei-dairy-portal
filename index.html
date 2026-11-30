@@ -24224,7 +24224,11 @@ function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u),hd=isHead(u),sp=
  var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp}).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
  if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
  var who=sp?'최고관리자 (모든 팀 · 대리 결재 가능)':hd?'부장 · 최종 결재':lt?lt+' 팀장 · 1차 결재':'작성자';
- var body=t==='miss'?missHtml():block(t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,t);
+ /* 2026-11-30 팀별로 나눠 보기 */
+ var cur=t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,tc={};cur.forEach(function(d){var k=d.ap2.team||'미지정';tc[k]=(tc[k]||0)+1});
+ if(!S.tm)S.tm=lt&&!hd&&!sp?lt:'all';var tms=['all'].concat(TEAMS).concat(tc['미지정']?['미지정']:[]);if(tms.indexOf(S.tm)<0)S.tm='all';
+ var tbar=t==='miss'?'':'<div class="ap-tm">'+tms.map(function(k){var n=k==='all'?cur.length:(tc[k]||0);return '<button data-aptm="'+k+'"'+(S.tm===k?' class="on"':'')+'>'+(k==='all'?'부문 통합':k==='미지정'?'팀 미지정':k)+' <small>'+n+'</small></button>'}).join('')+'</div>';
+ var body=t==='miss'?missHtml():tbar+block(S.tm==='all'?cur:cur.filter(function(d){return (d.ap2.team||'미지정')===S.tm}),t);
  return '<div class="ap"><div class="ap-hd"><h1>결재함</h1><span>'+E(u.name)+' · '+who+'</span></div>'+
   '<div class="ap-flow"><span>작성자 저장</span><i>→</i><span>팀장 결재<small>가공1 황동호 · 가공2 정기영 · 포장1 유강선 · 포장2 임채범</small></span><i>→</i><span>부장 최종 결재<small>'+E(HEAD)+'</small></span><i>→</i><span>팀장 인쇄 · 보관</span></div>'+
   '<div class="ap-tabs">'+tabs.map(function(x){return '<button data-apt="'+x[0]+'"'+(x[0]===t?' class="on"':'')+'>'+x[1]+(x[2]?' <b>'+x[2]+'</b>':'')+'</button>'}).join('')+'</div>'+body+'</div>'}
@@ -24235,7 +24239,8 @@ try{var _r2=App.render;App.render=function(){var h=location.hash||'',p=h.split('
  /* 결재함으로 넘어간 일지는 팀장 이상만 수정 — 주소로 바로 들어와도 막음 */
  var m=/^#\/doc-new\?(?:.*&)?edit=([^&]+)/.exec(location.hash||'');if(m){var d=docs().filter(function(x){return x.id===decodeURIComponent(m[1])})[0];if(d&&locked(d)){try{history.replaceState(null,'','#/doc/'+d.id)}catch(e){}deny()}}
  if((location.hash||'').split('?')[0]===ROUTE)this.baseRoute='#/journals';return _r2.apply(this,arguments)}}catch(e){}
-document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-apt],[data-apok],[data-apno],[data-appr]');if(!t)return;
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-apt],[data-apok],[data-apno],[data-appr],[data-aptm]');if(!t)return;
+ if(t.hasAttribute('data-aptm')){S.tm=t.getAttribute('data-aptm');paint();return}
   if(t.hasAttribute('data-apt')){S.t=t.getAttribute('data-apt');history.replaceState(null,'',ROUTE+'?t='+S.t);paint();return}
  var sec=t.closest('.ap-day'),picked=sec?[].slice.call(sec.querySelectorAll('.ap-ck:checked')).map(function(x){return x.value}):[];
  if(t.hasAttribute('data-apok')){if(!picked.length)return;if(!confirm(picked.length+'건을 결재할까요?'))return;act(picked,true);return}
@@ -24264,7 +24269,7 @@ var st=document.createElement('style');st.textContent=
 '.ap-b{border:0;border-radius:9px;padding:7px 13px;font:800 13px inherit;cursor:pointer}.ap-b.ok{background:#16A34A;color:#fff}.ap-b.no{background:#FEE2E2;color:#B91C1C}.ap-b.pr{background:#1D4ED8;color:#fff}'+
 '.ap-t{width:100%;border-collapse:collapse;font-size:13px}.ap-t th{background:#F8FAFC;color:#475569;text-align:left;padding:6px 8px;border-bottom:1px solid #E2E8F0}.ap-t td{padding:7px 8px;border-bottom:1px solid #F1F5F9}.ap-t small{display:block;color:#94A3B8;font-size:11px}.ap-t a{color:#1D4ED8;font-weight:700}'+
 '.ap-st{font-weight:700}.ap-st.s-lead,.ap-st.s-head{color:#B45309}.ap-st.s-done{color:#15803D}.ap-st.s-reject{color:#B91C1C}.ap-none{background:#fff;border:1px dashed #CBD5E1;border-radius:12px;padding:22px;text-align:center;color:#64748B}'+
-'.ap-ms{margin:0;padding-left:18px;font-size:13.5px;line-height:1.8}.ap-n{font-size:12px;color:#64748B}'+
+'.ap-tm{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}.ap-tm button{border:1px solid #DCE3EE;background:#F8FAFC;border-radius:999px;padding:5px 12px;font:700 12.5px inherit;cursor:pointer}.ap-tm button small{color:#64748B;margin-left:2px}.ap-tm button.on{background:#1D4ED8;color:#fff;border-color:#1D4ED8}.ap-tm button.on small{color:#DBEAFE}'+'.ap-ms{margin:0;padding-left:18px;font-size:13.5px;line-height:1.8}.ap-n{font-size:12px;color:#64748B}'+
 '.ap-nb{display:inline-flex;align-items:center;gap:4px;margin-right:10px;padding:6px 11px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13px;text-decoration:none}.ap-nb b{background:#EF4444;color:#fff;border-radius:999px;padding:0 7px;font-size:11.5px}';
 document.head.appendChild(st);
 window.yumAP2={route:route,act:act,lists:lists,missFor:function(ds){return missFor(habit(),ds)},batchPrint:batchPrint,teamOfDoc:teamOfDoc};
