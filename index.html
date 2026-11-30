@@ -23497,7 +23497,7 @@ function dash(x){var ym=addD(today(),-1).slice(0,7),mo=+ym.slice(5),M=monthStat(
  var p1=pv(M.pr1,M.h1),p2=pv(M.pr2,M.h2),ps=pv(M.prs,M.hs1+M.hs2);
  var TT=['가공1팀','가공2팀','포장1팀','포장2팀'].map(function(k){var o={k:k,h:0,ot:0,ng:0,n:0};for(var d=1;d<=M.last;d++){var r=day(x,k,ym+'-'+pad(d));if(r.H){o.h+=r.H;o.n+=r.n||0;o.ot+=r.v.ot||0;o.ng+=r.v.ng||0}}return o}),th=TT.reduce(function(a,o){return a+o.h},0),tot=TT.reduce(function(a,o){return a+o.ot},0),tng=TT.reduce(function(a,o){return a+o.ng},0);
  var card=function(lb,v,u,sub,cls){return '<div class="mh3-c '+(cls||'')+'"><small>'+lb+'</small><b>'+v+'<em>'+u+'</em></b><span>'+sub+'</span></div>'};
- var h='<div class="mh3"><div class="mh3-hd"><div class="mh3-eb">MAN-HOUR · 부문 통합</div><h1>인시 · 근태 · 노무비 한눈에</h1><p>'+mo+'월 1일 ~ '+M.last+'일 · 가공 → 포장 → 주간 표 순서 · 작성은 위쪽 팀 버튼에서</p></div>';
+ var h='<div class="mh3">';   /* 2026-11-30 제목 · 안내 문구 없앰 */
  var PM=pkMonth(x,ym),PL=months().map(function(z){return pkMonth(x,z)}),pp=pv(PM.qs,PM.hs);
  var blk=function(cls,eb,ti,sub){return '<div class="mh3-bk '+cls+'"><div class="mh3-bh"><span class="mh3-bt">'+eb+'</span><h2>'+ti+'</h2><span class="mh3-rg">'+sub+'</span></div>'};
  /* ① 가공 */
