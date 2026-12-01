@@ -24518,6 +24518,72 @@ var PPW=[300,270,270,520,520,440,440,440,290,290];
 function fixPaperCols(){try{var T=[];['FRM-046','FRM-049','FRM-050'].forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&['FRM-046','FRM-049','FRM-050'].indexOf(f.code)>=0)T.push(f.wtpl)});
  T.forEach(function(t){(t.blocks||[]).forEach(function(b){if(!Array.isArray(b.w)||b.w.length!==30)return;if(b.__pp){if(b.w[0]!==PPW[0])b.w=PPW.concat(PPW,PPW);return}if(JSON.stringify(b.rows||[]).indexOf('P번호')<0)return;if(!b.w.every(function(v){return v>=370&&v<=380}))return;b.w=PPW.concat(PPW,PPW);b.__pp=1})})}catch(e){}}
 fixPaperCols();setTimeout(fixPaperCols,3000);setInterval(fixPaperCols,30000);
+/* 2026-12-01 생산작업일보(두유포장팀) 작업준비 칸 통일
+   · B · C · D · F호기(테트라): 튜브봉합 → 과수멸균 → 스프레이 → 멸균완료 → 에어파지 → 생산시작
+   · A · E호기(SIG): 과수멸균 → 스팀멸균 → 멸균완료 → 작업준비 완료 → 생산시작 (TEST) …
+   · 원래 칸(값 이름)은 그대로 두고 이름만 바꿈 · 새 칸(멸균완료 · B호기 에어파지)만 새 값 이름 */
+var PREP_TETRA=['FRM-023','FRM-046','FRM-049','FRM-050'],PREP_SIG=['FRM-045','FRM-047'];
+function lab(x){return x?String(x.x||'').trim():''}
+function cutW(ws,n){var tot=ws.reduce(function(a,b){return a+b},0),best=null,bs=1e18;(function go(st,left,acc){if(left===1){var p=acc.concat([ws.length-st]);if(p[p.length-1]<1)return;var e=0,o=0;p.forEach(function(c){var w=0;for(var z=0;z<c;z++)w+=ws[o+z];o+=c;e+=Math.pow(w-tot/n,2)});if(e<bs){bs=e;best=p}return}for(var c=1;st+c<=ws.length-(left-1);c++)go(st+c,left-1,acc.concat([c]))})(0,n,[]);return best}
+function prepFix(t,sig){if(!t||!t.blocks)return 0;var n=0;t.blocks.forEach(function(b){var R=b.rows||[],W=Array.isArray(b.w)?b.w:null;
+ for(var i=0;i<R.length;i++){var H=R[i];if(!H||!H.some(function(x){return /^작업\s*준비$/.test(lab(x))}))continue;if(H.some(function(x){return lab(x)==='멸균완료'}))continue;
+  var nm={'Heat Sterilization':'과수멸균','Heat sterilization':'과수멸균','Hea sterilization':'과수멸균','Spraying':'스프레이','Air Purge':'에어파지','생산 시작':'생산시작','과산화수소 멸균':'과수멸균','스팀 멸균':'스팀멸균','생산 준비 완료':'작업준비 완료'};
+  var sp=H.map(function(x){return x&&x.s?+x.s:1});
+  var V=[];for(var j=i+1;j<R.length;j++){var r=R[j];if(!r||r.length!==H.length||r.some(function(x,q){return (x&&x.s?+x.s:1)!==sp[q]})||r.some(function(x){return x&&x.x&&!x.k&&!x.tpl}))break;V.push(r)}
+  var off=[],o=0;sp.forEach(function(v){off.push(o);o+=v});
+  var plan=[];   /* [헤더 칸 번호, 합칠 칸 수, 새 이름 목록, 값 칸 짜기] */
+  H.forEach(function(x,q){var L=lab(x);if(nm[L])x.x=nm[L]});
+  if(sig){H.forEach(function(x,q){if(lab(x)==='작업준비 완료')plan.push({q:q,m:1,names:['멸균완료','작업준비 완료'],keys:function(c){return [{nk:'_mg'},{keep:0}]}})})}
+  else{H.forEach(function(x,q){if(lab(x)!=='스프레이')return;var nx=H[q+1],hasAir=lab(nx)==='에어파지';plan.push({q:q,m:hasAir?2:1,names:['스프레이','멸균완료','에어파지'],keys:function(){return hasAir?[{keep:0},{nk:'_mg'},{keep:1}]:[{keep:0},{nk:'_mg'},{nk:'_ap'}]}})})}
+  plan.sort(function(a,b){return b.q-a.q}).forEach(function(P){var span=0;for(var z=0;z<P.m;z++)span+=sp[P.q+z];var cnt=P.names.length;if(span<cnt){return}
+   var ws=W?W.slice(off[P.q],off[P.q]+span):null,parts=ws&&ws.length===span?cutW(ws,cnt):(function(){var a=[],bs=Math.floor(span/cnt),rm=span-bs*cnt;for(var z=0;z<cnt;z++)a.push(bs+(z<rm?1:0));return a})();
+   var base=H[P.q],nh=P.names.map(function(nmx,z){var c=JSON.parse(JSON.stringify(base));c.x=nmx;delete c.k;if(parts[z]>1)c.s=parts[z];else delete c.s;return c});H.splice.apply(H,[P.q,P.m].concat(nh));
+   V.forEach(function(r){var src=r.slice(P.q,P.q+P.m),ks=P.keys(),nc=ks.map(function(kd,z){var c;if(kd.keep!=null&&src[kd.keep]){c=JSON.parse(JSON.stringify(src[kd.keep]))}else{c=JSON.parse(JSON.stringify(src[0]||{}));var bk=String((src[0]&&src[0].k)||('prep'+P.q));c.k=bk+kd.nk;delete c.tpl}if(parts[z]>1)c.s=parts[z];else delete c.s;return c});r.splice.apply(r,[P.q,P.m].concat(nc))});n++})}});return n}
+/* SIG(A · E호기) 작업준비 줄: 원래 칸 너비가 들쭉날쭉(과산화수소 멸균 칸이 아주 좁음) → 칸들을 고르게 다시 나눔 (C.I.P 칸은 두 배) */
+function respan(W,wt,ok){var n=W.length,k=wt.length,tw=W.reduce(function(a,b){return a+b},0),sw=wt.reduce(function(a,b){return a+b},0),pre=[0];W.forEach(function(v,i){pre.push(pre[i]+v)});
+ var D=[],B=[];for(var j=0;j<=k;j++){D.push([]);B.push([]);for(var i=0;i<=n;i++){D[j].push(1e30);B[j].push(-1)}}D[0][0]=0;
+ for(j=1;j<=k;j++)for(i=j;i<=n-(k-j);i++)if(ok&&i<n&&!ok[i])continue;for(var q=j-1;q<i;q++){if(D[j-1][q]>=1e30)continue;var w=pre[i]-pre[q],t=tw*wt[j-1]/sw,e=D[j-1][q]+Math.pow(w-t,2);if(e<D[j][i]){D[j][i]=e;B[j][i]=q}}
+ var out=[],i2=n;for(j=k;j>0;j--){var q2=B[j][i2];out.unshift(i2-q2);i2=q2}return out}
+function evenSig(t){(t.blocks||[]).forEach(function(b){var W=Array.isArray(b.w)?b.w:null;if(!W)return;(b.rows||[]).forEach(function(H,i){if(!H||!H.some(function(x){return lab(x)==='멸균완료'})||!H.some(function(x){return lab(x)==='작업준비 완료'})||H.__even)return;
+  var sp=H.map(function(x){return x&&x.s?+x.s:1}),tot=sp.reduce(function(a,c){return a+c},0);if(tot!==W.length)return;var wt=H.map(function(x){return /C\.I\.P/.test(lab(x))?2:1}),okc={},bnd=function(r){var o2=0;(r||[]).forEach(function(x){o2+=x&&x.s?+x.s:1;okc[o2]=1})};bnd(b.rows[i-3]);bnd(b.rows[i-2]);for(var z=i+1;z<b.rows.length;z++){var rz=b.rows[z];if(rz&&rz.length>2&&!rz.some(function(x){return x&&x.k})){bnd(rz);break}}
+  var ns=respan(W,wt,okc);if(!ns||ns.some(function(v){return !(v>0)}))ns=respan(W,wt);
+  if(ns.join()===sp.join()){return}
+  var R=b.rows,rows=[H];for(var j=i+1;j<R.length;j++){var r=R[j];if(!r||r.length!==H.length||r.some(function(x,q){return (x&&x.s?+x.s:1)!==sp[q]}))break;rows.push(r)}
+  rows.forEach(function(r){r.forEach(function(x,q){if(!x)return;if(ns[q]>1)x.s=ns[q];else delete x.s})})})})}
+/* 테트라(B · C · D · F호기) 위쪽 표(12칸): 14칸으로 바꿔 작업준비 7칸을 같은 너비로 · 다른 줄 경계도 그 칸선(짝수)에 맞춤 */
+function gridTetra(t){(t.blocks||[]).forEach(function(b){var W=b.w;if(!Array.isArray(W)||W.length!==12)return;var R=b.rows||[];var hi=-1;R.forEach(function(r,i){if(r&&r.length===7&&lab(r[0])==='작업준비'&&r.some(function(x){return lab(x)==='멸균완료'}))hi=i});if(hi<0)return;
+ if(R.some(function(r){return !r||r.reduce(function(a,x){return a+(x&&x.s?+x.s:1)},0)!==12||r.some(function(x){return x&&x.rs})}))return;
+ var tot=W.reduce(function(a,c){return a+c},0),nw=[];for(var i=0;i<14;i++)nw.push(Math.round(tot/14));
+ R.forEach(function(r,i){var o=0,last=0,ns=[];if(i===hi||(i===hi+1&&r.length===7)){r.forEach(function(x){if(x)x.s=2});return}
+  r.forEach(function(x,q){o+=x&&x.s?+x.s:1;var t2=o*14/12,ev=Math.floor(t2/2)*2;if(t2-ev>1)ev+=2;if(q===r.length-1)ev=14;var lim=14-(r.length-1-q)*1;if(ev>lim)ev=lim;if(ev<=last)ev=last+1;ns.push(ev-last);last=ev});
+  r.forEach(function(x,q){if(!x)return;if(ns[q]>1)x.s=ns[q];else delete x.s})});b.w=nw})}
+/* A · E호기(SIG) 위쪽 블록 전체(작업준비 · Sleeve · Setting · Counter · 생산량)를 같은 너비 40칸으로 다시 짬
+   · 줄마다 원래 보이던 너비 비율대로 칸 수를 나눔 · 작업준비 줄은 4칸씩(C.I.P 8칸) · 칸이 적은 줄(6칸 이하)은 경계를 4칸 단위로 맞춤 */
+function gridSig(t){(t.blocks||[]).forEach(function(b){var W=b.w,N=40;if(!Array.isArray(W)||W.length===N||b.__sg)return;var R=b.rows||[];var hi=-1;R.forEach(function(r,i){if(r&&lab(r[0])==='작업준비'&&r.some(function(x){return lab(x)==='멸균완료'}))hi=i});if(hi<0)return;
+ var n=W.length,tot=W.reduce(function(a,c){return a+c},0),pre=[0];W.forEach(function(v,i){pre.push(pre[i]+v)});
+ /* 세로 병합(rs)으로 앞 줄에서 내려오는 칸 위치까지 따라가며 시작 열 계산 */
+ var occ={},plan=[];
+ R.forEach(function(r,i){if(!r)return;var c=0,cells=[];r.forEach(function(x){while(occ[i+'|'+c])c++;var sp=x&&x.s?+x.s:1,rs=x&&x.rs?+x.rs:1;cells.push([c,c+sp,x]);for(var y=1;y<rs;y++)for(var z=c;z<c+sp;z++)occ[(i+y)+'|'+z]=1;c+=sp});plan.push(cells)});
+ var mp=function(col){return pre[Math.min(col,n)]/tot*N};
+ var isPrep=function(i){return i>=hi&&i<=hi+3&&plan[i]&&plan[i].length===plan[hi].length};
+ var NB={};   /* 옛 경계 열 → 새 경계 열 (같은 옛 경계는 모든 줄에서 같은 새 경계로) */
+ var allB={};plan.forEach(function(cells){cells.forEach(function(c){allB[c[0]]=1;allB[c[1]]=1})});
+ Object.keys(allB).map(Number).sort(function(a,b){return a-b}).forEach(function(bc){NB[bc]=Math.round(mp(bc))});
+ plan.forEach(function(cells,i){if(isPrep(i)){var o=0;cells.forEach(function(c){var w=/C\.I\.P/.test(lab(R[hi][cells.indexOf(c)]))?8:4;c.push(o,o+w);o+=w});
+   if(o!==N){var d=N-o;cells[cells.length-1][4]+=d}return}
+  var few=cells.length<=6;var last=null;cells.forEach(function(c,q){var a2=q===0?(last==null?NB[c[0]]:last):last,b2=NB[c[1]];if(a2==null)a2=NB[c[0]];if(few&&c[1]<n){var s4=Math.round(mp(c[1])/4)*4;if(Math.abs(s4-mp(c[1]))<=2)b2=s4}if(c[1]>=n)b2=Math.max(b2,N);if(b2<=a2)b2=a2+1;c.push(a2,b2);last=b2})});
+ /* 줄 끝이 40을 넘으면 앞에서 줄임 */
+ plan.forEach(function(cells){var e=cells.length?cells[cells.length-1][4]:0;if(e>N){var d=e-N;for(var q=cells.length-1;q>=0&&d>0;q--){var w=cells[q][4]-cells[q][3];var cut=Math.min(d,w-1);cells[q][4]-=cut;d-=cut;for(var z=q+1;z<cells.length;z++){cells[z][3]-=cut;cells[z][4]-=cut}}}});
+ /* 글자 칸이 너무 좁으면(3칸 미만) 같은 줄의 가장 넓은 칸에서 빌려 옴 (세로 병합이 없는 줄만) */
+ plan.forEach(function(cells,i){if(isPrep(i)||cells.length>6||cells.some(function(c){return c[2]&&c[2].rs}))return;var ws=cells.map(function(c){return c[4]-c[3]});var st0=cells.length?cells[0][3]:0;
+  cells.forEach(function(c,q){var L=lab(c[2])||String((c[2]&&c[2].tpl)||'').replace(/\{[^}]*\}/g,'').trim();if(!L||ws[q]>=3)return;var need=3-ws[q],big=-1;ws.forEach(function(w,z){if(z!==q&&(big<0||w>ws[big]))big=z});if(big<0||ws[big]-need<3)return;ws[big]-=need;ws[q]+=need});
+  var o=st0;cells.forEach(function(c,q){c[3]=o;c[4]=o+ws[q];o+=ws[q]})});
+ /* Sleeve Pallet 표: 「10번」이 꺾이지 않게 NO 칸 +1 (Pallet번호 칸에서) */
+ plan.forEach(function(cells,i){if(lab(cells[0]&&cells[0][2])!=='NO'||cells.length!==7)return;for(var j=i;j<plan.length&&plan[j].length===7;j++){var C=plan[j];if(C[0][4]-C[0][3]<3&&C[2][4]-C[2][3]>=6){C[0][4]++;C[1][3]++;C[1][4]++;C[2][3]++}}});
+ plan.forEach(function(cells){cells.forEach(function(c){var x=c[2];if(!x)return;var w=c[4]-c[3];if(w>1)x.s=w;else delete x.s})});
+ var nw=[];for(var z=0;z<N;z++)nw.push(Math.round(tot/N));b.w=nw;b.__sg=1})}
+function fixPrep(){try{var L=[];PREP_TETRA.concat(PREP_SIG).forEach(function(c){var sig=PREP_SIG.indexOf(c)>=0;if(window.__WTPL&&window.__WTPL[c])L.push([window.__WTPL[c],sig]);(DB.data.forms||[]).forEach(function(f){if(f&&f.code===c&&f.wtpl&&f.wtpl!==(window.__WTPL||{})[c])L.push([f.wtpl,sig])})});L.forEach(function(x){prepFix(x[0],x[1]);if(x[1])gridSig(x[0]);else gridTetra(x[0])})}catch(e){console.warn('[작업준비 칸]',e)}}
+fixPrep();setTimeout(fixPrep,3000);setInterval(fixPrep,30000);
 function fitPaper(){var P=document.querySelectorAll('#docpaper table, .wpaper table');[].forEach.call(P,function(tb){if(tb.__pp2&&tb.__pp2===tb.rows.length)return;var hd=[].filter.call(tb.querySelectorAll('td,th'),function(c){return c.textContent.trim()==='P번호'});if(!hd.length)return;tb.__pp2=tb.rows.length;
  var hr=hd[0].parentNode,ri=[].indexOf.call(tb.rows,hr);
  [].forEach.call(tb.rows,function(r,i){if(i<ri)return;[].forEach.call(r.cells,function(c){var t=c.textContent.trim(),inp=c.querySelector('input,textarea');
