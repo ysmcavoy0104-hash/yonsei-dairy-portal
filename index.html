@@ -24582,8 +24582,11 @@ function gridSig(t){(t.blocks||[]).forEach(function(b){var W=b.w,N=40;if(!Array.
  plan.forEach(function(cells,i){if(lab(cells[0]&&cells[0][2])!=='NO'||cells.length!==7)return;for(var j=i;j<plan.length&&plan[j].length===7;j++){var C=plan[j];if(C[0][4]-C[0][3]<3&&C[2][4]-C[2][3]>=6){C[0][4]++;C[1][3]++;C[1][4]++;C[2][3]++}}});
  plan.forEach(function(cells){cells.forEach(function(c){var x=c[2];if(!x)return;var w=c[4]-c[3];if(w>1)x.s=w;else delete x.s})});
  var nw=[];for(var z=0;z<N;z++)nw.push(Math.round(tot/N));b.w=nw;b.__sg=1})}
-function fixPrep(){try{var L=[];PREP_TETRA.concat(PREP_SIG).forEach(function(c){var sig=PREP_SIG.indexOf(c)>=0;if(window.__WTPL&&window.__WTPL[c])L.push([window.__WTPL[c],sig]);(DB.data.forms||[]).forEach(function(f){if(f&&f.code===c&&f.wtpl&&f.wtpl!==(window.__WTPL||{})[c])L.push([f.wtpl,sig])})});L.forEach(function(x){prepFix(x[0],x[1]);if(x[1])gridSig(x[0]);else gridTetra(x[0])})}catch(e){console.warn('[작업준비 칸]',e)}}
-fixPrep();setTimeout(fixPrep,3000);setInterval(fixPrep,30000);
+/* 같은 표 안(칸 수가 같은 줄이 이어지는 곳)은 머리글 줄과 칸 너비를 똑같이 — 머리글과 아래 칸 선이 어긋나지 않게 (세로 병합 줄은 제외) */
+function sameCols(t){(t.blocks||[]).forEach(function(b){var R=b.rows||[];for(var i=0;i<R.length;i++){var H=R[i];if(!H||H.length<3||H.some(function(x){return x&&x.rs}))continue;
+  var hs=H.map(function(x){return x&&x.s?+x.s:1});for(var j=i+1;j<R.length;j++){var r=R[j];if(!r||r.length!==H.length||r.some(function(x){return x&&x.rs}))break;r.forEach(function(x,q){if(!x)return;if(hs[q]>1)x.s=hs[q];else delete x.s})}}})}
+function fixPrep(){try{var L=[];PREP_TETRA.concat(PREP_SIG).forEach(function(c){var sig=PREP_SIG.indexOf(c)>=0;if(window.__WTPL&&window.__WTPL[c])L.push([window.__WTPL[c],sig]);(DB.data.forms||[]).forEach(function(f){if(f&&f.code===c&&f.wtpl&&f.wtpl!==(window.__WTPL||{})[c])L.push([f.wtpl,sig])})});L.forEach(function(x){prepFix(x[0],x[1]);if(x[1]){gridSig(x[0]);sameCols(x[0])}else gridTetra(x[0])})}catch(e){console.warn('[작업준비 칸]',e)}}
+fixPrep();setTimeout(fixPrep,3000);setInterval(fixPrep,30000);window.yumFixPrepNow=fixPrep;
 function fitPaper(){var P=document.querySelectorAll('#docpaper table, .wpaper table');[].forEach.call(P,function(tb){if(tb.__pp2&&tb.__pp2===tb.rows.length)return;var hd=[].filter.call(tb.querySelectorAll('td,th'),function(c){return c.textContent.trim()==='P번호'});if(!hd.length)return;tb.__pp2=tb.rows.length;
  var hr=hd[0].parentNode,ri=[].indexOf.call(tb.rows,hr);
  [].forEach.call(tb.rows,function(r,i){if(i<ri)return;[].forEach.call(r.cells,function(c){var t=c.textContent.trim(),inp=c.querySelector('input,textarea');
