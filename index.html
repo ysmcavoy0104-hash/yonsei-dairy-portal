@@ -22354,7 +22354,9 @@ function crewLog(codes,pf,now,D){var out=[];codes.forEach(function(c){var d=docs
  /* 2026-11-30 근무일보에 이름은 있는데 출근 시각이 빈 사람 = 휴무 */
  if(L.length){var seenL={};L.forEach(function(x){seenL[x.n]=1});R.forEach(function(x){var n=G(d,x.nk)||x.dv;n=String(n).trim();if(!n||seenL[n]||!/^[가-힣]{2,4}$/.test(n))return;if(tmin(G(d,x.a))!=null)return;seenL[n]=1;L.push({n:n,off:true})})}
  if(L.length)out.push({lab:String((form(c)||{}).name||c).replace(/^근무일보\s*\(|\)$/g,''),list:L})});return out}
-function logGroups(codes,pf,now,D){return crewLog(codes,pf,now,D).map(function(g){var on=g.list.some(function(x){return x.on});return {lab:g.lab,time:'',on:on,names:g.list.map(function(x){return x.off?{n:x.n,off:true}:{n:x.n+' '+x.t,on:x.on}})}})}
+/* 2026-11-30 근무일보 시각은 사람마다 06:52 · 07:03처럼 달라 한 명씩 따로 줄이 생김 → 가까운 정시로 묶어(07:00~19:00) 두 명씩 */
+function hrT(t){return String(t||'').replace(/(\d{1,2}):(\d{2})/g,function(_,h,m){var v=Math.round(((+h)*60+(+m))/60)%24;return pad(v)+':00'})}
+function logGroups(codes,pf,now,D){return crewLog(codes,pf,now,D).map(function(g){var on=g.list.some(function(x){return x.on});return {lab:g.lab,time:'',on:on,names:g.list.map(function(x){return x.off?{n:x.n,off:true}:{n:x.n+' '+hrT(x.t),on:x.on}})}})}
 /* ================= 팀 포털 실시간 자료 =================
    · 착즙: juice-proxy → 착즙팀 board-feed (1분)   · 멸균: ster-proxy → 멸균팀 업무일지 · 생산계획 (1분)
    · 포장: 포장팀 공개 자료(PACKAPI) — 오늘 날짜 자료가 올라와 있으면 사용                                  */
@@ -22516,6 +22518,8 @@ function view(){var M=window.yumLiveModel?yumLiveModel():{juice:[],mix:[],ster:[
  var Q=quality(D),CP=crewPlan(now),R=null;try{R=window.YumReportCore?YumReportCore.analyze(DB.data,window.__YUM_NOTION_FINAL__||{delay:[],maint:[]},YumReportCore.period('daily',D),{}):null}catch(e){}
  var PJ=R&&R.PR&&R.PR.juice&&R.PR.juice[D]||{};
  var m66=logGroups(['FRM-066','FRM-070'],['m66','m70'],now,D),m6x=logGroups(['FRM-067','FRM-068','FRM-069'],['m67','m68','m69'],now,D);
+ /* 2026-11-30 포장: 오늘 근무일보를 아직 안 썼으면 가장 최근(7일 안) 포장 근무일보 명단을 「최근 명단」으로 (근무 중 표시 없음) */
+ if(!m6x.length){for(var kb=1;kb<=7&&!m6x.length;kb++){var dz=addDay(D,-kb);m6x=logGroups(['FRM-067','FRM-068','FRM-069'],['m67','m68','m69'],-99999,dz).map(function(g){return Object.assign({},g,{lab:g.lab+' · '+(+dz.slice(5,7))+'/'+(+dz.slice(8))+' 근무일보 (오늘 작성 전)',on:false,names:g.names.filter(function(x){return !x.off})})}).filter(function(g){return g.names.length})}}
  /* 근무일보(배합 FRM-014 · 착즙 FRM-028)가 오늘 작성돼 있으면 계획표보다 우선 */
  var w14=logGroups(['FRM-014'],['m14'],now,D),w28=logGroups(['FRM-028'],['m28'],now,D);
  /* 착즙팀 포털 */
