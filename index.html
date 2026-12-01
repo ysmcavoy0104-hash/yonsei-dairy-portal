@@ -22622,11 +22622,15 @@ window.yumSterLiveRaw=function(){sterLive();return FD.sl||null};window.yumSterLi
 window.yumJuiceYield=function(F,T){var c=feed('jy|'+F+'|'+T,10*60e3,function(){return proxy('juice-proxy',{kind:'yield',from:F,to:T})});return c&&c.ok&&c.raw&&Array.isArray(c.raw.records)?{ok:true,rows:c.raw.records}:{ok:false,wait:!c,err:c&&c.err}};
 window.yumJuiceMaint=function(D){D=D||today();var a=new Date(D+'T00:00:00');a.setDate(a.getDate()-29);var F=a.getFullYear()+'-'+pad(a.getMonth()+1)+'-'+pad(a.getDate());var c=feed('jm|'+D,10*60e3,function(){return proxy('juice-proxy',{kind:'maintenance',from:F,to:D})});return c&&c.ok&&c.raw&&Array.isArray(c.raw.records)?{ok:true,from:F,to:D,rows:c.raw.records}:{ok:false,wait:!c,err:c&&c.err}};
 /* 2026-12-01 착즙 지연 기록: 착즙팀 포털 board-feed kind:'delay' (지연 · 정지 기록) — 지연 사유 대시보드용 · 5분마다 */
-window.yumJuiceDelay=function(F,T){var c=feed('jd|'+F+'|'+T,5*60e3,function(){return proxy('juice-proxy',{kind:'delay',from:F,to:T})});if(!c)return {ok:false,wait:true,rows:[]};if(!c.ok)return {ok:false,err:c.err||'연결 안 됨',rows:[]};
+var JDK=['delay','delays','downtime','stops','stop','loss'];
+function jdOne(kind,F,T){var c=feed('jd|'+kind+'|'+F+'|'+T,5*60e3,function(){return proxy('juice-proxy',{kind:kind,from:F,to:T})});if(!c)return {ok:false,wait:true,rows:[]};if(!c.ok)return {ok:false,err:c.err||'연결 안 됨',rows:[]};
  var r=c.raw||{},L=Array.isArray(r)?r:Array.isArray(r.records)?r.records:Array.isArray(r.rows)?r.rows:Array.isArray(r.delays)?r.delays:Array.isArray(r.items)?r.items:Array.isArray(r.data)?r.data:null;if(!L){/* 2026-12-01 안쪽 어디에 있든 「날짜 + 시작/분/사유」가 있는 목록을 찾음 */var best=null;(function w(o,dp){if(!o||typeof o!=='object'||dp>5)return;if(Array.isArray(o)){if(o.length&&o.every(function(x){return x&&typeof x==='object'&&!Array.isArray(x)})){var k=Object.keys(o[0]).join(' ');if(/date|day|일자|날짜|start_at|created_at/i.test(k)&&/start|min|reason|cause|delay|지연|사유|시작/i.test(k)&&(!best||o.length>best.length))best=o}o.forEach(function(x){w(x,dp+1)});return}Object.keys(o).forEach(function(k){w(o[k],dp+1)})})(r,0);L=best}
  if(L)return {ok:true,rows:L};
  /* 못 찾으면 받은 자료 모양을 알려 줌 (착즙팀에 전달용) */
- var ks=Array.isArray(r)?'목록 '+r.length+'개':Object.keys(r).slice(0,10).join(', ');return {ok:false,err:'지연 기록 형식 아님 · 받은 항목: '+(ks||'없음')+(r.kind?' · kind='+r.kind:''),rows:[]}};
+ var ks=Array.isArray(r)?'목록 '+r.length+'개':Object.keys(r).slice(0,10).join(', ');return {ok:false,err:'지연 기록 형식 아님 · 받은 항목: '+(ks||'없음')+(r.kind?' · kind='+r.kind:''),rows:[]}}
+/* 2026-12-01 착즙팀 포털이 지연 기록을 어떤 이름(kind)으로 내보내는지 몰라 흔한 이름을 차례로 시도 — 처음 받아진 것을 씀 */
+window.yumJuiceDelay=function(F,T){var last=null,wait=false;for(var i=0;i<JDK.length;i++){var r=jdOne(JDK[i],F,T);if(r.ok)return r;if(r.wait)wait=true;if(!last&&!r.wait)last=r;if(r.wait)break}
+ return wait?{ok:false,wait:true,rows:[]}:{ok:false,err:(last&&last.err||'연결 안 됨')+' · 시도한 이름: '+JDK.join(', '),rows:[]}};
 window.yumJuiceBoardRaw=function(D){var c=juiceFeed(D||today());return c&&c.ok&&c.raw&&Array.isArray(c.raw.lines)?c.raw:null};
 /* 착즙 · 멸균 자료가 새로 오면 공정 흐름도도 다시 그림 */
 var FMH='';function fmRef(){var w=document.getElementById('fm-wrap');if(!w||w.classList.contains('hide')||!window.yumFlowMap)return;var d=w.getAttribute('data-d');try{var h=yumFlowMap(d);if(h===FMH&&w.firstChild)return;FMH=h;w.innerHTML=h}catch(e){}}window.addEventListener('yum-lbfeed',fmRef);
@@ -24513,6 +24517,10 @@ function fixCap(){try{var T=[window.__WTPL&&window.__WTPL['FRM-027']].concat((DB
  T.forEach(function(t){if(!t||!t.blocks)return;t.blocks.forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(!x||!x.k)return;var mid=x.k==='p27a_0_1';if(!mid&&!/^p27[bc]_\d+_\d+$/.test(x.k))return;if(x.a==='c')return;x.a='c';
    if(typeof x.st==='string')x.st=x.st.replace(/text-align:left!important/g,'text-align:center!important')+(mid?'vertical-align:middle!important;font-size:12pt;font-weight:700!important;':'')})})})})}catch(e){}}
 fixCap();setTimeout(fixCap,3000);setInterval(fixCap,30000);
+/* 2026-12-01 DE생산 현황 일보(FRM-026): 적는 칸 전부 가운데 정렬 (O · 시간 · Straw no. · 재고 등) */
+function fixDE(){try{var T=[window.__WTPL&&window.__WTPL['FRM-026']].concat((DB.data.forms||[]).filter(function(f){return f&&f.code==='FRM-026'&&f.wtpl}).map(function(f){return f.wtpl}));
+ T.forEach(function(t){if(!t||!t.blocks)return;t.blocks.forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(!x||!x.k||!/^p26_/.test(x.k)||x.a==='c')return;x.a='c';if(typeof x.st==='string')x.st=x.st.replace(/text-align:\s*left(!important)?/g,'text-align:center!important')})})})})}catch(e){}}
+fixDE();setTimeout(fixDE,3000);setInterval(fixDE,30000);
 /* 2026-12-01 생산작업일보(두유포장팀) 「Paper 현황」 표 정리: 번호 칸 좁게 · P번호 · 품목 넓게 (C · D · F호기 30칸 표) + 글자는 줄바꿈 없이 칸에 맞게 줄임 (B호기 포함) */
 var PPW=[300,270,270,520,520,440,440,440,290,290];
 function fixPaperCols(){try{var T=[];['FRM-046','FRM-049','FRM-050'].forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&['FRM-046','FRM-049','FRM-050'].indexOf(f.code)>=0)T.push(f.wtpl)});
