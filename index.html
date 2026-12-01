@@ -22457,7 +22457,14 @@ function sterExtra(D){var c=window.yumSterFeed?yumSterFeed(D):null,p=sterPlan(D)
   ['worker','workers','operator','operators','작업자','담당자','담당','근무자','writer','작성자','staff'].forEach(function(k){var v=o[k];if(!v)return;String(v).split(/[,/·\s]+/).forEach(function(n){n=n.trim();if(n.length>=2&&n.length<=4&&/^[가-힣]+$/.test(n)&&!seen[n]){seen[n]=1;crew.push({n:n+(h?' '+h+'호기':''),on:false})}})})})});
  return {ok:!!(c&&c.ok),err:c&&!c.ok?c.err:'',wait:!c,plan:plan,planOk:!!(p&&p.ok),crew:crew}}
 /* 포장팀 포털 실시간 (pack-proxy → 포장팀 board-feed) — 형식: {machines:[{machine:'A',status,item,qty,since,reason}]} 또는 lines/units 비슷한 모양 */
-function packLive(D){return feed('pl|'+D,FD['pl|'+D]&&!FD['pl|'+D].ok?10*60e3:60e3,function(){return proxy('pack-proxy',{date:D})})}
+/* 2026-12-01 포장 실시간: 포장팀 publicBoard/today 를 바로 읽음(포장일보 publicDaily 와 같은 공개 문서 · 1분마다) — 안 되면 예전처럼 pack-proxy */
+function fsVal(v){if(!v||typeof v!=='object')return null;if('stringValue' in v)return v.stringValue;if('integerValue' in v)return +v.integerValue;if('doubleValue' in v)return +v.doubleValue;if('booleanValue' in v)return v.booleanValue;if('nullValue' in v)return null;if('timestampValue' in v)return v.timestampValue;
+ if(v.mapValue){var o={},f=v.mapValue.fields||{};Object.keys(f).forEach(function(k){o[k]=fsVal(f[k])});return o}if(v.arrayValue)return (v.arrayValue.values||[]).map(fsVal);return null}
+function packLive(D){return feed('pl|'+D,FD['pl|'+D]&&!FD['pl|'+D].ok?3*60e3:60e3,function(){
+ var viaProxy=function(){return proxy('pack-proxy',{date:D})};
+ if(D!==today())return viaProxy();
+ return fetch('https://firestore.googleapis.com/v1/projects/yonsei-portal/databases/(default)/documents/publicBoard/today',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!j||!j.fields)return viaProxy();var o={};Object.keys(j.fields).forEach(function(k){o[k]=fsVal(j.fields[k])});if(!o.machines||!o.machines.length)return viaProxy();return o}).catch(function(){return viaProxy()})})}
 function addDay(d,n){var t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
 function packLiveMap(D){var c=packLive(D),out={};if(!c||!c.ok||!c.raw)return {ok:false,m:out};
  /* 포장팀 publicBoard/today 문서가 어제 것이면(오늘 아직 갱신 전) 쓰지 않음 */
