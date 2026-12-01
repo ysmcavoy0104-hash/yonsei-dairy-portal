@@ -24513,6 +24513,21 @@ function fixCap(){try{var T=[window.__WTPL&&window.__WTPL['FRM-027']].concat((DB
  T.forEach(function(t){if(!t||!t.blocks)return;t.blocks.forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(!x||!x.k)return;var mid=x.k==='p27a_0_1';if(!mid&&!/^p27[bc]_\d+_\d+$/.test(x.k))return;if(x.a==='c')return;x.a='c';
    if(typeof x.st==='string')x.st=x.st.replace(/text-align:left!important/g,'text-align:center!important')+(mid?'vertical-align:middle!important;font-size:12pt;font-weight:700!important;':'')})})})})}catch(e){}}
 fixCap();setTimeout(fixCap,3000);setInterval(fixCap,30000);
+/* 2026-12-01 생산작업일보(두유포장팀) 「Paper 현황」 표 정리: 번호 칸 좁게 · P번호 · 품목 넓게 (C · D · F호기 30칸 표) + 글자는 줄바꿈 없이 칸에 맞게 줄임 (B호기 포함) */
+var PPW=[300,270,270,520,520,440,440,440,290,290];
+function fixPaperCols(){try{var T=[];['FRM-046','FRM-049','FRM-050'].forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&['FRM-046','FRM-049','FRM-050'].indexOf(f.code)>=0)T.push(f.wtpl)});
+ T.forEach(function(t){(t.blocks||[]).forEach(function(b){if(!Array.isArray(b.w)||b.w.length!==30)return;if(b.__pp){if(b.w[0]!==PPW[0])b.w=PPW.concat(PPW,PPW);return}if(JSON.stringify(b.rows||[]).indexOf('P번호')<0)return;if(!b.w.every(function(v){return v>=370&&v<=380}))return;b.w=PPW.concat(PPW,PPW);b.__pp=1})})}catch(e){}}
+fixPaperCols();setTimeout(fixPaperCols,3000);setInterval(fixPaperCols,30000);
+function fitPaper(){var P=document.querySelectorAll('#docpaper table, .wpaper table');[].forEach.call(P,function(tb){if(tb.__pp2&&tb.__pp2===tb.rows.length)return;var hd=[].filter.call(tb.querySelectorAll('td,th'),function(c){return c.textContent.trim()==='P번호'});if(!hd.length)return;tb.__pp2=tb.rows.length;
+ var hr=hd[0].parentNode,ri=[].indexOf.call(tb.rows,hr);
+ [].forEach.call(tb.rows,function(r,i){if(i<ri)return;[].forEach.call(r.cells,function(c){var t=c.textContent.trim(),inp=c.querySelector('input,textarea');
+  c.style.setProperty('vertical-align','middle','important');if(i===ri){c.style.setProperty('white-space','nowrap','important');c.style.letterSpacing='-0.04em';return}
+  if(!inp&&/^\d{1,2}$/.test(t)){c.style.setProperty('text-align','center','important');c.style.setProperty('white-space','nowrap','important');c.style.setProperty('font-size','8.5pt','important');c.style.setProperty('padding','0','important');c.style.color='#475569';return}
+  c.style.setProperty('white-space','nowrap','important');c.style.overflow='hidden';var el=inp||c;el.style.letterSpacing='-0.02em';
+  if(inp){inp.style.whiteSpace='nowrap';inp.style.textAlign='center'}
+  var fs=10;el.style.setProperty('font-size',fs+'pt','important');var over=function(){return inp?inp.scrollWidth>inp.clientWidth+1:c.scrollWidth>c.clientWidth+1};while(over()&&fs>7){fs-=0.5;el.style.setProperty('font-size',fs+'pt','important')}})})})}
+setInterval(function(){try{fitPaper()}catch(e){}},1000);
+document.addEventListener('input',function(e){var c=e.target&&e.target.closest&&e.target.closest('td');if(!c)return;var tb=c.closest('table');if(tb&&tb.__pp2){tb.__pp2=0}},true);
 function dropName(){try{(DB.data.forms||[]).forEach(function(f){if(!f||f.code!=='FRM-070'||!f.wtpl)return;(function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==='object'){if(x.k==='m70_nm4'&&x.dv==='곽노성')x.dv='';if(x.k==='m70_rk4'&&x.dv==='사원'&&!x.__k)x.dv='';for(var k in x)if(x[k]&&typeof x[k]==='object')w(x[k])}})(f.wtpl)})}catch(e){}}
 dropName();setTimeout(dropName,3000);setInterval(dropName,30000);
 /* 2026-11-30 일지 작성 화면: 「저장」(결재 전 · 계속 고칠 수 있음) 옆에 「결재하기」(결재함으로 올림 · 이후 팀장 이상만 수정) */
