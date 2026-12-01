@@ -12244,7 +12244,7 @@ function collect(){
  /* 시스템: 관리자가 아니어도 메뉴는 보이고, 들어가면 「관리자 외 접근 제한」 안내 */
  /* 2026-11-12 근무 · 시스템은 최고관리자만 */
  var su=(function(){try{var u=Auth.user();return !!(u&&(u.super||u.role==='superadmin'))}catch(e){return false}})();
- if(!su)out=out.filter(function(sc){return sc.id!=='admin'&&sc.id!=='work'});
+ if(!su)out=out.filter(function(sc){return sc.id!=='admin'&&(sc.id!=='work'||(window.yumWpMgr&&yumWpMgr()))});   /* 2026-12-01 근무 편성 담당 3명은 「근무」 메뉴 보임 */
  return out;
 }
 function secOf(route,secs){
@@ -14693,10 +14693,16 @@ console.log('[확장 모듈 60] 지연·정비 기록 입력 보강 로드 완�
 (function(){
 if(window.__YUM_WSLOCK__)return;window.__YUM_WSLOCK__=1;
 function sup0(){try{var u=Auth.user();return !!u&&u.role==='superadmin'}catch(e){return false}}
+/* 2026-12-01 근무 편성 담당 3명(윤인기 · 조의석 · 채승엽): 휴일체크 · 근무스케쥴 · 주간근무계획표를 직접(한 명씩) 넣고 고칠 수 있음 — 자동 편성은 최고관리자만 */
+var WPMGR=['윤인기','조의석','채승엽'];
+function mgr(){try{var u=Auth.user();if(!u||u.status==='deleted')return false;var n=String(u.name||'').replace(/\s+/g,'');return WPMGR.indexOf(n)>=0}catch(e){return false}}
+window.yumWpMgr=function(){return mgr()&&!sup0()};
+var AUTO={plan:1,solve:1,run:1};
+function denyAuto(){try{U.toast('자동 편성은 최고관리자만 할 수 있습니다. 근무는 칸을 눌러 한 명씩 넣어 주세요.','bad')}catch(e){}}
 var TMX=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]team=mix(&|$)/.test(location.search),STRICT={confirmWeek:1,unconfirmWeek:1,wipe:1,confirm:1};
-function sup(){return sup0()||TMX}
+function sup(){return sup0()||TMX||mgr()}
 function deny(){try{U.toast('근무표 수정은 최고관리자만 할 수 있습니다. (희망휴무 입력만 가능)','bad')}catch(e){}}
-function guard(obj,names){if(!obj)return;names.forEach(function(k){var f=obj[k];if(typeof f!=='function'||f.__lk)return;var g=function(){if(!(STRICT[k]?sup0():sup())){deny();return}return f.apply(this,arguments)};g.__lk=1;obj[k]=g})}
+function guard(obj,names){if(!obj)return;names.forEach(function(k){var f=obj[k];if(typeof f!=='function'||f.__lk)return;var g=function(){if(AUTO[k]&&mgr()&&!sup0()){denyAuto();return}if(!(STRICT[k]?(sup0()||(mgr()&&k!=='wipe')):sup())){deny();return}return f.apply(this,arguments)};g.__lk=1;obj[k]=g})}
 function wrapAll(){
  guard(window.WorkSched,['setTarget','setReq','setTeamReq','openAddHoliday','addHoliday','removeHoliday','plan','solve','toggleMaint','resetTeam','syncTotal','recalc']);
  guard(window.WeekPlan,['edStart','edSave','edSet','edSup','edPut','edPick','confirmWeek','unconfirmWeek']);
@@ -14713,10 +14719,13 @@ function lockWS(){var r=document.getElementById('ws-root');if(!r||sup())return;
 function lockWP(){if(sup())return;var r=document.getElementById('wp-root');if(!r)return;
  r.querySelectorAll('button[onclick*="edStart"],button[onclick*="confirmWeek"],button[onclick*="unconfirmWeek"]').forEach(function(b){b.style.display='none'});
  var g=document.getElementById('wpe-grid');if(g){try{WeekPlan.edCancel&&WeekPlan.edCancel()}catch(e){}}}
+/* 담당 3명: 자동 편성 버튼만 숨김 */
+function lockAuto(){if(!(mgr()&&!sup0()))return;document.querySelectorAll('button[onclick*="WorkSched.plan"],button[onclick*="WorkSched.solve"],button[onclick*="YSched.run"],button[onclick*="YSched.wipe"]').forEach(function(b){b.style.display='none'});
+ var c=document.querySelector('#ws-root .wsx-ctr');if(c&&!c.querySelector('.wsmg-note'))c.insertAdjacentHTML('afterbegin','<div class="wsmg-note">✍ 근무 편성 담당 — 자동 편성 대신 <b>근무스케쥴 칸</b> 또는 <b>주간근무계획표 「수정」</b>에서 한 명씩 넣어 주세요.</div>')}
 function lockYS(){if(sup())return;if(!/^#\/schedule/.test(location.hash||''))return;var m=document.getElementById('main')||document.body;
  m.querySelectorAll('button[onclick*="YSched.run"],button[onclick*="YSched.confirm"],button[onclick*="YSched.wipe"]').forEach(function(b){b.style.display='none'})}
-var T=null;new MutationObserver(function(){if(document.getElementById('wp-root')||document.getElementById('ws-root')){lockWS();lockWP();lockYS()}clearTimeout(T);T=setTimeout(function(){lockWS();lockWP();lockYS()},40)}).observe(document.documentElement,{childList:true,subtree:true});
-var CSS='.wslk-note{margin:0 0 12px;padding:9px 13px;border-radius:10px;background:#FFF6E5;border:1px solid #F5D49A;color:#7A5200;font-size:12.5px}@media print{.wslk-note{display:none}}';
+var T=null;new MutationObserver(function(){if(document.getElementById('wp-root')||document.getElementById('ws-root')){lockWS();lockWP();lockYS();lockAuto()}clearTimeout(T);T=setTimeout(function(){lockWS();lockWP();lockYS();lockAuto()},40)}).observe(document.documentElement,{childList:true,subtree:true});
+var CSS='.wsmg-note{margin:0 0 10px;padding:9px 13px;border-radius:10px;background:#EEF4FF;border:1px solid #C7D7F5;color:#1E3A5F;font-size:12.5px}@media print{.wsmg-note{display:none}}.wslk-note{margin:0 0 12px;padding:9px 13px;border-radius:10px;background:#FFF6E5;border:1px solid #F5D49A;color:#7A5200;font-size:12.5px}@media print{.wslk-note{display:none}}';
 function css(){if(document.getElementById('wslk-css'))return;var s=document.createElement('style');s.id='wslk-css';s.textContent=CSS;document.head.appendChild(s)}
 css();document.addEventListener('DOMContentLoaded',css);
 console.log('[확장 모듈 61] 근무 메뉴 권한(최고관리자만 수정 · 직원은 희망휴무만) 로드 완료');
@@ -16434,7 +16443,7 @@ App.render=function(){
  return _r.apply(this,arguments);
 };
 /* 직원 계정: 수정 · 확정 버튼은 처음부터 숨김 */
-function mark(){try{var u=Auth.user(),sup=!!(u&&u.role==='superadmin'),tm=/[?&]team=mix(&|$)/.test(location.search)&&/[?&]embed=1(&|$)/.test(location.search);document.documentElement.classList.toggle('wp-ro',!sup&&!tm);document.documentElement.classList.toggle('wp-tm',!sup&&tm)}catch(e){}}
+function mark(){try{var u=Auth.user(),sup=!!(u&&u.role==='superadmin')||!!(window.yumWpMgr&&yumWpMgr()),tm=/[?&]team=mix(&|$)/.test(location.search)&&/[?&]embed=1(&|$)/.test(location.search);document.documentElement.classList.toggle('wp-ro',!sup&&!tm);document.documentElement.classList.toggle('wp-tm',!sup&&tm)}catch(e){}}
 mark();setInterval(mark,2000);window.addEventListener('hashchange',mark);
 document.head.insertAdjacentHTML('beforeend','<style>html.wp-ro #wp-root button[onclick*="edStart"],html.wp-ro #wp-root button[onclick*="confirmWeek"],html.wp-ro #wp-root button[onclick*="unconfirmWeek"],html.wp-ro #wp-root .so-btn{display:none!important}html.wp-tm #wp-root button[onclick*="confirmWeek"],html.wp-tm #wp-root button[onclick*="unconfirmWeek"]{display:none!important}</style>');
 })();
@@ -16617,7 +16626,7 @@ window.yumEduApplyOne=function(who,ds,label,time){
  return {who:who,ds:ds,shift:shift,shiftLab:LAB[shift]||shift,sub:best?best.n:''};
 };
 /* 버튼 */
-function addBtn(){if(!isSup())return;var b=document.querySelector('#wp-root button[onclick="WeekPlan.edStart()"]');if(!b||b.parentNode.querySelector('.ed-btn'))return;
+function addBtn(){if(!isSup()&&!(window.yumWpMgr&&yumWpMgr()))return;var b=document.querySelector('#wp-root button[onclick="WeekPlan.edStart()"]');if(!b||b.parentNode.querySelector('.ed-btn'))return;
  var x=document.createElement('button');x.className='btn btn-o btn-sm ed-btn';x.textContent='🎓 교육 · 대체 근무';x.title='교육 등으로 빠지는 사람을 「정상」 칸에 표시하고, 빈 자리에 가장 알맞은 대체 근무자를 넣습니다';x.onclick=open;b.parentNode.insertBefore(x,b)}
 new MutationObserver(function(){if(document.getElementById('wp-root'))addBtn()}).observe(document.documentElement,{childList:true,subtree:true});
 document.head.insertAdjacentHTML('beforeend','<style>.wp-edu{margin-top:3px;font-weight:700}.wp-edu-t{font-size:11px;color:#4A5568}'+
@@ -17516,6 +17525,7 @@ App.navItems=function(){
  S=S.filter(function(x){return x.id!=='plan'&&(x.id!=='data'||isSuper())});  /* 2026-11-13 자료 · 근무 · 시스템 = 최고관리자만 */
  var ORD=['journal','prod','dash','oee','kpi','mh','data','talk','ai'];S.sort(function(a,b){var x=ORD.indexOf(a.id),y=ORD.indexOf(b.id);return (x<0?99:x)-(y<0?99:y)});
  /* 2026-11-16 지연 · 정비 기록 작성은 배합팀 포털 · 착즙팀 포털로 옮김 — 부문포털 메뉴에는 최고관리자만 (조회용) */
+ if(!isSuper()&&window.yumWpMgr&&yumWpMgr())S.push({id:'work',t:'근무',i:'◷',items:[{k:'#/weekplan',t:'주간근무계획표',i:'▤'},{k:'#/worksched',t:'근무스케쥴 (근무편성)',i:'◷'}]});   /* 2026-12-01 근무 편성 담당 3명 */
  if(isSuper()){S.push({id:'work',t:'근무',i:'◷',items:[{k:'#/weekplan',t:'주간근무계획표',i:'▤'},{k:'#/worksched',t:'근무스케쥴 (근무편성)',i:'◷'}]});
   S.push({id:'admin',t:'시스템',i:'⚑',items:[{k:'#/admin',t:'시스템관리',i:'⚑',c:((DB.data.users||[]).filter(function(x){return x.status==='pending'}).length)||undefined}]})}
  var r=this.baseRoute,cur='dash';S.forEach(function(s){if(s.items.some(function(n){return n.k===r||n.k.split('?')[0]===r}))cur=s.id});
@@ -17576,7 +17586,7 @@ function landing(){
  var menu=document.querySelector('#lnav .menu');if(!menu)return;
  if(!LM){var keep=document.createElement('div');keep.id='lnav-keep';keep.style.display='none';[].slice.call(menu.querySelectorAll('a[id]')).forEach(function(a){keep.appendChild(a)});menu.parentNode.appendChild(keep);LM=1}
  var sup=isSuper(),kc=!!(window.yumKPICan&&yumKPICan()),my=!!(window.yumMixYieldAllowed&&yumMixYieldAllowed()),sig=sup+'/'+kc+'/'+my,A=function(r,t){return '<a href="#'+r.slice(2)+'" onclick="lnavGo(\''+r+'\');return false" style="font-weight:700;color:#ffffff">'+t+'</a>'};
- var h=A('#/journals','일지')+A('#/ap2','결재함')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):'')+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'');
+ var h=A('#/journals','일지')+A('#/ap2','결재함')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/kpi?t=%EB%B6%80%EB%AC%B8','KPI')+A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):(window.yumWpMgr&&yumWpMgr()?A('#/weekplan','근무'):''))+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'');
  if(menu.getAttribute('data-sig')!==sig){menu.innerHTML=h;menu.setAttribute('data-sig',sig)}
  /* 영역 카드 */
  var g=document.querySelector('#areas .ha-g');
@@ -17601,7 +17611,7 @@ function gnavDD(){var st=document.getElementById('yum-gnav');if(!st)return;var a
  var w=document.createElement('span');w.className='yl-dd yl-in';a.parentNode.insertBefore(w,a);w.appendChild(a);w.insertAdjacentHTML('beforeend',ddHTML())}
 var _bs=App.buildSidebar;
 App.buildSidebar=function(){var r=_bs.apply(this,arguments);try{
-  if(!isSuper()){[].forEach.call(document.querySelectorAll('.sb2-sec[data-sid="admin"],.sb2-sec[data-sid="work"]'),function(e){e.remove()})}
+  if(!isSuper()){[].forEach.call(document.querySelectorAll('.sb2-sec[data-sid="admin"]'+(window.yumWpMgr&&yumWpMgr()?'':',.sb2-sec[data-sid="work"]')),function(e){e.remove()})}
   landing();gnavDD()}catch(e){console.warn(e)}return r};
 
 /* ---------- 화면 막기 · 새 화면 ---------- */
@@ -17611,7 +17621,7 @@ App.render=function(){
  if(!me()||!M)return _r.apply(this,arguments);
  if(GONE[p]&&!(p==='#/equipment'&&location.hash.indexOf('#/equipment/')===0)){location.replace(GONE[p]);return}
  if(p==='#/teams'){this.baseRoute='#/teams';M.innerHTML=teamsHTML();try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
- if(WORK.indexOf(p)>=0&&!isSuper()&&!TEAMEMB){this.baseRoute='#/dash';M.innerHTML=lockHTML('최고관리자 전용 화면','근무편성 · 주간근무계획표는 최고관리자만 볼 수 있습니다.','<button class="btn btn-p" onclick="App.go(\'#/overview\')">대시보드로</button>');try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
+ if(WORK.indexOf(p)>=0&&!isSuper()&&!TEAMEMB&&!(window.yumWpMgr&&yumWpMgr())){this.baseRoute='#/dash';M.innerHTML=lockHTML('최고관리자 전용 화면','근무편성 · 주간근무계획표는 최고관리자만 볼 수 있습니다.','<button class="btn btn-p" onclick="App.go(\'#/overview\')">대시보드로</button>');try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
  if(p==='#/ndash'&&!/[?&]embed=1/.test(location.search)){this.baseRoute='#/dash';M.innerHTML=lockHTML('지연 · 정비 기록은 각 팀 업무포털에서','생산 지연 · 정비 기록 작성은 <b>배합팀 업무포털</b>(「지연 · 정비 기록」 탭)과 <b>착즙팀 업무포털</b>에서 합니다. 부문포털은 그 자료를 받아 대시보드 · OEE · 보고서 수치로만 보여 줍니다.','<button class="btn btn-p" onclick="yumGoHome()">홈으로</button>');try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
  if(['#/reports','#/notebooklm','#/report-admin'].indexOf(p)>=0&&!isSuper())  /* 2026-11-17 지연 · 정비 전체 기록표(#/oplogs)는 누구나 */{this.baseRoute='#/dash';M.innerHTML=lockHTML('최고관리자 전용 화면','자료(업무 보고서함 · 설비 매뉴얼 AI)는 최고관리자만 볼 수 있습니다.','<button class="btn btn-p" onclick="yumGoHome()">홈으로</button>');try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
  if(p==='#/admin'&&!isSuper()){this.baseRoute='#/dash';M.innerHTML=lockHTML('최고관리자 전용 화면','시스템관리는 최고관리자만 볼 수 있습니다.','<button class="btn btn-p" onclick="App.go(\'#/overview\')">대시보드로</button>');try{this.buildSidebar();this.refreshChrome()}catch(e){}return}
