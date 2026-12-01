@@ -24372,9 +24372,13 @@ function unroute(){var c=cfg();if(!DB.data.docs)return;var n=0;   /* 매번 확�
 function signedBy(sg,u){u=u||me();if(!u||!sg)return false;return Object.keys(sg).some(function(r){var x=sg[r];return x&&x.name&&(x.id===u.id||K(x.name)===K(u.name))})}
 function docSigned(d){var u=me();if(!d)return false;return signedBy(d.signs,u)||signedBy(d.signs,users().filter(function(x){return x.id===d.authorId})[0])}
 function curSigned(){var d=window.__CURDOC||null,sg=(d&&d.signs)?d.signs:(window.__SIGN||{});return signedBy(sg)||signedBy(window.__SIGN||{})}
+/* 2026-12-01 결재란(서명 칸)이 없는 양식(근무일보 등)은 서명 없이 「결재하기」 가능 */
+var WORKF=['FRM-014','FRM-028','FRM-066','FRM-067','FRM-068','FRM-069','FRM-070'],SGC={};
+function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return false;var k=f.id+'|'+(f.wtpl?1:0);if(k in SGC)return SGC[k];var t=f.wtpl||(window.__WTPL||{})[f.code];SGC[k]=t?/"sg"\s*:/.test(JSON.stringify(t)):true;return SGC[k]}
+function curForm(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null;if(d)return formOf(d);var sel=document.getElementById('nf-form'),fid=(sel&&sel.value)||window.__yumFormId||window.__PICKFORM;return forms().filter(function(x){return x.id===fid})[0]||null}
 function needSign(){try{U.toast('결재란에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란에 서명하세요.')}}
 function canSub(d){return !!(d&&live(d)&&d.status==='saved'&&(!d.ap2||(d.ap2.stage==='reject'&&!(d.apSub&&String(d.apSub)>String(d.ap2.rejAt||'')))))}
-function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)){ns++;return}if(u&&d.authorId!==u.id&&!boss(u))return;d.apSub=nowIso();d.apSubBy=(u||{}).name||'';n++});
+function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(u&&d.authorId!==u.id&&!boss(u))return;d.apSub=nowIso();d.apSubBy=(u||{}).name||'';n++});
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
 function relead(){var n=0;docs().forEach(function(d){var A=d.ap2;if(!A||A.stage!=='head'||!A.lead||!A.lead.auto||A.relead||(A.head&&A.head.st!=='wait'))return;
   var team=teamOfDoc(d),ln=LEADS[team],au=users().filter(function(x){return x.id===d.authorId})[0];A.relead=1;if(!ln)return;var L=userByName(ln);if(au&&(L?au.id===L.id:K(au.name)===K(ln)))return;
@@ -24440,7 +24444,7 @@ function lists(){var u=me(),lt=myLeadTeam(u),hd=isHead(u),sp=isSup(u),D=docs().f
   team:D.filter(function(d){return sp||hd||d.ap2.team===lt})}}
 function grp(L){var G={};L.forEach(function(d){var k=dayOf(d)||'-';(G[k]=G[k]||[]).push(d)});return Object.keys(G).sort().reverse().map(function(k){return [k,G[k]]})}
 function stTxt(A){return A.stage==='lead'?'팀장 결재 대기 ('+E(A.lead.name)+')':A.stage==='head'?'부장 결재 대기 ('+E(A.head.name)+')':A.stage==='done'?(A.printedAt?'완료 · 인쇄함':'완료 · 인쇄 대기'):A.stage==='reject'?'반려'+(A.lead.why||A.head.why?' · '+E(A.lead.why||A.head.why):''):''}
-function row(d,sel){var f=formOf(d),au=users().filter(function(x){return x.id===d.authorId})[0];return '<tr>'+(sel?'<td><input type="checkbox" class="ap-ck" value="'+d.id+'" checked></td>':'')+'<td><b>'+E(f.name||d.title||'')+'</b><small>'+E(f.code||'')+'</small></td><td>'+E((d.ap2?d.ap2.team:teamOfDoc(d))||'팀 미지정')+'</td><td>'+E((au||{}).name||'')+'</td><td class="ap-st s-'+(d.ap2?d.ap2.stage:'pre')+'">'+(d.ap2?stTxt(d.ap2):docSigned(d)?'저장됨 · 서명함 · 결재 전':'저장됨 · 서명 전')+'</td><td><a href="#/doc/'+d.id+'">열기</a></td></tr>'}
+function row(d,sel){var f=formOf(d),au=users().filter(function(x){return x.id===d.authorId})[0];return '<tr>'+(sel?'<td><input type="checkbox" class="ap-ck" value="'+d.id+'" checked></td>':'')+'<td><b>'+E(f.name||d.title||'')+'</b><small>'+E(f.code||'')+'</small></td><td>'+E((d.ap2?d.ap2.team:teamOfDoc(d))||'팀 미지정')+'</td><td>'+E((au||{}).name||'')+'</td><td class="ap-st s-'+(d.ap2?d.ap2.stage:'pre')+'">'+(d.ap2?stTxt(d.ap2):!hasSignBox(formOf(d))?'저장됨 · 결재 전':docSigned(d)?'저장됨 · 서명함 · 결재 전':'저장됨 · 서명 전')+'</td><td><a href="#/doc/'+d.id+'">열기</a></td></tr>'}
 function block(L,mode){if(!L.length)return '<div class="ap-none">'+({pre:'결재 전 일지가 없습니다.',wait:'결재할 일지가 없습니다.',print:'인쇄할 일지가 없습니다.',mine:'올린 일지가 없습니다.',team:'일지가 없습니다.',printed:'인쇄한 일지가 없습니다.'}[mode]||'없음')+'</div>';
  return grp(L).map(function(g){var ids=g[1].map(function(d){return d.id}).join(','),sel=mode==='wait'||mode==='print'||mode==='pre';
   var btn=mode==='pre'?'<button class="ap-b ok" data-apsub="1">고른 것 결재하기</button>':mode==='wait'?'<button class="ap-b ok" data-apok="'+ids+'">이 날 '+g[1].length+'건 일괄 결재</button><button class="ap-b no" data-apno="'+ids+'">고른 것 반려</button>':mode==='print'?'<button class="ap-b pr" data-appr="'+ids+'">🖨 이 날 '+g[1].length+'건 일괄 인쇄</button>':'';
@@ -24619,13 +24623,13 @@ function edBtn(){var sv=document.getElementById('yum-btn-save')||document.getEle
  var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null,x=document.getElementById('yum-btn-ap2'),show=!d||canSub(d)||d.status!=='saved';
  if(!show){if(x)x.remove();return}
  if(!x){x=document.createElement('button');x.id='yum-btn-ap2';x.type='button';x.className='btn'+(sv.classList.contains('btn-sm')?' btn-sm':'');x.textContent='결재하기';
-  x.onclick=function(){if(!curSigned()){needSign();return}
+  x.onclick=function(){if(!curSigned()&&hasSignBox(curForm())){needSign();return}
    if(!confirm('결재하기 — 이 일지를 결재함으로 올릴까요?\n\n올리면 더 이상 고칠 수 없습니다 (팀장 이상만 수정 가능).\n아직 작성 중이면 「저장」만 누르세요.'))return;
    try{Doc.persist('saved')}catch(e){}var d2=window.__yumDocId?docs().filter(function(y){return y.id===window.__yumDocId})[0]:null;
-   if(d2&&d2.status==='saved'){if(!docSigned(d2)){var sg=window.__SIGN||{};d2.signs=Object.assign({},d2.signs||{},sg)}d2.apSub=null;if(submit([d2.id])){var gid=d2.id;setTimeout(function(){var o=document.getElementById('yas');if(o)o.remove();window.__yumDocId=null;window.__EDITING=0;window.__yumInline='';location.hash='#/doc/'+gid},150)}}
+   if(d2&&d2.status==='saved'){if(!docSigned(d2)&&hasSignBox(formOf(d2))){var sg=window.__SIGN||{};d2.signs=Object.assign({},d2.signs||{},sg)}d2.apSub=null;if(submit([d2.id])){var gid=d2.id;setTimeout(function(){var o=document.getElementById('yas');if(o)o.remove();window.__yumDocId=null;window.__EDITING=0;window.__yumInline='';location.hash='#/doc/'+gid},150)}}
    else{try{U.toast('저장하지 못해 결재함으로 올리지 못했습니다. 다시 눌러 주세요.','bad')}catch(e){}}};
   sv.insertAdjacentElement('afterend',x)}
- var ok=curSigned();if(x.getAttribute('data-on')!==String(ok)){x.setAttribute('data-on',String(ok));
+ var ok=curSigned()||!hasSignBox(curForm());if(x.getAttribute('data-on')!==String(ok)){x.setAttribute('data-on',String(ok));
   x.style.cssText=ok?'background:#0F766E;border-color:#0F766E;color:#fff;cursor:pointer':'background:#E5E7EB;border-color:#E5E7EB;color:#9CA3AF;cursor:not-allowed';
   x.title=ok?'결재함으로 올립니다 — 올린 뒤에는 팀장 이상만 고칠 수 있습니다':'결재란에 서명해야 누를 수 있습니다'}}
 setInterval(function(){try{edBtn()}catch(e){}},800);
