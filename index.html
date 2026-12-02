@@ -18107,7 +18107,7 @@ function kb(n){return n>=1048576?(n/1048576).toFixed(2)+'MB':Math.round(n/1024)+
 
 /* ---------- ① 자동 ---------- */
 var _same=typeof WeakMap!=='undefined'?new WeakMap():null;
-var RTP=['FRM-023','FRM-026','FRM-027','FRM-045','FRM-046','FRM-047','FRM-049','FRM-050','FRM-059','FRM-063','FRM-064','FRM-070'];
+var RTP=['FRM-021','FRM-029','FRM-030','FRM-031','FRM-032','FRM-033','FRM-034','FRM-035','FRM-036','FRM-037','FRM-038','FRM-039','FRM-040','FRM-023','FRM-026','FRM-027','FRM-045','FRM-046','FRM-047','FRM-049','FRM-050','FRM-059','FRM-063','FRM-064','FRM-070'];
 function hideTpl(){
  try{var W=window.__WTPL||{};(DB.data.forms||[]).forEach(function(f){
   if(!f||!f.wtpl||!W[f.code])return;var d=Object.getOwnPropertyDescriptor(f,'wtpl');if(!d||!d.enumerable)return;
@@ -24723,6 +24723,14 @@ fixCap();setTimeout(fixCap,3000);setInterval(fixCap,30000);
 function fixDE(){try{var T=[window.__WTPL&&window.__WTPL['FRM-026']].concat((DB.data.forms||[]).filter(function(f){return f&&f.code==='FRM-026'&&f.wtpl}).map(function(f){return f.wtpl}));
  T.forEach(function(t){if(!t||!t.blocks)return;t.blocks.forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(!x||!x.k||!/^p26_/.test(x.k)||x.a==='c')return;x.a='c';if(typeof x.st==='string')x.st=x.st.replace(/text-align:\s*left(!important)?/g,'text-align:center!important')})})})})}catch(e){}}
 fixDE();setTimeout(fixDE,3000);setInterval(fixDE,30000);
+/* 2026-12-02 HACCP 일보(멸균기 [1]~[13]) 「제품명」: 글씨 크기 통일(11.5pt) · 길면 옆 「일시」를 덮지 않고 칸 안에서 줄바꿈 */
+var HPC=['FRM-021','FRM-029','FRM-030','FRM-031','FRM-032','FRM-033','FRM-034','FRM-035','FRM-036','FRM-037','FRM-038','FRM-039','FRM-040'];
+function fixHpProd(){try{var T=[];HPC.forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&HPC.indexOf(f.code)>=0)T.push(f.wtpl)});
+ T.forEach(function(t){(t.blocks||[]).forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(!x||x.__hpw)return;var tx=String(x.x||x.tpl||'');var isP=/^제품명:\s*\{in:hp\d+_prod/.test(tx),isD=/^일시\s*:\s*\{dl2\}/.test(tx);if(!isP&&!isD)return;
+   if(typeof x.st==='string'){x.st=x.st.replace(/font-size:[\d.]+pt/,'font-size:11.5pt').replace(/vertical-align:middle!important;?/g,'')+';vertical-align:top!important;';
+    if(isP)x.st=x.st.replace(/white-space:nowrap!important/,'white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3!important')}
+   x.__hpw=1})})})})}catch(e){}}
+fixHpProd();setTimeout(fixHpProd,3000);setInterval(fixHpProd,30000);
 /* 2026-12-01 생산작업일보(두유포장팀) 「Paper 현황」 표 정리: 번호 칸 좁게 · P번호 · 품목 넓게 (C · D · F호기 30칸 표) + 글자는 줄바꿈 없이 칸에 맞게 줄임 (B호기 포함) */
 var PPW=[300,270,270,520,520,440,440,440,290,290];
 function fixPaperCols(){try{var T=[];['FRM-046','FRM-049','FRM-050'].forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&['FRM-046','FRM-049','FRM-050'].indexOf(f.code)>=0)T.push(f.wtpl)});
