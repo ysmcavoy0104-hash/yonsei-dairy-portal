@@ -370,6 +370,7 @@ h1.pgt{font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
  function settle(){clearTimeout(T);T=setTimeout(show,120)}
  function mask(){var M=document.getElementById('main');if(!M)return;H.classList.add('yum-nav');clearTimeout(MAXT);MAXT=setTimeout(show,900);if(obs)obs.disconnect();obs=new MutationObserver(settle);obs.observe(M,{childList:true,subtree:true});settle()}
  window.addEventListener('hashchange',function(){var p=(location.hash||'').split('?')[0];if(/^#\/[a-z]/i.test(p))mask()},true);
+ window.__yumMask=mask;
  H.classList.add('yum-boot');function boot(){H.classList.add('yum-boot-in');H.classList.remove('yum-boot');setTimeout(function(){H.classList.remove('yum-boot-in')},300)}
  window.addEventListener('load',function(){setTimeout(boot,350)});setTimeout(boot,2500);
 })();
@@ -2284,6 +2285,10 @@ function renderHomeGlance(){const el=document.getElementById('home-glance');if(!
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('page-app').classList.contains('on')){e.preventDefault();document.getElementById('gsearch').focus();}});
 window.addEventListener('hashchange',function(){App.render();});
 /* 2026-12-02 예전 대시보드 화면(#/dash · 빈 주소) 대신 지금 대시보드(팀별 · #/juice)로 */
+/* 2026-12-02 홈(첫 화면)에서 메뉴를 누르면 예전 대시보드가 잠깐 보이던 것
+   · 업무 화면은 처음 열 때 뒤에서 대시보드를 그려 둠 → 홈에서 메뉴를 누르면 그 화면이 한순간 보인 뒤 고른 메뉴로 바뀜
+   · 업무 화면으로 넘어가는 순간 본문을 비우고 가린 채로 시작 (고른 메뉴가 다 그려지면 보임) */
+(function(){var _sh=App.show;App.show=function(p){try{if(p==='app'){var A=document.getElementById('page-app');if(!A||!A.classList.contains('on')){var h=(location.hash||'').split('?')[0];if(!/^#\/[a-z]/i.test(h)||h==='#/dash'){var M=document.getElementById('main');if(M)M.innerHTML=''}try{window.__yumMask&&window.__yumMask()}catch(e){}}}}catch(e){}return _sh.apply(this,arguments)}})();
 (function(){var _r=App.render;App.render=function(){var h=location.hash||'',p=h.split('?')[0];if((p==='#/dash'||p==='#/'||(p===''&&document.getElementById('page-app')&&document.getElementById('page-app').classList.contains('on')))){try{location.replace('#/juice')}catch(e){location.hash='#/juice'}return}return _r.apply(this,arguments)}})();
 window.addEventListener('DOMContentLoaded',function(){
  DB.load();
@@ -21362,9 +21367,19 @@ function pkPlan(D){var md=(+D.slice(5,7))+'/'+(+D.slice(8,10)),R=null,at=-1;
  return R||PLANPK[D]||{}}
 function pkPlanMl(D,h,items){var L=(pkPlan(D)[h]||[]).filter(function(e){return e.ml});if(!L.length)return null;var u=L.map(function(e){return e.ml}).filter(function(v,i,a){return a.indexOf(v)===i});if(u.length===1)return u[0];
  var hit=L.filter(function(e){return (items||[]).some(function(it){return pkSame(it,e.n)||String(e.n).indexOf(String(it).slice(0,4))>=0})})[0];return (hit||L[0]).ml}
+/* 2026-12-02 질소 충진 여부로 용량: 질소 충진(HI) = 190ml · 질소 충진 안 함(NO HI) = 200ml (테트라 B · C · D · F)
+   ① 포장 생산작업일보 「레시피: … HI( ○ )」 칸 · 생산제품명 칸 → ② 같은 날 · 같은 호기 「용량 점검 확인표」(FRM-027) 질소 압력 · 흐름량이 적혀 있으면 질소 충진 */
+var PKHIF={B:['FRM-023','p23'],C:['FRM-046','p46'],D:['FRM-049','p49'],F:['FRM-050','p50']};
+function pkHiVal(v){v=String(v==null?'':v).trim();if(!v)return null;var nn=/^(190|200)\s*(ml)?$/i.exec(v);if(nn)return +nn[1];if(/질소\s*(충진|충전)?\s*(x|무|안|없|미)/i.test(v))return 200;if(/^질소/.test(v))return 190;if(/no\s*-?\s*hi|노\s*하이|^(x|✕|×|무|안\s*함|미\s*충진|미|n|no|아니오|없음)$/i.test(v))return 200;
+ if(/(^|[^a-z])hi([^a-z]|$)|하이|^(o|○|◯|유|함|충진|y|yes|예|있음|v|✓|✔)$/i.test(v))return 190;return null}
+function pkHiDoc(D,h){try{var J=JD(),f=PKHIF[h];if(!J||!f)return null;var d=(J.docs(f[0],D)||[])[0];
+  if(d){var r=pkHiVal(J.G(d,f[1]+'_1_0_1'));if(r)return r;r=pkHi([J.G(d,f[1]+'_1_0_2'),J.G(d,f[1]+'_1_0_3')].join(' '));if(r)return r}
+  var c=J.docs('FRM-027',D).filter(function(x){return String(J.G(x,'p27_ho')||'').indexOf(h)>=0})[0];
+  if(c){var hv=pkHiVal(J.G(c,'p27_hn'));if(hv)return hv;var np=parseFloat(String(J.G(c,'p27_np')||'').replace(/[^\d.]/g,'')),nf=parseFloat(String(J.G(c,'p27_nf')||'').replace(/[^\d.]/g,''));if(np>0||nf>0)return 190}}catch(e){}return null}
 function pkMl(items,D,h,extra){var m=null;(items||[]).forEach(function(it){var x=/(?:^|[^\d,.])(\d{2,4})\s*m\s*l(?![a-z])/i.exec(String(it||''));if(x&&!m&&+x[1]>=80&&+x[1]<=1000)m=+x[1]});
  if(!m)m=pkPlanMl(D,h,items);
  if(!m&&'BCDF'.indexOf(h)>=0)m=pkHi([].concat(items||[]).concat(extra||[]).join(' '));
+ if(!m&&'BCDF'.indexOf(h)>=0)m=pkHiDoc(D,h);
  if(!m){var R=recData();R.days.slice().reverse().forEach(function(d){if(m||!d.ml)return;if((items||[]).some(function(it){return pkSame(it,d.item)}))m=d.ml})}
  if(!m)m=pkMlDoc(D,h);
  if(!m){try{var SP=Object.assign({},window.__SPEC_SEED||{},(typeof DB!=='undefined'&&DB.data&&DB.data.planSpec)||{});(items||[]).some(function(it){var tk=String(it||'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').split(/[\s·,/]+/).map(function(t){return t.replace(/[^가-힣A-Za-z0-9&]/g,'')}).filter(function(t){return t.length>=2});if(!tk.length)return false;
