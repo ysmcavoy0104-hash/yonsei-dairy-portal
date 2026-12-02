@@ -15112,7 +15112,7 @@ var CSS='.asb{display:flex;gap:14px;align-items:center;justify-content:space-bet
 function print(){var w=window.open('','_blank');if(!w){try{U.toast('팝업이 막혀 인쇄 창을 열 수 없습니다.','bad')}catch(e){}return}
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>결재 검토 요약표 '+esc(ST.team)+' '+esc(ST.D)+'</title><style>@page{size:A4 portrait;margin:11mm 11mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+SHEETCSS+'.as-sheet{font-size:10.5px}.as-h{font-size:19px}</style></head><body>'+build(ST.team,ST.D)+'<script>setTimeout(function(){print()},300)<\/script></body></html>');w.document.close()}
 window.ApprSum={sheetFor:function(list,D,label){var c={};(list||[]).forEach(function(d){var f=formById(d.formId);if(f){var t=teamOf(f);c[t]=(c[t]||0)+1}});var team=Object.keys(c).sort(function(a,b){return c[b]-c[a]});if(!team.length)team=['배합팀'];if(!D){D=(list&&list[0]&&dateOf(list[0]))||today()}
-  return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}body{padding:26px 30px;width:760px;box-sizing:content-box}'+SHEETCSS+'</style></head><body>'+build(team,D,list,label||team.join(' · '))+'</body></html>'},
+  return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}body{padding:26px 30px;width:760px;box-sizing:content-box}'+SHEETCSS+'</style></head><body class="fv-scroll">'+build(team,D,list,label||team.join(' · '))+'</body></html>'},
  printFor:function(t,d){ST.team=t;ST.D=d;print()},team:function(t){ST.team=t;rerender()},date:function(d){if(/^\d{4}-\d\d-\d\d$/.test(d)){ST.D=d;rerender()}},day:function(n){ST.D=addD(ST.D||today(),n);rerender()},print:print,_build:build,
  open:function(team,D){if(team)ST.team=team;if(D)ST.D=D;location.hash=ROUTE}};
 /* 팀 일지함 맨 위: 이 팀의 결재 검토 요약표 바로가기 · 바로 인쇄 */
@@ -24746,8 +24746,9 @@ function fvPage(d){if(d&&d.__sum){try{return {html:ApprSum.sheetFor(fvDocs().fil
 function fvFit(fr){try{var dd=fr.contentDocument,b=dd.body;if(!b)return;b.style.zoom='1';b.style.margin='0';b.style.width='';
  [].forEach.call(dd.querySelectorAll('.fitin,.fitpg'),function(x){x.style.zoom='1';x.style.transform='none'});
  var W=0,H=0;[].forEach.call(b.querySelectorAll('*'),function(el){var r=el.getBoundingClientRect();if(r.width&&r.height){if(r.right>W)W=r.right;if(r.bottom>H)H=r.bottom}});W=Math.max(W,b.scrollWidth)+8;H=Math.max(H,b.scrollHeight)+8;
- var aw=fr.clientWidth-8,ah=fr.clientHeight-8,z=Math.min(aw/W,ah/H,1.6);z=Math.floor(z*1000)/1000;
- b.style.width=W+'px';b.style.zoom=String(z);b.style.margin='0 auto';dd.documentElement.style.background='#fff';dd.documentElement.style.overflow='hidden';
+ var aw=fr.clientWidth-8,ah=fr.clientHeight-8,sc=b.classList.contains('fv-scroll'),z=sc?Math.min((aw-34)/W,1.6):Math.min(aw/W,ah/H,1.6);z=Math.floor(z*1000)/1000;
+ /* 2026-12-02 결재 검토 요약표(첫 장)는 한 장에 다 넣지 않고 폭에 맞춰 크게 → 아래로 스크롤 */
+ b.style.width=W+'px';b.style.zoom=String(z);b.style.margin='0 auto';dd.documentElement.style.background='#fff';dd.documentElement.style.overflow=sc?'auto':'hidden';if(sc){b.style.paddingTop='';b.style.boxSizing='border-box';return}
  var top=Math.max(0,(ah-H*z)/2);b.style.paddingTop=(top/z)+'px'}catch(e){}}
 window.addEventListener('resize',function(){var fr=document.querySelector('#ap-fv .fv-if');if(fr)fvFit(fr)});
 /* 결재란: 작성 · 검토(팀장) · 승인(부문장) — 양식에 결재란이 없어도 결재 파일에서는 항상 보임 */
