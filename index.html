@@ -15044,17 +15044,17 @@ function opRecs(team,D){var R=[];try{R=C().records(DB.data,window.__YUM_NOTION_F
 function missing(team,D,have){var cnt={};for(var i=1;i<=7;i++){var dd=addD(D,-i),s={};(DB.data.docs||[]).forEach(function(d){if(!okDoc(d)||dateOf(d)!==dd)return;var f=formById(d.formId);if(f&&teamOf(f)===team)s[f.id]=1});Object.keys(s).forEach(function(k){cnt[k]=(cnt[k]||0)+1})}
  return Object.keys(cnt).filter(function(k){return cnt[k]>=3&&!have[k]}).map(function(k){return formById(k)}).filter(Boolean)}
 
-function build(team,D){
- var docs=docsOf(team,D),A=docs.map(analyze),have={};A.forEach(function(a){if(a.f)have[a.f.id]=1});
- var ops=opRecs(team,D),dl=ops.filter(function(r){return r.kind==='delay'}),mt=ops.filter(function(r){return r.kind==='maint'});
- var miss=missing(team,D,have);
+function build(team,D,list,label){
+ var docs=list||docsOf(team,D),A=docs.map(analyze),have={};A.forEach(function(a){if(a.f)have[a.f.id]=1});
+ var TMS=Array.isArray(team)?team:[team];team=TMS[0];var ops=[].concat.apply([],TMS.map(function(t){return opRecs(t,D)})),dl=ops.filter(function(r){return r.kind==='delay'}),mt=ops.filter(function(r){return r.kind==='maint'});
+ var miss=[].concat.apply([],TMS.map(function(t){return missing(t,D,have)})).filter(function(f,i,a){return a.indexOf(f)===i});
  var nDev=0,nBad=0,nNote=0;A.forEach(function(a){nDev+=a.dev.length;nBad+=a.bad.length;nNote+=a.notes.length});
  var dMin=dl.reduce(function(s,r){return s+(+r.min||0)},0),ot=A.reduce(function(s,a){return s+(a.ot||0)},0);
  var pend=A.filter(function(a){return !/completed|approved/.test(a.d.status||'')}).length;
  var col=TC[team]||'#1F3B7A';
  var h='<div class="as-sheet" style="--tc:'+col+'">';
- h+='<div class="as-top"><div><div class="as-eb">결재 검토 요약표</div><div class="as-h">'+esc(team)+' · '+esc(D.slice(0,4))+'년 '+md(D)+' ('+dw(D)+')</div>'+
-  '<div class="as-sub">이 날 작성된 '+esc(team)+' 일지 '+A.length+'건을 자동으로 훑어 정리했습니다 · 출력 '+new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</div></div>'+
+ h+='<div class="as-top"><div><div class="as-eb">결재 검토 요약표</div><div class="as-h">'+esc(label||team)+' · '+esc(D.slice(0,4))+'년 '+md(D)+' ('+dw(D)+')</div>'+
+  '<div class="as-sub">'+(list?'이 결재 파일에 묶인 ':'이 날 작성된 '+esc(team)+' ')+'일지 '+A.length+'건을 자동으로 훑어 정리했습니다 · 출력 '+new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+'</div></div>'+
   '</div>';
  /* 한눈에 */
  function k(lab,val,unit,bad,sub){return '<div class="as-k'+(bad?' bad':'')+'"><b>'+val+'</b><small>'+unit+'</small><span>'+lab+'</span>'+(sub?'<i>'+sub+'</i>':'')+'</div>'}
@@ -15110,7 +15110,9 @@ var CSS='.asb{display:flex;gap:14px;align-items:center;justify-content:space-bet
  '@media (max-width:640px){.as-paper{padding:12px}.as-top{flex-direction:column}.as-pr{margin-left:0}}';
 function print(){var w=window.open('','_blank');if(!w){try{U.toast('팝업이 막혀 인쇄 창을 열 수 없습니다.','bad')}catch(e){}return}
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>결재 검토 요약표 '+esc(ST.team)+' '+esc(ST.D)+'</title><style>@page{size:A4 portrait;margin:11mm 11mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+SHEETCSS+'.as-sheet{font-size:10.5px}.as-h{font-size:19px}</style></head><body>'+build(ST.team,ST.D)+'<script>setTimeout(function(){print()},300)<\/script></body></html>');w.document.close()}
-window.ApprSum={printFor:function(t,d){ST.team=t;ST.D=d;print()},team:function(t){ST.team=t;rerender()},date:function(d){if(/^\d{4}-\d\d-\d\d$/.test(d)){ST.D=d;rerender()}},day:function(n){ST.D=addD(ST.D||today(),n);rerender()},print:print,_build:build,
+window.ApprSum={sheetFor:function(list,D,label){var c={};(list||[]).forEach(function(d){var f=formById(d.formId);if(f){var t=teamOf(f);c[t]=(c[t]||0)+1}});var team=Object.keys(c).sort(function(a,b){return c[b]-c[a]});if(!team.length)team=['배합팀'];if(!D){D=(list&&list[0]&&dateOf(list[0]))||today()}
+  return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}body{padding:26px 30px;width:760px;box-sizing:content-box}'+SHEETCSS+'</style></head><body>'+build(team,D,list,label||team.join(' · '))+'</body></html>'},
+ printFor:function(t,d){ST.team=t;ST.D=d;print()},team:function(t){ST.team=t;rerender()},date:function(d){if(/^\d{4}-\d\d-\d\d$/.test(d)){ST.D=d;rerender()}},day:function(n){ST.D=addD(ST.D||today(),n);rerender()},print:print,_build:build,
  open:function(team,D){if(team)ST.team=team;if(D)ST.D=D;location.hash=ROUTE}};
 /* 팀 일지함 맨 위: 이 팀의 결재 검토 요약표 바로가기 · 바로 인쇄 */
 function counts(team,D){var A=docsOf(team,D).map(analyze),o={n:A.length,dev:0,bad:0,note:0,pend:0};A.forEach(function(a){o.dev+=a.dev.length;o.bad+=a.bad.length;o.note+=a.notes.length;if(!/completed|approved/.test(a.d.status||''))o.pend++});
@@ -15121,8 +15123,7 @@ function teamBox(team){if(TEAMS.indexOf(team)<0)return '';var D=docsOf(team,toda
   '<div class="asb-cs">'+chip('일지',c.n+'건')+chip('기준 이탈',c.dev,1)+chip('부적합',c.bad,1)+chip('특이사항',c.note)+chip('지연',c.dl+'건'+(c.dl?' '+c.dmin+'분':''),1)+(c.pend?chip('결재 전',c.pend+'건'):'')+'</div>'+
   '<div class="asb-s">결재 서류 맨 앞장에 넣을 한 장 요약 — 기준 이탈 · 부적합 · 특이사항 · 지연을 모아 보여 줍니다.</div></div>'+
   '<div class="asb-b"><button class="asb-v" onclick="ApprSum.open(\''+team+'\',\''+D+'\')">요약표 보기</button><button class="asb-p" onclick="ApprSum.printFor(\''+team+'\',\''+D+'\')">🖨 바로 인쇄</button></div></div>'}
-try{var _jt=Views.journalsTeam;Views.journalsTeam=function(team){var h=_jt.apply(this,arguments);try{var bx=teamBox(team);if(!bx)return h;
-  var i=h.indexOf('<div class="jsec');if(i<0)i=h.indexOf('<div class="jgrid');return i>=0?h.slice(0,i)+bx+h.slice(i):bx+h}catch(e){return h}}}catch(e){}   /* 일지 양식 목록보다 앞(페이지 제목 바로 아래) */
+/* 2026-12-02 팀 일지함 맨 위의 요약표 상자는 뺌 — 요약표는 결재 파일 맨 첫 장으로 들어감 (결재함 → 결재 파일) */
 var _r=App.render;
 App.render=function(){var p=(location.hash||'').split('?')[0];if(p===ROUTE){if(!Auth.user())return _r.apply(this,arguments);this.baseRoute='#/approval';var M=document.getElementById('main');
   try{M.innerHTML=view()}catch(e){console.error(e);M.innerHTML='<div class="panel">화면 오류: '+esc(e.message)+'</div>'}
@@ -24731,14 +24732,15 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
  if(t.hasAttribute('data-apsub')){if(!picked.length)return;if(!confirm(picked.length+'건을 결재함으로 올릴까요?\n올리면 더 이상 고칠 수 없습니다 (팀장 이상만 수정 가능).'))return;submit(picked);paint()}});
 /* ───── 2026-12-02 결재 파일: 그날 올라온 일지를 파일철처럼 한 장씩 넘겨 보고 → 마지막 장에서 일괄 결재 ───── */
 var FV={ids:[],i:0,day:''};
-function fvDocs(){return FV.ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean).sort(docOrder)}
+function fvDocs(){var L=FV.ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean).sort(docOrder);
+ /* 2026-12-02 맨 첫 장 = 그 날 결재 검토 요약표 (결재 파일에 묶인 일지로 만듦) */if(L.length&&window.ApprSum&&ApprSum.sheetFor)L=[{id:'__sum',__sum:1,formId:'',data:{},ap2:{}}].concat(L);return L}
 function openFile(ids,day,team){FV={ids:ids,i:0,day:day,team:team||'',cov:1,_last:null};var ov=document.getElementById('ap-fv');if(!ov){ov=document.createElement('div');ov.id='ap-fv';document.body.appendChild(ov)}ov.hidden=false;ov.className='';fvPaint();
  requestAnimationFrame(function(){ov.classList.add('in');setTimeout(function(){ov.classList.add('open')},650);setTimeout(function(){FV.cov=0;var c=ov.querySelector('.fv-cover');if(c)c.remove()},1700)})}
 /* 「결재를 바랍니다」 검은 결재판 표지 (Team · Name 이름표) */
 function fvCover(L){var tm={},nm={};L.forEach(function(d){if(d.ap2&&d.ap2.team)tm[d.ap2.team]=1;var au=users().filter(function(x){return x.id===d.authorId})[0];if(au)nm[au.name]=1});
  return '<div class="fv-cover"><div class="fv-cv-in"><div class="fv-cv-t"><i></i><b>결재를<br>바랍니다</b><i></i></div><div class="fv-cv-lb"><div><em>Team:</em>'+E(Object.keys(tm).join(' · ')||'—')+'</div><div><em>Name:</em>'+E((FV.day?md(FV.day)+' · ':'')+L.length+'건 · '+Object.keys(nm).slice(0,3).join(', '))+'</div></div></div></div>'}
 function fvClose(){var ov=document.getElementById('ap-fv');if(!ov)return;ov.classList.remove('in');setTimeout(function(){ov.hidden=true;ov.innerHTML=''},250)}
-function fvPage(d){var f=formOf(d);if(f.wtpl&&window.yumWordHTMLTpl){try{return {html:yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)}),land:!(f.wtpl&&f.wtpl.land===0)}}catch(e){}}return null}
+function fvPage(d){if(d&&d.__sum){try{return {html:ApprSum.sheetFor(fvDocs().filter(function(x){return !x.__sum}),FV.day,FV.team),land:false}}catch(e){return null}}var f=formOf(d);if(f.wtpl&&window.yumWordHTMLTpl){try{return {html:yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)}),land:!(f.wtpl&&f.wtpl.land===0)}}catch(e){}}return null}
 /* 서류 한 장 전체(결재란 포함)가 잘리지 않게 — 가로 · 세로 모두 들어가는 배율로 줄이고 가운데 */
 function fvFit(fr){try{var dd=fr.contentDocument,b=dd.body;if(!b)return;b.style.zoom='1';b.style.margin='0';b.style.width='';
  [].forEach.call(dd.querySelectorAll('.fitin,.fitpg'),function(x){x.style.zoom='1';x.style.transform='none'});
@@ -24752,12 +24754,12 @@ function fvStamp(d){var sg=signsOf(d)||{},A=d.ap2||{},au=(users().filter(functio
  var cell=function(lab,nm,at,wait){return '<td><em>'+lab+'</em>'+(nm?'<b>'+E(nm)+'</b><small>'+E(String(at||'').slice(5,10).replace('-','/'))+'</small><i>인</i>':'<span>'+(wait||'')+'</span>')+'</td>'};
  var w=sg.writer||{},rv=A.lead&&A.lead.st==='ok'&&!A.lead.auto?{name:A.lead.name,at:A.lead.at}:sg.review||{},ap=A.head&&A.head.st==='ok'?{name:A.head.name,at:A.head.at}:sg.approve||{};
  return '<table class="fv-stamp"><tr><th rowspan="2">결<br>재</th><td class="h">작 성</td><td class="h">검 토</td><td class="h">승 인</td></tr><tr>'+cell('',w.name||au,w.at||d.savedAt||d.createdAt,'')+cell('',rv.name,rv.at,A.stage==='lead'?'대기<br>'+E(A.lead&&A.lead.name||''):'')+cell('',ap.name,ap.at,A.stage==='head'||A.stage==='lead'?'대기<br>'+E(A.head&&A.head.name||''):'')+'</tr></table>'}
-function fvPaint(){var ov=document.getElementById('ap-fv');if(!ov)return;var L=fvDocs(),N=L.length,i=Math.max(0,Math.min(FV.i,N));FV.i=i;var last=i>=N;
+function fvPaint(){var ov=document.getElementById('ap-fv');if(!ov)return;var L=fvDocs(),N=L.length,NR=L.filter(function(x){return !x.__sum}).length,i=Math.max(0,Math.min(FV.i,N));FV.i=i;var last=i>=N;
  var dots=L.map(function(d,k){return '<i class="'+(k===i?'on':'')+'" data-fvgo="'+k+'" title="'+E(formOf(d).name||'')+'"></i>'}).join('')+'<i class="sum'+(last?' on':'')+'" data-fvgo="'+N+'" title="일괄 결재"></i>';
- var head='<div class="fv-hd"><div class="fv-tab">'+(FV.team?E(FV.team)+' ':'')+'결재 파일 · '+E(FV.day?md(FV.day):'')+'</div><b>'+(last?'마지막 장 — 일괄 결재':E((formOf(L[i])||{}).name||'일지')+(hoOfDoc(L[i])?' · '+E(hoOfDoc(L[i])):''))+'</b><span>'+(last?N+'건 확인 완료':(i+1)+' / '+N+' · '+E(((users().filter(function(x){return x.id===L[i].authorId})[0])||{}).name||'')+' · '+E((L[i].ap2&&L[i].ap2.team)||'')+' · '+stTxt(L[i].ap2||{}))+'</span>'+'<button class="fv-x" data-fvx="1" title="닫기">✕</button></div>';
+ var head='<div class="fv-hd"><div class="fv-tab">'+(FV.team?E(FV.team)+' ':'')+'결재 파일 · '+E(FV.day?md(FV.day):'')+'</div><b>'+(last?'마지막 장 — 일괄 결재':L[i].__sum?'결재 검토 요약표':E((formOf(L[i])||{}).name||'일지')+(hoOfDoc(L[i])?' · '+E(hoOfDoc(L[i])):''))+'</b><span>'+(last?NR+'건 확인 완료':L[i].__sum?'첫 장 · 이 파일의 일지 '+NR+'건 요약':(i+1)+' / '+N+' · '+E(((users().filter(function(x){return x.id===L[i].authorId})[0])||{}).name||'')+' · '+E((L[i].ap2&&L[i].ap2.team)||'')+' · '+stTxt(L[i].ap2||{}))+'</span>'+'<button class="fv-x" data-fvx="1" title="닫기">✕</button></div>';
  var body;
- if(last){body='<div class="fv-sum"><h3>'+N+'건을 모두 넘겨 보셨습니다</h3><p>결재할 일지를 고른 뒤 「일괄 결재」를 누르세요. 고칠 곳이 있는 일지는 체크를 풀고 「고른 것 반려」로 돌려보낼 수 있습니다.</p>'+
-   '<div class="fv-ckb"><button type="button" data-fvck="1">전체 체크</button><button type="button" data-fvck="0">전체 해제</button></div><ul>'+L.map(function(d,k){var f=formOf(d),au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';return '<li><label><input type="checkbox" class="fv-ck" value="'+d.id+'" checked><b>'+E(f.name||d.title||'')+(hoOfDoc(d)?' · '+E(hoOfDoc(d)):'')+'</b><small>'+E(au)+' · '+E((d.ap2&&d.ap2.team)||'')+'</small></label><button type="button" data-fvgo="'+k+'">다시 보기</button></li>'}).join('')+'</ul>'+
+ if(last){body='<div class="fv-sum"><h3>'+NR+'건을 모두 넘겨 보셨습니다</h3><p>결재할 일지를 고른 뒤 「일괄 결재」를 누르세요. 고칠 곳이 있는 일지는 체크를 풀고 「고른 것 반려」로 돌려보낼 수 있습니다.</p>'+
+   '<div class="fv-ckb"><button type="button" data-fvck="1">전체 체크</button><button type="button" data-fvck="0">전체 해제</button></div><ul>'+L.map(function(d,k){if(d.__sum)return '';var f=formOf(d),au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';return '<li><label><input type="checkbox" class="fv-ck" value="'+d.id+'" checked><b>'+E(f.name||d.title||'')+(hoOfDoc(d)?' · '+E(hoOfDoc(d)):'')+'</b><small>'+E(au)+' · '+E((d.ap2&&d.ap2.team)||'')+'</small></label><button type="button" data-fvgo="'+k+'">다시 보기</button></li>'}).join('')+'</ul>'+
    '<div class="fv-act"><button class="ap-b ok" data-fvok="1">✔ 고른 일지 일괄 결재</button><button class="ap-b no" data-fvno="1">고른 것 반려</button></div></div>'}
  else{var pg=(FV.pre&&FV.pre.i===i&&FV.pre.pg)||fvPage(L[i]);body=pg?'<div class="fv-paper'+(pg.land?' land':'')+'"><iframe class="fv-if" title="일지"></iframe></div>':'<div class="fv-sum"><p>이 일지는 양식 원본이 없어 여기서 미리 볼 수 없습니다.</p><a class="ap-b" href="#/doc/'+L[i].id+'" data-fvx="1">일지 열기 ›</a></div>';
   /* 2026-12-02 넘김 애니메이션이 먼저 움직이기 시작한 뒤에 새 일지를 그림 (무거운 양식은 그리는 동안 화면이 멈춰 넘김이 안 보였음) */var turnNow=FV._last!=null&&FV._last!==i&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(function(){var fr=ov.querySelector('.fv-mid>.fv-page:not(.fv-turn):not(.fv-pre) .fv-if');if(!fr||!pg||fr.srcdoc)return;fr.onload=function(){fvFit(fr)};fr.srcdoc=pg.html},turnNow?740:0)})})}
