@@ -724,7 +724,7 @@ function slim(v,lv){try{var o=JSON.parse(v);var W=window.__WTPL||{},n=0;(o.forms
 try{var P=Storage.prototype,_set=P.setItem;
  P.setItem=function(k,v){try{return _set.call(this,k,v)}catch(e){if(this!==window.localStorage||!isQuota(e))throw e;
   if(free(k)){try{return _set.call(this,k,v)}catch(e2){}}
-  if(k===DBK){for(var lv=1;lv<=1;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
+  if(k===DBK){for(var lv=1;lv<=1;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);window.__YUM_QM=1;if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
   throw e}};
 }catch(e){}
 /* 예전 백업 사본(처음 서버 연결할 때 한 번 만든 전체 복사본)은 서버가 원본이 된 지금은 필요 없음 → 지워서 공간 확보 */
@@ -957,7 +957,7 @@ const DB={
    if(!this.data){this.data=Seed.build();this.save()}
    /* 기본 비밀번호 해시 (데모 계정만, 운영 전환 시 서버(Auth)가 담당) */
    for(const u of this.data.users){if(u.pwDefault&&!u.pwHash){sha256(u.empNo+'::Pass123!').then(h=>{u.pwHash=h;this.save()})}}},
- save(){try{localStorage.setItem(DBKEY,JSON.stringify(this.data))}catch(e){console.warn('저장 공간 부족',e)} if(window.SupaSync)SupaSync.queuePush();},
+ save(){try{if(window.__YUM_LSFULL&&Date.now()-window.__YUM_LSFULL<10*60e3)throw 'skip';var o=this.data;if(window.__YUM_QM){var W=window.__WTPL||{};o=Object.assign({},o);o.forms=(o.forms||[]).map(function(f){if(f&&f.wtpl&&W[f.code]){var g=Object.assign({},f);delete g.wtpl;return g}return f});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50)}localStorage.setItem(DBKEY,JSON.stringify(o))}catch(e){if(e!=='skip'){window.__YUM_LSFULL=Date.now();console.warn('[저장 공간] 이 PC 저장 공간이 모자라 10분 동안 포털 자료 사본 저장을 쉽니다 (원본은 서버)')}} if(window.SupaSync)SupaSync.queuePush();},
  /* 실제 운영 전환 지점: 이 메서드만 Supabase(POSTGRES)/REST 로 교체하면 전 화면이 그대로 동작합니다. */
  replace(remote){this.data=remote;this.save()},
  reset(){localStorage.removeItem(DBKEY);location.reload()},
@@ -14975,8 +14975,9 @@ var FROM='공지사항',TO='인사이트';
 try{var _n=App.navItems;App.navItems=function(){var a=_n.apply(this,arguments);try{(a||[]).forEach(function(n){if(n&&n.k==='#/notice'&&n.t===FROM)n.t=TO;if(n&&n.tabs)n.tabs.forEach(function(t){if(t&&t.t===FROM)t.t=TO})})}catch(e){}return a}}catch(e){}
 var SEL='#sidebar,#lnav,header,nav,.topnav,.tnav,.sb2,.sr-t,.sr-tab,h1.pgt,.mnav,.bnav,#page-app>.top,#tb';
 function fix(root){try{[].forEach.call(document.querySelectorAll(SEL),function(box){var w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,null),n,L=[];while((n=w.nextNode()))if(n.nodeValue.trim()===FROM)L.push(n);L.forEach(function(t){t.nodeValue=t.nodeValue.replace(FROM,TO)})});
- [].forEach.call(document.querySelectorAll('a,span,div,b,h1,h2,h3,button'),function(e){if(e.children.length===0&&e.textContent.trim()===FROM&&!e.closest('#docpaper,.modal,textarea'))e.textContent=e.textContent.replace(FROM,TO);else if(e.children.length===0&&e.textContent.trim()==='NOTICE'&&/#\/notice/.test(location.hash||''))e.textContent='INSIGHT'})}catch(e){}}
-var T=null;new MutationObserver(function(){clearTimeout(T);T=setTimeout(fix,30)}).observe(document.documentElement,{childList:true,subtree:true});
+ [].forEach.call(document.querySelectorAll('#sidebar *,#lnav *,header *,nav *,.topnav *,.sb2 *,.mnav *,.bnav *,#main h1,#main h2,#main h3,#main .pgt,#main .sec-rib *,#main .hrow *,#main .pg-hero *,.zbar *'),function(e){if(e.children.length===0&&e.textContent.trim()===FROM&&!e.closest('#docpaper,.modal,textarea'))e.textContent=e.textContent.replace(FROM,TO);else if(e.children.length===0&&e.textContent.trim()==='NOTICE'&&/#\/notice/.test(location.hash||''))e.textContent='INSIGHT'})}catch(e){}}
+var T=null;new MutationObserver(function(ms){if(T)return;var hit=false;for(var i=0;i<ms.length&&!hit;i++){var a=ms[i].addedNodes;for(var j=0;j<a.length;j++){var n=a[j],t=n.nodeType===3?n.nodeValue:(n.nodeType===1?n.textContent:'');if(t&&(t.indexOf(FROM)>=0||t.indexOf('NOTICE')>=0)){hit=true;break}}}if(hit)T=setTimeout(function(){T=null;fix()},120)}).observe(document.documentElement,{childList:true,subtree:true});
+window.addEventListener('hashchange',function(){setTimeout(fix,60)});
 fix();document.addEventListener('DOMContentLoaded',fix);
 })();
 </script>
@@ -24303,7 +24304,7 @@ var st=document.createElement('style');st.textContent=CSS;document.head.appendCh
    return '<tr class="ds-ho'+(op?'':' off')+'" data-k="'+k+'" onclick="yumDS.tgHo(this)"><td colspan="9"><span class="ar">▾</span><b class="hx'+(h==='-'?' none':'')+'">'+(h==='-'?'호기 미선택':h+'호기')+'</b><span class="n">'+L.length+'건</span><span class="kd">'+Object.keys(kinds).slice(0,4).join(' · ').replace(/</g,'&lt;')+(Object.keys(kinds).length>4?' 외':'')+'</span></td></tr>'+
     (_rows?_rows(L,row,FM):L.map(row).join('')).replace(/<tr class="(ds-r|ds-grp)/g,'<tr data-ho="'+k+'" class="$1').replace(/<tr class="ds-r ds-gi/g,'<tr data-ho="'+k+'" class="ds-r ds-gi')}).join('')};
  function apply(tr){var k=tr.getAttribute('data-k'),off=tr.classList.contains('off'),dayOff=tr.style.display==='none';
-  var n=tr.nextElementSibling;while(n&&!n.classList.contains('ds-ho')&&!n.classList.contains('ds-day')){n.style.display=(off||dayOff)?'none':'';n=n.nextElementSibling}}
+  var n=tr.nextElementSibling,want=(off||dayOff)?'none':'';while(n&&!n.classList.contains('ds-ho')&&!n.classList.contains('ds-day')){if(n.style.display!==want)n.style.display=want;n=n.nextElementSibling}}
  D.tgHo=function(tr){tr.classList.toggle('off');var O=openSet();O[tr.getAttribute('data-k')]=tr.classList.contains('off')?0:1;saveOpen(O);apply(tr)};
  function reapply(){[].forEach.call(document.querySelectorAll('#main tr.ds-ho'),apply)}
  /* 날짜 접기 · 펼치기 뒤에도 호기 접힘 유지 */
@@ -25038,6 +25039,13 @@ var st=document.createElement('style');st.textContent=
 '.js-b{display:inline-block;border-radius:7px;padding:2px 9px;font-weight:800;font-size:12.5px;white-space:nowrap}.js-b.no{background:#FEE2E2;color:#B91C1C}.js-b.wr{background:#FEF3C7;color:#92400E}.js-b.sv{background:#DBEAFE;color:#1E40AF}.js-b.ok{background:#DCFCE7;color:#166534}.js-b.rj{background:#FCE7F3;color:#9D174D}.js-b.nd{background:#E2E8F0;color:#475569}.js-t tr.nd td{color:#94A3B8;background:#FAFAFB}.js-t tr.nd td b{color:#64748B}.js-sum .nd{background:#E2E8F0;color:#475569}.js-sum .nd small{font-weight:600;color:#64748B}.js-none{text-align:center;color:#94A3B8;padding:18px}.js-n{font-size:12px;color:#64748B;margin:8px 0 0}';
 document.head.appendChild(st);
 })();
+</script>
+<script>
+/* 2026-12-02 렉 줄이기: 저장(DB.save)이 몇 초에 한 번씩 연달아 불려 그때마다 포털 자료 전체(수 MB)를 다시 써 넣던 것 → 1.5초 안의 저장은 한 번으로 묶음 · 창을 닫거나 새로고침할 때는 바로 저장 */
+(function(){if(window.__YUM_SAVEQ__||typeof DB==='undefined'||!DB.save)return;window.__YUM_SAVEQ__=1;var _sv=DB.save.bind(DB),T=null;
+ function flush(){if(T){clearTimeout(T);T=null;try{_sv()}catch(e){console.warn('[저장]',e)}}}
+ DB.save=function(){if(!T)T=setTimeout(function(){T=null;try{_sv()}catch(e){console.warn('[저장]',e)}},1500)};DB.saveNow=function(){if(T){clearTimeout(T);T=null}try{_sv()}catch(e){}};
+ window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',flush);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flush()})})();
 </script>
 </body>
 </html>
