@@ -2283,6 +2283,8 @@ function renderHomeGlance(){const el=document.getElementById('home-glance');if(!
  el.innerHTML=items.map(it=>'<div><div style="font-size:26px;font-weight:800;letter-spacing:-.02em">'+it[1]+'</div><div style="font-size:12.5px;color:var(--blue-soft);margin-top:4px">'+it[0]+' <span style="font-size:10px;opacity:.7">MOCK</span></div></div>').join('');}
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('page-app').classList.contains('on')){e.preventDefault();document.getElementById('gsearch').focus();}});
 window.addEventListener('hashchange',function(){App.render();});
+/* 2026-12-02 예전 대시보드 화면(#/dash · 빈 주소) 대신 지금 대시보드(팀별 · #/juice)로 */
+(function(){var _r=App.render;App.render=function(){var h=location.hash||'',p=h.split('?')[0];if((p==='#/dash'||p==='#/'||(p===''&&document.getElementById('page-app')&&document.getElementById('page-app').classList.contains('on')))){try{location.replace('#/juice')}catch(e){location.hash='#/juice'}return}return _r.apply(this,arguments)}})();
 window.addEventListener('DOMContentLoaded',function(){
  DB.load();
  if(window.SupaSync&&SupaSync.on()){SupaSync.boot();return}
