@@ -21764,6 +21764,8 @@ function ttRows(D,team,only){var R=[];
    if(t0!=null&&ps!=null){var a1=ttSeg(t0,ps);if(a1&&a1[1]-a1[0]<720){var sp1=null;try{sp1=pkSplit(D,h,t0,a1[1]-a1[0])}catch(e){}if(sp1&&sp1.length)sp1.forEach(function(z){segs.push({x:[a1[0]+z.s,a1[0]+z.e],k:PKSK[z.sub.split(' · ')[0]]||'sip',t:z.sub+' '+z.a+' ~ '+z.b})});else segs.push({x:a1,k:'sip',t:'SIP '+(ov.sip||src.sip)+' ~ 생산 시작 '+src.ps})}}
    if(ps!=null&&pe!=null){var a2=ttSeg(ps,pe);if(a2)segs.push({x:a2,k:'run',t:'생산 '+src.ps+' ~ '+src.pe})}
    if(pe!=null&&ce!=null){var cs0=!ov.ce&&src.cs?ttm(src.cs):null;if(cs0!=null&&((cs0-pe)%1440+1440)%1440>360)cs0=null;var a3=ttSeg(cs0!=null?cs0:pe,ce);var fx=!ov.ce&&src.ce0?' (일보 '+src.ce0+' → '+src.ce+' 오타 추정)':'';if(a3&&a3[1]-a3[0]<600)segs.push({x:a3,k:'cip',t:(cs0!=null?'CIP '+src.cs:'생산 종료 '+src.pe)+' ~ CIP 종료 '+(ov.ce||src.ce)+fx})}
+   /* 2026-12-02 CIP 종료 시각이 일지 · 포장팀 일보 어디에도 없으면: OEE 계산과 똑같이 평소 CIP 시간(B·C·D·A·E 120분 · F 150분)으로 추정한 막대를 다른 CIP와 똑같이 */
+   else if(pe!=null&&ce==null&&!(src&&src.live)){var pp=pkPost(h)||120,a4=ttSeg(pe,(pe+pp)%1440);if(a4)segs.push({x:a4,k:'cip',est:1,t:'생산 종료 '+src.pe+' ~ CIP 종료 '+(function(t){t=((t%1440)+1440)%1440;return ('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2)})(pe+pp)})}
    var L=dm?(dm.stops||[]):((PKST[D]||{})[h]||[]);L.forEach(function(x){var a=ttm(x.start||x.a),m=+x.min||0,b=ttm(x.end||x.b);if(a==null)return;if(b==null&&m)b=(a+m)%1440;var sg=ttSeg(a,b);if(!sg)return;var why=[x.equipment,x.location,x.reason||x.problem||x.txt].filter(Boolean).join(' · '),c='기타';try{c=(PKC2&&PKC2[+x.code])||codeDoc(why,m)}catch(e){}
     stops.push({x:sg,c:c,code:x.code!=null&&x.code!==''?String(x.code):'',t:(x.start||x.a||'')+(x.end||x.b?'~'+(x.end||x.b):'')+' · '+why+' · '+(m||Math.round(sg[1]-sg[0]))+'분'})});
    ((PKSL[D]||{})[h]||[]).forEach(function(z){var sg=ttSeg(ttm(z.a),ttm(z.b));if(sg)stops.push({x:sg,c:'순간정지',slow:1,t:'순간정지 '+z.a+'~'+z.b+' · '+z.sp+'개/h · '+(z.why||'')})});
@@ -21815,7 +21817,7 @@ function ttPage(){var D=TT.d,R=ttRows(D,TT.team==='all'?null:TT.team,TT.only),pc
   var lb=function(k,a,b2,vs){var w=b2-a;if(w<6)return '';return '<div class="tq-lb k-'+k+'" style="left:'+pc2(a)+';width:'+pc2(w)+'" data-l="'+E(vs.join('|'))+'">'+E(vs[0])+'</div>'};
   var hh=function(v){return (v/60).toFixed(1)};
   var seg=r.segs.map(function(g){var w=g.x[1]-g.x[0],NM={run:'생산(가동)',sip:'멸균',ster:'멸균',cip:'CIP',idle:'점유',chg:'③ 준비교체 (대기)',pre:'06시 ~ 멸균',prep:'준비단계',sipw:'SIP 대기 (전처리)',pw:'생산 대기 (아셉틱 탱크)',air:'에어파지'}[g.k]||'';
-    var bar='<div class="tq-s k-'+g.k+'" style="left:'+pc2(g.x[0])+';width:'+pc2(w)+'" data-tip="'+E(NM+(g.t?' · '+g.t:'')+' · '+Math.round(w)+'분')+'"></div>',L='';
+    var bar='<div class="tq-s k-'+g.k+(g.est?' tq-est':'')+'" style="left:'+pc2(g.x[0])+';width:'+pc2(w)+'" data-tip="'+E(NM+(g.t?' · '+g.t:'')+' · '+Math.round(w)+'분')+'"></div>',L='';
     if(g.k==='run')pieces(g).forEach(function(p){var pw=p[1]-p[0];L+=lb('run',p[0],p[1],['생산 '+hh(pw)+'h',hh(pw)+'h'])});
     else{var P=pieces(g).sort(function(x,y){return (y[1]-y[0])-(x[1]-x[0])})[0]||[g.x[0],g.x[1]];
      var vs=g.k==='chg'||g.k==='pre'||g.k==='prep'||g.k==='sipw'||g.k==='pw'||g.k==='air'?[Math.round(w)+'분',String(Math.round(w))]:g.k==='cip'?['CIP '+hh(w)+'h',hh(w)+'h']:g.k==='idle'?['점유 '+hh(w)+'h',hh(w)+'h']:['멸균 '+hh(w)+'h',hh(w)+'h'];L=lb(g.k,P[0],P[1],vs)}
