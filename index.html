@@ -6350,7 +6350,7 @@ function fitView(){try{if(!/^#\/doc\//.test(location.hash||''))return;var dp=doc
   var dr=dp.getBoundingClientRect(),cs=getComputedStyle(dp),avail=dr.width-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-8,wr=w.getBoundingClientRect().width;
   if(wr>avail&&wr>0)w.style.zoom=String(Math.max(.4,Math.floor(avail/wr*1000)/1000))})}catch(e){}}
 /* 2026-12-02 화면이 오른쪽으로 밀려 왼쪽이 비는 경우(일지 보기 등) 자리 바로잡기 — 본문 왼쪽 끝이 메뉴 끝보다 많이 오른쪽이면 여백 · 가로 스크롤을 되돌림 */
-function fixShift(){try{var M=document.getElementById('main'),app=document.getElementById('page-app');if(!M||!app||!app.classList.contains('on'))return;
+function fixShift(){try{if(window.top!==window||/[?&]embed=1/.test(location.search))return;var M=document.getElementById('main'),app=document.getElementById('page-app');if(!M||!app||!app.classList.contains('on'))return;
  if(window.scrollX)window.scrollTo(0,window.scrollY);
  var sb=app.querySelector('.sidebar'),off=document.documentElement.classList.contains('sb-off')||document.body.classList.contains('jfull')||!sb||getComputedStyle(sb).display==='none',sr=sb&&!off?sb.getBoundingClientRect():null,exp=sr&&sr.right>0?sr.right:0,r=M.getBoundingClientRect();
  if(r.left>exp+60&&window.innerWidth>900){M.style.setProperty('margin-left',exp+'px','important');M.style.setProperty('margin-right','0','important');M.style.setProperty('transform','none','important');M.__fixed=1;console.warn('[화면 쏠림 바로잡음]',Math.round(r.left),'→',Math.round(exp))}
@@ -6359,7 +6359,7 @@ function fixShift(){try{var M=document.getElementById('main'),app=document.getEl
    · 본문(홈 첫 화면 · 업무 본문)의 왼쪽 끝이 있어야 할 자리보다 많이 오른쪽이면, 왼쪽 빈 곳에 실제로 놓인 요소를 찾아
      (떠 있는(float) 요소 · 화면 흐름에 끼어든 요소) 숨기고, 무엇이었는지 콘솔과 알림으로 알려 줌 */
 /* 2026-12-02 body · html 자체가 밀린 경우 — 걸려 있는 규칙을 모두 찍고 바로잡음 */
-var BDN=0;function bodyFix(){try{var B=document.body,H=document.documentElement,br=B.getBoundingClientRect();if(window.innerWidth<900)return;
+var BDN=0;function bodyFix(){try{if(window.top!==window||/[?&]embed=1/.test(location.search))return;var B=document.body,H=document.documentElement,br=B.getBoundingClientRect();if(window.innerWidth<900)return;
  var bad=br.left>40||(br.width<window.innerWidth-80&&br.right>=window.innerWidth-40);if(!bad)return;
  var props=/display|margin|width|justify|align|transform|zoom|padding|position|left|right|float|flex|grid|direction|place/i,rules=[];
  [].forEach.call(document.styleSheets,function(ss){var R;try{R=ss.cssRules}catch(e){return}var walk=function(L,med){[].forEach.call(L||[],function(r){if(r.cssRules&&r.media){if(window.matchMedia(r.media.mediaText).matches)walk(r.cssRules,r.media.mediaText);return}if(!r.selectorText||!r.style)return;var hitB=false,hitH=false;try{hitB=B.matches(r.selectorText);hitH=H.matches(r.selectorText)}catch(e){}if(!hitB&&!hitH)return;var t=[];for(var i=0;i<r.style.length;i++){var k=r.style[i];if(props.test(k))t.push(k+':'+r.style.getPropertyValue(k))}if(t.length)rules.push((hitB?'BODY ':'HTML ')+r.selectorText+(med?' @'+med:'')+' {'+t.join(';')+'}')})};walk(R,'')});
@@ -6370,7 +6370,7 @@ var BDN=0;function bodyFix(){try{var B=document.body,H=document.documentElement,
  if(BDN++<1)try{U.toast('화면 쏠림(body)을 바로잡았습니다 — 콘솔의 [화면 쏠림] 줄을 캡처해 주세요','')}catch(e){}}catch(e){console.warn('[화면 쏠림 body]',e)}}
 setTimeout(bodyFix,800);setTimeout(bodyFix,2500);setInterval(bodyFix,4000);window.addEventListener('resize',function(){setTimeout(bodyFix,200)});
 var SHN=0;function sig(el){return el.tagName+(el.id?'#'+el.id:'')+(el.className&&typeof el.className==='string'?'.'+el.className.trim().split(/\s+/).slice(0,2).join('.'):'')}
-function hunt(){try{var L=document.getElementById('page-landing'),A=document.getElementById('page-app'),tgt=null,exp=0;
+function hunt(){try{if(window.top!==window||/[?&]embed=1/.test(location.search))return;var L=document.getElementById('page-landing'),A=document.getElementById('page-app'),tgt=null,exp=0;
  if(L&&L.classList.contains('on'))tgt=L.querySelector('.hero')||L.firstElementChild;
  else if(A&&A.classList.contains('on')){tgt=document.getElementById('main');var sb=A.querySelector('.sidebar'),off=document.documentElement.classList.contains('sb-off')||!sb||getComputedStyle(sb).display==='none';exp=sb&&!off?Math.max(0,sb.getBoundingClientRect().right):0}
  if(!tgt||window.innerWidth<900)return;var r=tgt.getBoundingClientRect();if(r.left<=exp+60||r.width<=0)return;

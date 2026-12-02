@@ -770,10 +770,13 @@ function renderRules(){
 /* SILO 운영 계획: 생산계획표 변환 화면(같은 포털)을 숨은 칸으로 열어 그 자리에서 직접 계산 — 서버 저장에 의존하지 않음 */
 var SILOFR=null,SFT=null,SFDONE=0;
 function siloFrameCalc(){try{var f=document.getElementById('planFrame'),w=f&&f.contentWindow;if(!w||!w.SiloPlan||!w.SiloPlan._plan)return false;
- var P=w.SiloPlan._plan();if(!P||!P.lots){SFDONE=1;return 'none'}
+ var P=w.SiloPlan._plan();if(!P||!P.lots){return false}
  SILOFR={key:P.key,at:Date.now(),days:P.days||{},lots:P.lots.filter(function(l){return l.silo}).map(function(l){return {silo:l.silo,cls:l.cls,kind:l.kind||'',type:l.type||'',lf:!!l.lf,enzyme:!!l.enzyme,qty:Math.round(+l.qty||0),a:l.cls==='milk'?(l.recv||l.use):(l.prod||l.use),b:l.use,line:l.line||'',products:(l.products||[]).slice(0,6)}})};return true}catch(e){return false}}
 function siloFrameLoad(){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1&v='+Date.now()+'#/planconv');
- clearInterval(SFT);var n=0;SFT=setInterval(function(){n++;if(siloFrameCalc()||n>60){clearInterval(SFT);SFDONE=1;if(TAB==='silo')render()}},1000)}
+ clearInterval(SFT);var n=0;SFT=setInterval(function(){n++;var ok=siloFrameCalc();if(ok||n>90){clearInterval(SFT);SFT=null;SFDONE=1;if(TAB==='silo')render()}},1000)}
+/* 2026-12-02 SILO 현황판이 안 뜨던 문제: 숨은 「생산계획표 변환」 칸이 서버 자료를 받기 전에 한 번 보고 「계획 없음」으로 포기하던 것
+   → 자료가 들어올 때까지(최대 90초) 계속 확인하고, 그 뒤에도 SILO 탭을 보는 동안 1분마다 다시 읽어 새 계획을 반영 */
+setInterval(function(){if(TAB!=='silo'||SFT)return;var f=document.getElementById('planFrame');if(!f||!f.getAttribute('src')){siloFrameLoad();return}if(siloFrameCalc())render()},60000);
 function siloSrc(){return SILOFR&&SILOFR.lots?SILOFR:(DATA&&DATA.siloNow)}
 function siloLots(id){var N=siloSrc();if(!N||!N.lots)return [];return N.lots.filter(function(l){return l.silo===id}).sort(function(a,b){return String(a.a).localeCompare(String(b.a))})}
 function md(k){var p=String(k||'').split('-');return p.length===3?(+p[1])+'/'+(+p[2]):String(k||'')}
@@ -865,12 +868,29 @@ function renderMgr(){
 function workGo(r){var f=document.getElementById('workFrame');var url='index.html?embed=1&team=mix#/'+r;
  document.getElementById('wk-week').classList.toggle('on',r==='weekplan');document.getElementById('wk-sched').classList.toggle('on',r==='worksched');
  try{if(f.contentWindow&&f.contentWindow.location&&/team=mix/.test(f.contentWindow.location.search)){f.contentWindow.location.hash='#/'+r;return}}catch(e){}f.setAttribute('src',url)}
+/* 2026-12-02 안쪽 창(생산계획표 변환 · 지연 · 정비 기록 · 근무)이 가끔 안 뜨던 문제
+   · 창이 열렸는데 일정 시간(25초) 안에 화면이 그려지지 않으면 저절로 다시 불러옴 (최대 2번)
+   · 그래도 안 되면 「다시 불러오기」 단추를 보여 줌 · 불러오는 동안은 안내 문구 표시 */
+var FW={};
+function frameReady(f){try{var w=f.contentWindow,D=w&&w.document;if(!D||!D.body)return false;var pa=D.getElementById('page-app'),M=D.getElementById('main');
+ if(!pa||!pa.classList.contains('on')||!M)return false;return (M.textContent||'').replace(/\s+/g,'').length>40}catch(e){return false}}
+function frameNote(f,html){var id=f.id+'-note',n=document.getElementById(id);if(!html){if(n)n.remove();return}
+ if(!n){n=document.createElement('div');n.id=id;n.style.cssText='margin:0 0 8px;padding:10px 14px;border-radius:12px;background:#F1F5F9;color:#334155;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap';f.parentNode.insertBefore(n,f)}n.innerHTML=html}
+function frameReload(id){var f=document.getElementById(id);if(!f)return;var u=String(f.getAttribute('src')||'').replace(/([?&])r=\d+&?/,'$1').replace(/[?&]$/,'');if(!u)return;var i=u.indexOf('#'),base=i>=0?u.slice(0,i):u,h=i>=0?u.slice(i):'';
+ f.setAttribute('src',base+(base.indexOf('?')>=0?'&':'?')+'r='+Date.now()+h);frameWatch(f,true)}
+function frameWatch(f,keep){if(!f)return;var W=FW[f.id]||(FW[f.id]={tries:0});if(!keep&&W.t)return;if(!keep)W.tries=0;clearInterval(W.t);var n=0;
+ W.t=setInterval(function(){n++;if(frameReady(f)){clearInterval(W.t);W.t=null;frameNote(f,'');return}
+  if(n===4)frameNote(f,'<span>화면을 불러오는 중입니다… (처음 열 때는 10~20초 걸릴 수 있습니다)</span>');
+  if(n>=25){clearInterval(W.t);W.t=null;
+   if(W.tries<2){W.tries++;frameNote(f,'<span>화면이 늦어 다시 불러오는 중입니다… ('+W.tries+'/2)</span>');frameReload(f.id)}
+   else frameNote(f,'<span style="color:#B45309;font-weight:700">화면을 불러오지 못했습니다.</span><span>인터넷 연결을 확인한 뒤 다시 불러와 주세요.</span><button type="button" class="btn" style="margin-left:auto" onclick="FW[\''+f.id+'\']={tries:0};frameReload(\''+f.id+'\')">다시 불러오기</button>')}},1000)}
 function setTab(t){if(t==='live')t='old';TAB=t;var view={old:'live',new:'live',silo:'silo',mgr:'mgr',plan:'plan',delay:'delay',work:'work'};
  ['old','new','silo','mgr','plan','delay','work'].forEach(function(k){document.getElementById('tab-'+k).classList.toggle('on',k===t)});
  if(t==='work'){var wf=document.getElementById('workFrame');if(!wf.getAttribute('src'))workGo('weekplan')}
  if(t==='delay'){var df=document.getElementById('delayFrame');if(!df.getAttribute('src'))df.setAttribute('src','index.html?embed=1&team=mix#/ndash')}
  ['live','silo','mgr','plan','delay','work'].forEach(function(v){var e=document.getElementById('v-'+v),on=view[t]===v;e.classList.toggle('hide',!on);e.style.display=on?'flex':'none'});
  if(t==='plan'){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1#/planconv')}
+ try{var wfid={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
  if(t==='silo'){if(!SILOFR)siloFrameLoad();else siloFrameCalc()}
  if(t==='old'||t==='new'){var tk=SEL&&LINES.filter(function(L){return L.tk.indexOf(SEL)>=0})[0];if(tk&&tk.room!==ROOM())SEL=null;document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''})}
  try{localStorage.setItem('mix_tab',t)}catch(e){}render()}
