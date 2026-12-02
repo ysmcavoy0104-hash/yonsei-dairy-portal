@@ -23950,16 +23950,36 @@ function rcpByName(p){var L=((DB.data.recipes||{}).list)||[],bi=null,bs=0;L.forE
 function rcpKg(code){if(!code)return null;var R=DB.data.recipes||{},L=R.list||[],ids=(DB.data.recipeLink||{})[code]||[],c=[];ids.forEach(function(id){var r=L.find(function(x){return x.id===id});if(r)c.push(r)});L.forEach(function(r){if(r.codes&&r.codes.indexOf(String(code))>=0&&c.indexOf(r)<0)c.push(r)});var m=c.filter(function(r){return r.kind==='배합'&&+r.base>0})[0]||c.filter(function(r){return +r.base>0})[0];return m?+m.base:null}
 /* ---------- 제품생산일보(FRM-012) → 품목별 배치 (B마다 탱크레벨 · Brix) ---------- */
 function frm(code){var f=(DB.data.forms||[]).find(function(x){return x.code===code});return f?f.id:null}
-function docsOn(D){var id=frm('FRM-012');if(!id)return [];return (DB.data.docs||[]).filter(function(d){return d.formId===id&&d.data&&String(d.data.pdate||'').slice(0,10)===D&&d.status!=='deleted'})}
-function g(d,k){var G=(d.data&&d.data.grid)||{};return G[k]}
-function autoDay(D){var out=[];docsOn(D).forEach(function(d){
-  var B=[];for(var r=10;r<=24;r++){var lv=nv(g(d,'g2_'+r+'_9')),b1=nv(g(d,'g2_'+r+'_8')),bp=nv(g(d,'g2_'+r+'_15'));if(lv!=null||b1!=null||bp!=null)B.push({lv:lv,bx:b1!=null?b1:bp})}
+/* 2026-12-02 일지에서 더 많이 받기
+   · 날짜: 생산일(pdate)이 없으면 일지 머리글 연 · 월 · 일 → 작성일 순으로
+   · 제품생산일보(FRM-012)는 호기마다 한 장 → 그 일지 호기 칸의 품목만 (예전에는 1~5호기 품목을 모두 이어 붙여 배치가 다른 호기 품목에 붙거나 줄이 빠졌음)
+   · 멸균유 전용 제품생산작업일보(FRM-011, 1~3호기)도 탱크레벨을 받음 (흰 우유 제품은 아래에서 빠짐) */
+function p2(n){return ('0'+n).slice(-2)}
+function dDate(d){var dt=d.data||{},G=dt.grid||{},pd=dt.pdate;if(pd)return String(pd).slice(0,10);var y=G.dY||dt.dY,m=G.dM||dt.dM,dd=G.dD||dt.dD;if(y&&m&&dd&&+m&&+dd)return String(y).slice(0,4)+'-'+p2(+m)+'-'+p2(+dd);var t=Date.parse(d.createdAt||d.updatedAt||'');return isNaN(t)?'':new Date(t+9*3600e3).toISOString().slice(0,10)}
+var DCACHE={at:0,n:0,map:null};
+function docsByDay(){var all=DB.data.docs||[],ids=[frm('FRM-012'),frm('FRM-011')].filter(Boolean);if(DCACHE.map&&DCACHE.n===all.length&&Date.now()-DCACHE.at<20000)return DCACHE.map;var M={};
+ all.forEach(function(d){if(!d||ids.indexOf(d.formId)<0||!d.data||d.status==='deleted'||d.deleted)return;var k=dDate(d);if(k)(M[k]=M[k]||[]).push(d)});DCACHE={at:Date.now(),n:all.length,map:M};return M}
+function docsOn(D){return docsByDay()[D]||[]}
+function g(d,k){var G=(d.data&&d.data.grid)||{};var v=G[k];if(v==null&&d.data)v=d.data[k];return v}
+function is11(d){return d.formId===frm('FRM-011')}
+function noProd(v){return !v||/^[OoXx0○·.\-\s]+$/.test(v)}
+function hogiOfDoc(d){var h=String(g(d,'hogi')||'').replace(/\s+/g,''),m=h.match(/^#?(\d)/);if(m)return +m[1];
+ var x=is11(d),on=[];for(var k=1;k<=(x?3:5);k++){for(var rr=3;rr<=6;rr++){var v=String(g(d,'g2_'+rr+'_'+(x?2*k+3:2*k))||'').trim();if(!noProd(v)){on.push(k);break}}}return on.length===1?on[0]:null}
+function autoDay(D){var out=[],seen={};
+ /* 같은 날 · 같은 호기 일지가 여러 장이면 가장 최근 것 하나 */
+ var L=docsOn(D).slice().sort(function(a,b){return String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||''))});
+ L.forEach(function(d){var x=is11(d),hg=hogiOfDoc(d),sk=(x?'11|':'12|')+(hg||d.id);if(seen[sk])return;seen[sk]=1;
+  var B=[];for(var r=10;r<=24;r++){var lv,bx;
+   if(x){var o=((r-10)%2===0)?1:0;lv=nv(g(d,'g2_'+r+'_'+(2+o)));bx=null}
+   else{lv=nv(g(d,'g2_'+r+'_9'));var b1=nv(g(d,'g2_'+r+'_8')),bp=nv(g(d,'g2_'+r+'_15'));bx=b1!=null?b1:bp}
+   if(lv!=null||bx!=null)B.push({lv:lv,bx:bx})}
   if(!B.length)return;
-  var P=[];for(var h=1;h<=5;h++)for(var rr=3;rr<=6;rr++){var it=String(g(d,'g2_'+rr+'_'+(2*h))||'').trim(),n=nv(g(d,'g2_'+rr+'_'+(2*h+1)));if(it)P.push({p:it,n:n,h:h})}
-  if(!P.length)P=[{p:'(품목 미기재)',n:null,h:null}];
-  var i=0;P.forEach(function(x,pi){var take=pi===P.length-1?B.length-i:(x.n&&x.n>0?Math.round(x.n):0);var L=B.slice(i,i+take);i+=take;if(!L.length)return;
-   var bb=L.map(function(b){return b.bx}).filter(function(v){return v!=null});
-   out.push({p:x.p,h:x.h,lv:L.map(function(b){return b.lv}),T:bb.length?Math.round(bb.reduce(function(a,b){return a+b},0)/bb.length*1000)/1000:null,split:P.length>1,doc:d.id})})});
+  var P=[],hs=hg?[hg]:(function(){var a=[];for(var k=1;k<=(x?3:5);k++)a.push(k);return a})();
+  hs.forEach(function(h){var col=x?2*h+3:2*h;for(var rr=3;rr<=6;rr++){var it=String(g(d,'g2_'+rr+'_'+col)||'').trim(),n=nv(g(d,'g2_'+rr+'_'+(col+1)));if(!noProd(it))P.push({p:it,n:n,h:h})}});
+  if(!P.length)P=[{p:'(품목 미기재)',n:null,h:hg}];
+  var i=0;P.forEach(function(xp,pi){var take=pi===P.length-1?B.length-i:(xp.n&&xp.n>0?Math.round(xp.n):0);var Lb=B.slice(i,i+take);i+=take;if(!Lb.length)return;
+   var bb=Lb.map(function(b){return b.bx}).filter(function(v){return v!=null});
+   out.push({p:xp.p,h:xp.h||hg,lv:Lb.map(function(b){return b.lv}),T:bb.length?Math.round(bb.reduce(function(a,b){return a+b},0)/bb.length*1000)/1000:null,split:P.length>1,doc:d.id})})});
  return out}
 /* ---------- 합치기: 엑셀 + 생산계획 + 제품생산일보 + 수정 ---------- */
 function store(){var s=DB.data.mixYield=DB.data.mixYield||{};s.ov=s.ov||{};s.add=s.add||[];s.del=s.del||{};return s}
