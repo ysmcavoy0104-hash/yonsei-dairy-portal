@@ -6321,6 +6321,16 @@ function fit(){try{
  [].forEach.call(b.querySelectorAll('[data-z="fit"]'),function(x){x.classList.toggle('on',Z.mode==='fit')});
 }catch(e){}}
 window.yumFitEditor=fit;
+/* 2026-12-02 일지 보기 화면(#/doc/…)도 가로로 넓은 양식(Aseptic 일보 등)을 카드 폭에 맞춤 — 문서명으로 열면 오른쪽으로 밀려 보이던 것 */
+function fitView(){try{if(!/^#\/doc\//.test(location.hash||''))return;var dp=document.querySelector('#main #docpaper');if(!dp||dp.closest('#nf-fields'))return;
+ [].forEach.call(dp.querySelectorAll('.wpaper'),function(w){w.style.zoom='1';w.style.width='';var nw=Math.max(w.offsetWidth||0,w.scrollWidth||0),wr0=w.getBoundingClientRect();
+  [].forEach.call(w.querySelectorAll('table'),function(t){var r=t.getBoundingClientRect();nw=Math.max(nw,t.scrollWidth||0,Math.round(r.right-wr0.left))});
+  if(nw>(w.clientWidth||0)+2){w.style.width=nw+'px';w.style.maxWidth='none'}
+  var dr=dp.getBoundingClientRect(),cs=getComputedStyle(dp),avail=dr.width-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0)-8,wr=w.getBoundingClientRect().width;
+  if(wr>avail&&wr>0)w.style.zoom=String(Math.max(.4,Math.floor(avail/wr*1000)/1000))})}catch(e){}}
+var fvT=null;function fvSched(){clearTimeout(fvT);fvT=setTimeout(fitView,80)}
+window.addEventListener('hashchange',function(){fvSched();setTimeout(fitView,600)});window.addEventListener('resize',fvSched);
+setInterval(function(){if(/^#\/doc\//.test(location.hash||'')){var w=document.querySelector('#main #docpaper .wpaper');if(w&&!w.__fv){w.__fv=1;fitView()}}},500);
 var tm=null,busy=0;function sched(){if(tm)return;tm=setTimeout(function(){tm=null;if(busy)return;busy=1;try{fit()}finally{setTimeout(function(){busy=0},60)}},120);}
 setInterval(function(){if(isEdit())sched()},1500);
 window.addEventListener('hashchange',function(){Z.mode='man';Z.val=1;sched();});window.addEventListener('resize',sched);
