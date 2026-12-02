@@ -359,6 +359,20 @@ h1.pgt{font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
 }
 
 </style>
+<style id="yum-nav-mask">html.yum-nav #main{opacity:0!important;transition:none!important}html.yum-nav-in #main{transition:opacity .18s ease-out}html.yum-boot #page-landing,html.yum-boot #page-app{opacity:0}html.yum-boot-in #page-landing,html.yum-boot-in #page-app{transition:opacity .25s ease-out}</style>
+<script>
+/* 2026-12-02 메뉴를 누를 때 예전 디자인이 잠깐 보였다가 바뀌는 깜빡임 없애기
+   · 화면을 옮기는 순간 본문을 잠깐 감추고, 화면 그리기가 멈춘 뒤(0.12초 조용) 한 번에 보여 줌 — 최대 0.9초
+   · 처음 열 때도 같은 방식 */
+(function(){var H=document.documentElement,T=null,MAXT=null,obs=null;
+ function show(){clearTimeout(T);clearTimeout(MAXT);if(obs){obs.disconnect();obs=null}H.classList.add('yum-nav-in');H.classList.remove('yum-nav');setTimeout(function(){H.classList.remove('yum-nav-in')},250)}
+ function settle(){clearTimeout(T);T=setTimeout(show,120)}
+ function mask(){var M=document.getElementById('main');if(!M)return;H.classList.add('yum-nav');clearTimeout(MAXT);MAXT=setTimeout(show,900);if(obs)obs.disconnect();obs=new MutationObserver(settle);obs.observe(M,{childList:true,subtree:true});settle()}
+ window.addEventListener('hashchange',function(){var p=(location.hash||'').split('?')[0];if(/^#\/[a-z]/i.test(p))mask()},true);
+ H.classList.add('yum-boot');function boot(){H.classList.add('yum-boot-in');H.classList.remove('yum-boot');setTimeout(function(){H.classList.remove('yum-boot-in')},300)}
+ window.addEventListener('load',function(){setTimeout(boot,350)});setTimeout(boot,2500);
+})();
+</script>
 </head>
 <body>
 
@@ -6334,6 +6348,26 @@ function fixShift(){try{var M=document.getElementById('main'),app=document.getEl
  var sb=app.querySelector('.sidebar'),off=document.documentElement.classList.contains('sb-off')||document.body.classList.contains('jfull')||!sb||getComputedStyle(sb).display==='none',sr=sb&&!off?sb.getBoundingClientRect():null,exp=sr&&sr.right>0?sr.right:0,r=M.getBoundingClientRect();
  if(r.left>exp+60&&window.innerWidth>900){M.style.setProperty('margin-left',exp+'px','important');M.style.setProperty('margin-right','0','important');M.style.setProperty('transform','none','important');M.__fixed=1;console.warn('[화면 쏠림 바로잡음]',Math.round(r.left),'→',Math.round(exp))}
  else if(M.__fixed&&r.left<exp-5){M.style.removeProperty('margin-left');M.style.removeProperty('margin-right');M.__fixed=0}}catch(e){}}
+/* 2026-12-02 홈 · 업무 화면이 통째로 오른쪽으로 밀리는 원인 찾기 · 치우기
+   · 본문(홈 첫 화면 · 업무 본문)의 왼쪽 끝이 있어야 할 자리보다 많이 오른쪽이면, 왼쪽 빈 곳에 실제로 놓인 요소를 찾아
+     (떠 있는(float) 요소 · 화면 흐름에 끼어든 요소) 숨기고, 무엇이었는지 콘솔과 알림으로 알려 줌 */
+var SHN=0;function sig(el){return el.tagName+(el.id?'#'+el.id:'')+(el.className&&typeof el.className==='string'?'.'+el.className.trim().split(/\s+/).slice(0,2).join('.'):'')}
+function hunt(){try{var L=document.getElementById('page-landing'),A=document.getElementById('page-app'),tgt=null,exp=0;
+ if(L&&L.classList.contains('on'))tgt=L.querySelector('.hero')||L.firstElementChild;
+ else if(A&&A.classList.contains('on')){tgt=document.getElementById('main');var sb=A.querySelector('.sidebar'),off=document.documentElement.classList.contains('sb-off')||!sb||getComputedStyle(sb).display==='none';exp=sb&&!off?Math.max(0,sb.getBoundingClientRect().right):0}
+ if(!tgt||window.innerWidth<900)return;var r=tgt.getBoundingClientRect();if(r.left<=exp+60||r.width<=0)return;
+ var y=Math.min(window.innerHeight-40,Math.max(140,r.top+80)),x=Math.max(5,(exp+r.left)/2),hits=document.elementsFromPoint(x,y),found=[];
+ hits.forEach(function(el){if(el===document.documentElement||el===document.body||el===L||el===A||el.contains(tgt)||tgt.contains(el))return;var q=el;while(q&&q.parentElement&&q.parentElement!==document.body&&q.parentElement!==L&&q.parentElement!==A&&!q.parentElement.contains(tgt))q=q.parentElement;if(q&&found.indexOf(q)<0)found.push(q)});
+ /* 떠 있는 요소(float)도 찾음 */
+ [].forEach.call((L&&L.classList.contains('on')?L:A||document.body).children,function(el){var cs=getComputedStyle(el);if(cs.cssFloat!=='none'&&el!==tgt&&!el.contains(tgt)&&found.indexOf(el)<0)found.push(el)});
+ [].forEach.call(document.body.children,function(el){var cs=getComputedStyle(el);if(cs.cssFloat!=='none'&&found.indexOf(el)<0)found.push(el)});
+ var msg=found.slice(0,4).map(function(el){var cs=getComputedStyle(el),b=el.getBoundingClientRect();return sig(el)+' [pos:'+cs.position+' float:'+cs.cssFloat+' disp:'+cs.display+' w:'+Math.round(b.width)+' h:'+Math.round(b.height)+']'}).join(' / ');
+ console.warn('[화면 쏠림] 본문 왼쪽 '+Math.round(r.left)+'px (있어야 할 자리 '+Math.round(exp)+'px) · 왼쪽에 놓인 요소: '+(msg||'찾지 못함'));
+ found.forEach(function(el){var cs=getComputedStyle(el);if(cs.position==='fixed'||cs.position==='absolute')return;el.setAttribute('data-shift-hidden','1');el.style.setProperty('display','none','important')});
+ if(SHN++<2)try{U.toast('화면 쏠림을 바로잡았습니다 — 원인: '+(msg||'찾지 못함').slice(0,140),'')}catch(e){}
+ if(tgt.id==='main')fixShift()}catch(e){console.warn('[화면 쏠림 찾기]',e)}}
+setTimeout(hunt,1500);setTimeout(hunt,4000);setInterval(hunt,5000);window.addEventListener('resize',function(){setTimeout(hunt,300)});
+window.addEventListener('hashchange',function(){setTimeout(hunt,1000)});
 window.addEventListener('hashchange',function(){setTimeout(fixShift,150);setTimeout(fixShift,800)});window.addEventListener('resize',function(){setTimeout(fixShift,150)});setInterval(fixShift,1500);
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#sb-tg')){var M=document.getElementById('main');if(M&&M.__fixed){M.style.removeProperty('margin-left');M.style.removeProperty('margin-right');M.__fixed=0}setTimeout(fixShift,400)}},true);
 var fvT=null;function fvSched(){clearTimeout(fvT);fvT=setTimeout(fitView,80)}
