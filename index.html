@@ -6360,6 +6360,21 @@ function hunt(){try{var L=document.getElementById('page-landing'),A=document.get
  if(L&&L.classList.contains('on'))tgt=L.querySelector('.hero')||L.firstElementChild;
  else if(A&&A.classList.contains('on')){tgt=document.getElementById('main');var sb=A.querySelector('.sidebar'),off=document.documentElement.classList.contains('sb-off')||!sb||getComputedStyle(sb).display==='none';exp=sb&&!off?Math.max(0,sb.getBoundingClientRect().right):0}
  if(!tgt||window.innerWidth<900)return;var r=tgt.getBoundingClientRect();if(r.left<=exp+60||r.width<=0)return;
+ /* ① 감싸는 상자를 바깥쪽으로 따라가며 「부모보다 많이 오른쪽에서 시작하는 상자」를 찾아 그 원인(여백 · 이동 효과 · 칸 배치)만 되돌림 */
+ (function(){var e=tgt,fixed=[];while(e&&e.parentElement&&e!==document.body){var pa=e.parentElement,er=e.getBoundingClientRect(),pr=pa.getBoundingClientRect(),cs=getComputedStyle(e),ps=getComputedStyle(pa);
+   var pl=pr.left+(parseFloat(ps.borderLeftWidth)||0)+(parseFloat(ps.paddingLeft)||0),allow=(e.id==='main'?exp:0)+40;
+   if(er.left-pl>allow||(parseFloat(ps.paddingLeft)||0)>allow+60){
+    var info=sig(e)+' 부모 '+sig(pa)+' [ml:'+cs.marginLeft+' left:'+cs.left+' pos:'+cs.position+' tf:'+cs.transform+' 부모disp:'+ps.display+' 부모pl:'+ps.paddingLeft+' 부모jc:'+ps.justifyContent+' 부모cols:'+(ps.gridTemplateColumns||'')+' 칸:'+cs.gridColumnStart+']';
+    if(e.id!=='main'||!exp){e.style.setProperty('margin-left','0','important')}else e.style.setProperty('margin-left',exp+'px','important');
+    if(cs.transform&&cs.transform!=='none')e.style.setProperty('transform','none','important');
+    if(cs.position==='relative'&&parseFloat(cs.left))e.style.setProperty('left','0','important');
+    if(/grid/.test(ps.display)){if(pa.id==='page-landing'||pa.id==='page-app'||pa===document.body)pa.style.setProperty('display','block','important');else e.style.setProperty('grid-column','1 / -1','important')}
+    if(/flex/.test(ps.display)&&!/start|normal|left|stretch/.test(ps.justifyContent))pa.style.setProperty('justify-content','flex-start','important');
+    if((parseFloat(ps.paddingLeft)||0)>allow+60)pa.style.setProperty('padding-left','0','important');
+    fixed.push(info)}
+   e=pa}
+  if(fixed.length){console.warn('[화면 쏠림] 밀린 상자: '+fixed.join(' || '));if(SHN++<2)try{U.toast('화면 쏠림 바로잡음 — '+fixed[0].slice(0,150),'')}catch(x){}}})();
+ r=tgt.getBoundingClientRect();if(r.left<=exp+60)return;
  var y=Math.min(window.innerHeight-40,Math.max(140,r.top+80)),x=Math.max(5,(exp+r.left)/2),hits=document.elementsFromPoint(x,y),found=[];
  hits.forEach(function(el){if(el===document.documentElement||el===document.body||el===L||el===A||el.contains(tgt)||tgt.contains(el))return;var q=el;while(q&&q.parentElement&&q.parentElement!==document.body&&q.parentElement!==L&&q.parentElement!==A&&!q.parentElement.contains(tgt))q=q.parentElement;if(q&&found.indexOf(q)<0)found.push(q)});
  /* 떠 있는 요소(float)도 찾음 */
