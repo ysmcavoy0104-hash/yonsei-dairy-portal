@@ -9976,7 +9976,9 @@ function augment(){
   var wrap=document.getElementById('pc-result-wrap');if(!wrap)return;
   var tbl=wrap.querySelector('table.pc-grid');
   var p=compute();
-  if(tbl&&p&&!tbl.getAttribute('data-sp')){
+  /* 2026-12-02 렉: 사이로 계획이 없는 주는 표에 「없음」 표시 → 화면이 바뀔 때마다 패널을 끝없이 다시 그리던 것 멈춤 */
+  if(tbl&&!p&&!tbl.getAttribute('data-sp'))tbl.setAttribute('data-sp','none');
+  if(tbl&&p&&(!tbl.getAttribute('data-sp')||tbl.getAttribute('data-sp')==='none')){
    tbl.setAttribute('data-sp','1');
    var heads=[].map.call(tbl.querySelectorAll('thead th'),function(th){return th.textContent.trim()});
    var hr=tbl.querySelector('thead tr');hr.insertAdjacentHTML('beforeend','<th class="sp-wh">원액 · 사이로</th>');
@@ -10140,6 +10142,8 @@ if(window.PlanConv&&PlanConv.switchWeek){var _sw=PlanConv.switchWeek;PlanConv.sw
 /* 결과 영역이 다시 그려지면 다시 표시 */
 var mo=new MutationObserver(function(){var t=document.querySelector('#pc-result-wrap table.pc-grid');if((t&&!t.getAttribute('data-sp'))||(document.getElementById('pc-result-wrap')&&!document.getElementById('sp-panel')))setTimeout(augment,0)});
 function watch(){var m=document.getElementById('main')||document.body;try{mo.observe(m,{childList:true,subtree:true})}catch(e){}}
+/* 계획이 나중에 생기면(서버 자료 도착) 30초 안에 표시 */
+setInterval(function(){try{var t=document.querySelector('#pc-result-wrap table.pc-grid');if(t&&t.getAttribute('data-sp')==='none'&&compute())refresh()}catch(e){}},30000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
 try{var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)}catch(e){}
 
@@ -15149,8 +15153,10 @@ if(EMB){
  var es=document.createElement('style');es.textContent=ECSS;(document.head||document.documentElement).appendChild(es);
  function goApp(){try{if(me()&&!document.getElementById('page-app').classList.contains('on')){App.show('app');App.render()}}catch(e){}}
  /* 칸 안: 일지를 칸 너비에 맞춰 보이게(「맞춤」 한 번) · 오른쪽 아래 버전 글자 숨김 */
- var FIT='';new MutationObserver(function(){var b=document.querySelector('#nf-fields .zbar [data-z="fit"]'),h=location.hash;if(b&&FIT!==h){FIT=h;setTimeout(function(){try{b.click()}catch(e){}},150)}
-  [].forEach.call(document.querySelectorAll('body > div'),function(d){if(!d.id&&/^v20\d\d\./.test((d.textContent||'').trim()))d.classList.add('yemb-hide')})}).observe(document.documentElement,{childList:true,subtree:true});
+ var FIT='',EMT=null;function embTick(){EMT=null;var b=document.querySelector('#nf-fields .zbar [data-z="fit"]'),h=location.hash;if(b&&FIT!==h){FIT=h;setTimeout(function(){try{b.click()}catch(e){}},150)}
+  /* 2026-12-02 렉: 글자 수 확인은 id 없는 작은 상자만 (예전에는 화면이 조금만 바뀌어도 포털 전체 글자를 매번 읽었음) */
+  [].forEach.call(document.querySelectorAll('body > div:not([id]):not(.yemb-hide)'),function(d){if(d.childElementCount<=2&&/^v20\d\d\./.test((d.textContent||'').trim().slice(0,12)))d.classList.add('yemb-hide')})}
+ new MutationObserver(function(){if(!EMT)EMT=setTimeout(embTick,300)}).observe(document.documentElement,{childList:true,subtree:true});
  /* 포털이 다 열린 뒤(양식 · 확장 모듈 준비 후)에 일지 화면으로 */
  window.addEventListener('load',function(){setTimeout(goApp,200);setTimeout(goApp,1500)});
  /* 칸 안에서 다른 메뉴로 나가려 하면(홈 등) 일지 화면으로 붙잡지 않고 그대로 두되, 화면 분할 자체는 칸 안에서 열지 않음 */
