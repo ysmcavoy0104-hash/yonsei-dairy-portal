@@ -24606,13 +24606,15 @@ function unroute(){var c=cfg();if(!DB.data.docs)return;var n=0;   /* 매번 확�
  if(!n)return;save();if(n)console.log('[결재함] 저장만 하고 자동으로 올라갔던 일지 '+n+'건 → 결재 전 상태로')}
 /* 2026-11-30 결재하기 = 결재란에 내 서명이 있어야 (서명 전엔 버튼이 회색 · 누르면 「서명하세요」) */
 function signedBy(sg,u){u=u||me();if(!u||!sg)return false;return Object.keys(sg).some(function(r){var x=sg[r];return x&&x.name&&(x.id===u.id||K(x.name)===K(u.name))})}
-function docSigned(d){var u=me();if(!d)return false;return signedBy(d.signs,u)||signedBy(d.signs,users().filter(function(x){return x.id===d.authorId})[0])}
-function curSigned(){var d=window.__CURDOC||null,sg=(d&&d.signs)?d.signs:(window.__SIGN||{});return signedBy(sg)||signedBy(window.__SIGN||{})}
+/* 2026-12-02 결재 올리기 = 결재란 「작성」 칸에 서명이 있어야 (예전: 결재란 아무 칸에 이름만 있어도 통과) */
+function wSig(sg){return !!(sg&&sg.writer&&String(sg.writer.name||'').trim())}
+function docSigned(d){if(!d)return false;var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}return wSig(Object.assign(s,d.signs||{}))}
+function curSigned(){var d=window.__CURDOC||null;return wSig(window.__SIGN||{})||wSig((d&&d.signs)||{})}
 /* 2026-12-01 결재란(서명 칸)이 없는 양식(근무일보 등)은 서명 없이 「결재하기」 가능 */
 var WORKF=['FRM-014','FRM-028','FRM-066','FRM-067','FRM-068','FRM-069','FRM-070'],SGC={};
-function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return false;var k=f.id+'|'+(f.wtpl?1:0);if(k in SGC)return SGC[k];var t=f.wtpl||(window.__WTPL||{})[f.code];SGC[k]=t?/"sg"\s*:/.test(JSON.stringify(t)):true;return SGC[k]}
+function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return false;var k=f.id+'|'+(f.wtpl?1:0);if(k in SGC)return SGC[k];var t=f.wtpl||(window.__WTPL||{})[f.code];var j=t?JSON.stringify(t):'';SGC[k]=t?(/"sg"\s*:\s*"writer"/.test(j)||/"sgb"\s*:/.test(j)):true;return SGC[k]}   /* 결재란을 따로 그리는 양식(sgb: Aseptic · CIP 일보 등)도 결재란 있음 */
 function curForm(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null;if(d)return formOf(d);var sel=document.getElementById('nf-form'),fid=(sel&&sel.value)||window.__yumFormId||window.__PICKFORM;return forms().filter(function(x){return x.id===fid})[0]||null}
-function needSign(){try{U.toast('결재란에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란에 서명하세요.')}}
+function needSign(){try{U.toast('결재란 「작성」 칸에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란 「작성」 칸에 서명하세요.')}}
 function canSub(d){return !!(d&&live(d)&&d.status==='saved'&&(!d.ap2||(d.ap2.stage==='reject'&&!(d.apSub&&String(d.apSub)>String(d.ap2.rejAt||'')))))}
 function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(u&&d.authorId!==u.id&&!boss(u))return;d.apSub=nowIso();d.apSubBy=(u||{}).name||'';n++});
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
