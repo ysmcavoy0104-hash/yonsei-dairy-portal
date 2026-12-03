@@ -24751,7 +24751,12 @@ function hoOfDoc(d){var f=formOf(d),t='';try{if(window.yumDocTag)t=String(yumDoc
  if(t&&String(f.name||'').indexOf(t)>=0)t='';return t}
 function catOf(d){var n=String(formOf(d).name||d.title||'');if(/CIP/i.test(n))return 9;if(/업무\s*일지/.test(n))return 1;if(/위생|안전|점검표/.test(n))return 2;if(/근무\s*일보/.test(n))return 3;if(/생산\s*작업\s*일보/.test(n))return 5;if(/작업\s*일보|공정\s*일보/.test(n))return 4;if(/HACCP/i.test(n))return 6;if(/Aseptic|아셉틱/i.test(n))return 7;return 8}   /* 2026-12-02 멸균: HACCP 일보 → Aseptic 일보 순 */
 function hoNum(d){var s0=(hoOfDoc(d)||'')+' '+String(formOf(d).name||''),m=/([A-F1-6])\s*(?:[·,~][^호]*)?호기/i.exec(s0);if(!m)return 99;var c=m[1].toUpperCase();return /[A-F]/.test(c)?c.charCodeAt(0)-64:+c}
-function hcNo(d){var m=/HACCP[^\[]*\[(\d+)\]/i.exec(String(formOf(d).name||d.title||''));return m?+m[1]:0}   /* HACCP 일보 [1]~[13] = 멸균기 1·2 → 3 → 4 → 5호기 순 */
+/* 2026-12-02 HACCP 일보: 실제 멸균기 호기 순 (일지에서 고른 호기 hpN_ho → 양식 이름 「멸균기 N」 → 일지 꼬리표 「N호기」) · 같은 호기면 양식 번호 [N] 순 */
+function hcNo(d){var n=String(formOf(d).name||d.title||'');if(!/HACCP/i.test(n))return 0;var G=(d.data&&d.data.grid)||{},h=null;
+ Object.keys(G).some(function(k){if(/^hp\d+_ho$/.test(k)){var v=String(G[k]||'').replace(/\D/g,'');if(v){h=+v[0];return true}}return false});
+ if(h==null){var m=/멸균기\s*(\d)/.exec(n);if(m)h=+m[1]}
+ if(h==null){var t=String(hoOfDoc(d)||d.title||''),m2=/(\d)\s*호기/.exec(t);if(m2)h=+m2[1]}
+ var b=/\[(\d+)\]/.exec(n);return (h==null?9:h)*100+(b?+b[1]:0)}
 function docOrder(a,b){return catOf(a)-catOf(b)||(hcNo(a)-hcNo(b))||String(formOf(a).name||'').localeCompare(String(formOf(b).name||''),'ko')||hoNum(a)-hoNum(b)||String(a.createdAt||'').localeCompare(String(b.createdAt||''))}
 function row(d,sel){var f=formOf(d),au=users().filter(function(x){return x.id===d.authorId})[0];return '<tr>'+(sel?'<td><input type="checkbox" class="ap-ck" value="'+d.id+'" checked></td>':'')+'<td><b>'+E(f.name||d.title||'')+'</b>'+(hoOfDoc(d)?'<em class="ap-ho">'+E(hoOfDoc(d))+'</em>':'')+'<small>'+E(f.code||'')+'</small></td><td>'+E((d.ap2?d.ap2.team:teamOfDoc(d))||'팀 미지정')+'</td><td>'+E((au||{}).name||'')+'</td><td class="ap-st s-'+(d.ap2?d.ap2.stage:'pre')+'">'+(d.ap2?stTxt(d.ap2):!hasSignBox(formOf(d))?'저장됨 · 결재 전':docSigned(d)?'저장됨 · 서명함 · 결재 전':'저장됨 · 서명 전')+'</td><td><a href="#/doc/'+d.id+'">열기</a></td></tr>'}
 function block(L,mode){if(!L.length)return '<div class="ap-none">'+({pre:'결재 전 일지가 없습니다.',wait:'결재할 일지가 없습니다.',print:'인쇄할 일지가 없습니다.',mine:'올린 일지가 없습니다.',team:'일지가 없습니다.',printed:'인쇄한 일지가 없습니다.',sent:'부문장 결재를 기다리는 일지가 없습니다.',done:'결재 완료된 일지가 없습니다.'}[mode]||'없음')+'</div>';
