@@ -21378,7 +21378,8 @@ function codeDoc(t,m){t=String(t||'');
  if(/(적재\s*로봇|로봇|팔레타이저|팔레타이져|자동화\s*창고|자동\s*창고|하류)/.test(t))return '하류 대기';   /* 코드 9 (2026-11-16) */
  return m>=10?'고장':'순간정지'}
 function pkNorm(x){return String(x||'').replace(/\[[^\]]*\]|\([^)]*\)|\d+\s*m[lL]|외\s*\d+\s*종|\s+/g,'').replace(/[^가-힣A-Za-z0-9]/g,'')}
-function pkSame(a,b){a=pkNorm(a);b=pkNorm(b);if(!a||!b)return false;if(a.indexOf(b)>=0||b.indexOf(a)>=0)return true;var k=0;while(k<a.length&&k<b.length&&a[k]===b[k])k++;return k>=3}
+function pkSame(a,b){/* 「비락/부산/푸르밀 두유」처럼 여러 제품을 / 로 적었으면 하나씩 */var sa=String(a||'').split(/\s*[\/,]\s*/).filter(Boolean),sb=String(b||'').split(/\s*[\/,]\s*/).filter(Boolean);if(sa.length>1||sb.length>1){var tail=function(L){var last=L[L.length-1]||'',m=/\s(\S+)$/.exec(last);return m?m[1]:''},ta=tail(sa),tb=tail(sb);return sa.some(function(x){return sb.some(function(y){return pkSame1(x+(ta&&x.indexOf(ta)<0?' '+ta:''),y+(tb&&y.indexOf(tb)<0?' '+tb:''))})})}return pkSame1(a,b)}
+function pkSame1(a,b){a=pkNorm(a);b=pkNorm(b);if(!a||!b)return false;if(a.indexOf(b)>=0||b.indexOf(a)>=0)return true;var k=0;while(k<a.length&&k<b.length&&a[k]===b[k])k++;return k>=3}
 function pkHi(txt){txt=String(txt||'');if(/NO\s*-?\s*HI|노\s*하이/i.test(txt))return 200;if(/(^|[^A-Za-z])HI([^A-Za-z]|$)|하이(?!셰어)/i.test(txt))return 190;return null}
 /* 주간생산계획 (생산기획팀 PDF): 날짜 · 포장기(1~6 = A~F)별 멸균 호기 · 용량 · 포장 형태
    기본값 = 보내 주신 10/4주 ~ 11/3주 계획표 · 생산계획표 변환에 새 PDF를 올리면 그 주는 올린 것으로 바뀜 */
@@ -21429,7 +21430,7 @@ function pkSlFix(sl,PL){try{var R=sl&&sl.raw;if(!R||!R.length||!(PL>0))return fa
   sl.src=(sl.src||'')+' · 칸에 적힌 「'+R.join(' · ')+'」 '+best[0]+' '+Math.round(best[1]).toLocaleString()+'L';sl.L=best[1];return true}catch(e){return false}}
 function pkSterQ(D,h){var J=JD();if(!J)return null;var d=J.docs('FRM-016',D)[0];if(d){var q=pkNum2(J.G(d,'s'+h+'_qty'),J.G(d,'s'+h+'_item'));if(q>0)return {L:q,src:'멸균 업무일지',raw:[String(J.G(d,'s'+h+'_qty')||'')]}}
  if(window.yumSterExt){var o=(yumSterExt(D)||{})[h];if(o&&o.qty>0)return {L:o.qty,src:'멸균팀 포털 업무일지'}}return null}
-function pkSterL(D,items,pk,PLx){var J=JD();if(!J)return null;
+function pkSterL(D,items,pk,PLx,noEl){var J=JD();if(!J)return null;
  /* ① 멸균 업무일지 「탱크 번호」(아셉틱 탱크 k = 포장 k번째 호기) → 그 멸균 호기의 「적산량」 */
  if(pk){var d0=J.docs('FRM-016',D)[0];if(d0){var tk='ABCDEF'.indexOf(pk)+1,hs=[],tot=0,raws=null;for(var h0=1;h0<=5;h0++){var tv=parseInt(String(J.G(d0,'s'+h0+'_tank')||'').replace(/\D/g,''),10);if(tv!==tk)continue;var qv=pkNum2(J.G(d0,'s'+h0+'_qty'),J.G(d0,'s'+h0+'_item'));if(qv>0){hs.push(h0);tot+=qv;(raws=raws||[]).push(String(J.G(d0,'s'+h0+'_qty')||''))}}
   if(hs.length)return {h:hs.join('+'),L:tot,src:'멸균 업무일지 · 탱크 '+tk+'번 연결',raw:raws}}}
@@ -21441,13 +21442,20 @@ function pkSterL(D,items,pk,PLx){var J=JD();if(!J)return null;
   if(ss.length>1&&!shared){var d16=J.docs('FRM-016',D)[0],EX=null;try{EX=window.yumSterExt?yumSterExt(D)||{}:{}}catch(e){EX={}}
    var itemOf=function(x){var a=[];if(d16){var it=J.G(d16,'s'+x+'_item');if(it)a.push(it)}if(EX[x]&&EX[x].items)a=a.concat(EX[x].items);return a};
    var nameHit=ss.filter(function(x){return itemOf(x).some(function(it){return (items||[]).some(function(y){return pkSame(y,it)})})});
-   if(nameHit.length===1){var qn=pkSterQ(D,nameHit[0]);if(qn)return {h:nameHit[0],L:qn.L,raw:qn.raw,src:qn.src+' · 생산계획표 연결 ('+ss.join(' · ')+'호기 중 제품명이 같은 '+nameHit[0]+'호기)'}}
+   var viaOem=false;if(!nameHit.length){var oh=ss.filter(function(x){return itemOf(x).some(function(it){return /OE[ME]/i.test(String(it))})});if(oh.length===1){nameHit=oh;viaOem=true}}
+   if(nameHit.length===1){var qn=pkSterQ(D,nameHit[0]);if(qn)return {h:nameHit[0],L:qn.L,raw:qn.raw,src:qn.src+' · 생산계획표 연결 ('+ss.join(' · ')+'호기 중 '+(viaOem?'품목이 「OEM」으로 적힌 ':'제품명이 같은 ')+nameHit[0]+'호기)'}}
    if(PLx>0){var bestC=null;(nameHit.length>1?nameHit:ss).forEach(function(x){var q=pkSterQ(D,x);if(!q)return;var r=PLx/q.L;if(r<0.7||r>1.15)return;if(!bestC||Math.abs(1-r)<Math.abs(1-PLx/bestC.L))bestC={h:x,L:q.L,raw:q.raw,src:q.src}});
     if(bestC)return {h:bestC.h,L:bestC.L,raw:bestC.raw,src:bestC.src+' · 생산계획표 연결 ('+ss.join(' · ')+'호기 중 포장량에 맞는 '+bestC.h+'호기)'}}}
   if(ss.length===1&&!shared){var tot=0,srcs=[],ok=true;ss.forEach(function(x){var q=pkSterQ(D,x);if(q){tot+=q.L;if(srcs.indexOf(q.src)<0)srcs.push(q.src)}else ok=false});if(ok&&tot>0)return {h:ss.join('+'),L:tot,src:srcs.join(' · ')+' · 생산계획표 연결'}}}
  var d=J.docs('FRM-016',D)[0],hit=null;
  if(d)for(var h=1;h<=5&&!hit;h++){var it=J.G(d,'s'+h+'_item'),q=pkNum2(J.G(d,'s'+h+'_qty'),it);if(!it||!(q>0))continue;if((items||[]).some(function(x){return pkSame(x,it)}))hit={h:h,L:q,src:'멸균 업무일지',raw:[String(J.G(d,'s'+h+'_qty')||'')]}}
+ /* 2026-12-02 멸균 업무일지에 품목을 「OEM」(OEE)으로만 적은 경우: 이름으로 못 찾았고 OEM 으로 적힌 멸균 호기가 하나뿐이면 그 호기 (포장량과 70~115% 맞는지는 양품률 계산에서 다시 확인) */
+ if(!hit&&d){var oem=[];for(var h2=1;h2<=5;h2++){var it2=J.G(d,'s'+h2+'_item'),q2=pkNum2(J.G(d,'s'+h2+'_qty'),it2);if(it2&&q2>0&&/OE[ME]/i.test(String(it2)))oem.push({h:h2,L:q2,src:'멸균 업무일지 · 품목 「'+String(it2).trim()+'」',raw:[String(J.G(d,'s'+h2+'_qty')||'')]})}if(oem.length===1)hit=oem[0]}
  if(!hit&&window.yumSterExt){var X=yumSterExt(D)||{};Object.keys(X).forEach(function(h){var o=X[h];if(hit||!(o.qty>0))return;if((o.items||[]).some(function(it){return (items||[]).some(function(x){return pkSame(x,it)})}))hit={h:+h,L:o.qty,src:'멸균팀 포털 업무일지'}})}
+ /* 2026-12-02 마지막: 남는 멸균기 — 포장기마다 멸균기 하나씩이니, 그날 다른 포장기에 연결된 멸균 호기를 빼고 적산량이 있는 멸균 호기가 딱 하나 남으면 그것 */
+ if(!hit&&pk&&!noEl){try{var M2=pkDaily(D)||{},used={};Object.keys(M2).forEach(function(k){if(k===pk)return;var it=M2[k]&&M2[k].item?[M2[k].item]:[];var r2=null;try{r2=pkSterL(D,it,k,null,true)}catch(e){}if(r2&&r2.h!=null)String(r2.h).split('+').forEach(function(x){used[+x]=1})});
+  var dd=J.docs('FRM-016',D)[0],free=[];for(var h3=1;h3<=5;h3++){if(used[h3])continue;var q3=null;if(dd){var it3=J.G(dd,'s'+h3+'_item');q3=pkNum2(J.G(dd,'s'+h3+'_qty'),it3)}if(!(q3>0)&&window.yumSterExt){var X3=(yumSterExt(D)||{})[h3];if(X3&&X3.qty>0)q3=X3.qty}if(q3>0)free.push({h:h3,L:q3})}
+  if(free.length===1)hit={h:free[0].h,L:free[0].L,src:'멸균 '+free[0].h+'호기 (그날 다른 포장기에 연결되지 않고 남은 멸균기)'}}catch(e){}}
  return hit}
 /* 보완 입력 (포장팀 · 최고관리자) — cfg().pko[날짜][호기] = {sip, ce, ml, sl(적산량 L), sh(멸균 호기), od(지시량)} */
 var PKD={},PKDB={};
@@ -21473,11 +21481,11 @@ function pkFixCip(m){try{if(!m)return m;var h=String(m.machine||'').toUpperCase(
    if(ce==null||!ok(ce)){var b=null;cands(m.ce).forEach(function(c){if(ok(c)&&(b==null||Math.abs(md(st,c)-T)<Math.abs(md(st,b)-T)))b=c});m.ce0=m.ce;if(b!=null)m.ce=hm(b);else delete m.ce;m.cipFix=1;
     try{console.warn('[포장 CIP 시각 확인] '+h+'호기 CIP '+(m.cs||'')+' ~ '+m.ce0+(b!=null?' → '+m.ce+' (오타로 보고 바로잡음)':' → 쓰지 않음 (평소 CIP 시간으로 추정)'))}catch(e){}}}
  }catch(e){}return m}
-function pkNorm(m){try{var tq=function(v){var x=/(\d{1,2}):(\d{2})/.exec(String(v||''));return x?(+x[1])*60+(+x[2]):null},md=function(a,b){return ((b-a)%1440+1440)%1440},a0=tq(m.ps),b0=tq(m.pe),pr=a0!=null&&b0!=null?md(a0,b0):null;
+/* 2026-12-02 이름이 위 pkNorm(제품명 정리)과 겹쳐 제품명 정리가 덮여 버리던 것 → pkNormM 으로 */function pkNormM(m){try{var tq=function(v){var x=/(\d{1,2}):(\d{2})/.exec(String(v||''));return x?(+x[1])*60+(+x[2]):null},md=function(a,b){return ((b-a)%1440+1440)%1440},a0=tq(m.ps),b0=tq(m.pe),pr=a0!=null&&b0!=null?md(a0,b0):null;
  m.stops=(m.stops||[]).map(function(x){var y={};Object.keys(x).forEach(function(k){y[k]=x[k]});var s0=tq(x.start||x.a),e0=tq(x.end||x.b),mm=+x.min||0;if(s0!=null&&e0!=null){var dd=md(s0,e0);if(!mm||Math.abs(mm-dd)>5){y.min=String(dd);y.min0=x.min}}return y}).filter(function(x){var s0=tq(x.start||x.a);if(pr==null||s0==null)return true;return md(a0,s0)<pr}).filter(function(x){return !(+x.min>600)});pkFixCip(m)}catch(e){}return m}
 var PKDT={};function pkDaily(D){/* 2026-11-26: 오늘 + 자료가 아직 없던 최근 3일은 5분마다 다시 받음 (포장팀이 다음날 아침에 올리면, 그 전에 연 화면은 「이 날 기록 없음」으로 남던 것) */var stale=(D===kst(0)||(PKD[D]===false&&D>=kst(-3)))&&Date.now()-(PKDT[D]||0)>(D===kst(0)?5:2)*60e3;if(PKD[D]!==undefined&&!stale)return PKD[D];if(PKDB[D])return PKD[D]||null;PKDB[D]=1;PKDT[D]=Date.now();
  fetch('https://firestore.googleapis.com/v1/projects/yonsei-portal/databases/(default)/documents/publicDaily/'+D,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
-  var o=j&&j.fields?fsPlain({mapValue:{fields:j.fields}}):null,M={};((o&&o.machines)||[]).forEach(function(m){var h=String(m.machine||'').toUpperCase().replace(/[^A-F]/g,'');if(h)M[h]=pkNorm(m)});
+  var o=j&&j.fields?fsPlain({mapValue:{fields:j.fields}}):null,M={};((o&&o.machines)||[]).forEach(function(m){var h=String(m.machine||'').toUpperCase().replace(/[^A-F]/g,'');if(h)M[h]=pkNormM(m)});
   PKD[D]=Object.keys(M).length?M:false;if(PKD[D]){EQC={};AC={};VER++;oeeNote();try{if(on())soft()}catch(e){}}}).catch(function(){PKD[D]=false}).then(function(){PKDB[D]=0});return null}
 /* 2026-11-20 포장 A · B · E호기 11/2~14 포장팀 「생산 진행 기록」 (2026.11.20 엑셀: 품목 · 생산 시작~종료 · 생산량 · 계획량 · 정지 · 특이사항) — 포장팀 포털 날짜별 기록이 없는 날에만 */
 /* 2026-11-20 포장팀 정지현황 엑셀 (2026.11.20 받음): A · B · E호기 정지 상세 (포장팀 포털 날짜별 기록이 없는 11/2~14에 사용) · 속도조정(감속 운전) 시트 */
@@ -21660,7 +21668,7 @@ function eqDay0(D){var k=D+'|'+sig()+'|'+Object.keys(PXD).length;if(EQC[k])retur
    if(pr||dm.qty){p={qty:+dm.qty||0,run:pr||+dm.run_min||0,stop:sl0.reduce(function(a,x){return a+x.min},0),items:[].concat(dm.item||dm.items||[]).filter(Boolean)};X=X||{P:{},S:{}};X.S[D+'|'+h]=sl0;
     var ov0=pkOv(D,h);dT={pre:(function(v){return ov0.sipShift&&v!=null&&v>720?0:v})(md(tm(ov0.sip||dm.sip),a0)),post:live0?0:md(b0,tm(ov0.ce||dm.ce)),ml:+dm.ml||null,od:+dm.order||null,live:live0}}}
   if(!dm&&PKM[D]&&PKM[D][h]){var mk0=PKM[D][h],tq2=function(v){var m=/(\d{1,2}):(\d{2})/.exec(String(v||''));return m?(+m[1])*60+(+m[2]):null},md2=function(a,b){return a==null||b==null?null:((b-a)%1440+1440)%1440},a1=tq2(mk0.ps),b1=tq2(mk0.pe),ov1=pkOv(D,h);
-   p={qty:mk0.qty,run:md2(a1,b1),stop:mk0.stop,items:[mk0.item]};X=X||{P:{},S:{}};var st0=PKST[D]&&PKST[D][h];if(st0){var nm0=pkNorm({ps:mk0.ps,pe:mk0.pe,stops:st0});X.S[D+'|'+h]=nm0.stops;p.stop=nm0.stops.reduce(function(a,x){return a+(+x.min||0)},0)}else X.S[D+'|'+h]=mk0.stop?[{start:'',min:mk0.stop,problem:'일지 정지 합계 '+mk0.stopTxt+' (사유별 구분 없음)',code:6}]:[];
+   p={qty:mk0.qty,run:md2(a1,b1),stop:mk0.stop,items:[mk0.item]};X=X||{P:{},S:{}};var st0=PKST[D]&&PKST[D][h];if(st0){var nm0=pkNormM({ps:mk0.ps,pe:mk0.pe,stops:st0});X.S[D+'|'+h]=nm0.stops;p.stop=nm0.stops.reduce(function(a,x){return a+(+x.min||0)},0)}else X.S[D+'|'+h]=mk0.stop?[{start:'',min:mk0.stop,problem:'일지 정지 합계 '+mk0.stopTxt+' (사유별 구분 없음)',code:6}]:[];
    dT={pre:ov1.sip?(function(v){return ov1.sipShift&&v!=null&&v>720?0:v})(md2(tq2(ov1.sip),a1)):null,post:ov1.ce?md2(b1,tq2(ov1.ce)):null,ml:mk0.ml||null,od:mk0.od||null,live:false,src:'포장팀 생산 진행 기록 (생산 '+mk0.ps+' ~ '+mk0.pe+')'+(mk0.note?' · '+mk0.note:'')}}
   if(p&&(p.run||p.qty)){var ov=pkOv(D,h),L2=(X.S[D+'|'+h]||[]),st2=0,stp=[],slow=[],slowM=0,capa0=+base['S'+h]?+base['S'+h]*60:pkCapa(h,D);L2.forEach(function(r){var m=+r.min||0;if(!m)return;var t=[r.equipment,r.location,r.problem].filter(Boolean).join(' · ');if(/감속|유액\s*부족/.test(t)){var sp=+((String(t).replace(/(\d),(\d{3})/g,'$1$2').match(/(\d{4,5})/)||[])[1])||0,eq=sp&&capa0&&sp<capa0?Math.round(m*(1-sp/capa0)):0;slow.push({m:m,sp:sp,eq:eq,t:t,a:r.start||''});slowM+=m;return}var c=PKC2[+r.code]||codeDoc(t,m);st2+=m;stp.push({c:c,m:m,t:t,a:r.start||'',fail:c==='고장'})});
    ((PKSL[D]||{})[h]||[]).forEach(function(z){if(z.inc==='제외')slow.push({m:z.m,sp:z.sp,eq:Math.round(z.eq),t:'감속 운전 '+z.a+'~'+z.b+' '+z.sp+'개/h · '+z.why,a:z.a,x:1})});
