@@ -8963,6 +8963,8 @@ Doc.persist=function(mode){
 };
 Doc.saveDraft=function(mode){Doc.persist(mode==='temp'?'temp':'saved')};
 Doc.saveEdit=function(id,mode){window.__yumDocId=id;Doc.persist(mode==='temp'?'temp':'saved')};
+/* 2026-12-02 예전 「재상신」도 새 결재함으로 (팀장 → 부문장) */
+Doc.submit=function(id){var d=(DB.data.docs||[]).find(function(x){return x.id===id});if(!d)return;delete d.ap2;d.status='saved';d.apSub=new Date().toISOString();d.apSubBy=(Auth.user()||{}).name||'';d.updatedAt=new Date().toISOString();d.version=(+d.version||1)+1;DB.save();try{U.toast('결재함으로 다시 올렸습니다 (팀장 → 부문장).','ok')}catch(e){}App.render()};
 
 /* ---------- 5. 버튼 정리: 임시저장 / 첨부 / 저장하기 / 인쇄 (결재요청 제거) ---------- */
 function fixButtons(){
@@ -24644,7 +24646,8 @@ function teamOfUser(u){if(!u)return '';var t=String(u.team||'')+' '+String(u.dep
  for(var k in LEADS)if(K(LEADS[k])===K(u.name))return k;
  /* 2026-12-01 소속이 「멸균팀 · 착즙팀 · 배합팀 · 포장팀」처럼 적혀 있어도 팀장을 찾음 */
  var tt=String(u.team||'');if(/멸균|계량/.test(tt))return '가공1팀';if(/착즙|배합/.test(tt))return '가공2팀';if(/포장/.test(tt))return /2/.test(tt+' '+String(u.deptName||''))?'포장2팀':'포장1팀';return ''}
-function teamOfDoc(d){var a=users().filter(function(u){return u.id===d.authorId})[0],t=teamOfUser(a);if(t)return t;var f=formOf(d),j=String(f.jteam||'');if(/멸균/.test(j))return '가공1팀';if(/착즙|배합/.test(j))return '가공2팀';if(/포장/.test(j))return /2/.test(String((a||{}).team||''))?'포장2팀':'포장1팀';return ''}
+function teamOfDoc(d){var a=users().filter(function(u){return u.id===d.authorId})[0],t=teamOfUser(a);if(t)return t;var f=formOf(d),j=String(f.jteam||'');if(/멸균/.test(j))return '가공1팀';if(/착즙|배합/.test(j))return '가공2팀';if(/포장/.test(j))return /2/.test(String((a||{}).team||''))?'포장2팀':'포장1팀';
+ /* 2026-12-02 작성자 · 양식 팀을 모르면 양식 이름으로 */var n=String(f.name||d.title||'');if(/멸균|HACCP|Aseptic|아셉틱|계량/i.test(n))return '가공1팀';if(/착즙|배합|원액|혼합|조합/.test(n))return '가공2팀';if(/포장|Check\s*List|체크\s*리스트|밀봉|용량|선물|DE생산|기계\s*정지|호기\s*생산일/i.test(n))return /2/.test(String((a||{}).team||''))?'포장2팀':'포장1팀';return ''}
 function myLeadTeam(u){u=u||me();if(!u)return '';for(var k in LEADS)if(K(LEADS[k])===K(u.name))return k;return ''}
 function isHead(u){u=u||me();if(!u)return false;var h=headUser();return !!(h&&h.id===u.id)||K(u.name)===K(HEAD)}
 function isSup(u){u=u||me();return !!(u&&(u.role==='superadmin'||u.super))}
@@ -24680,6 +24683,13 @@ function relead(){var n=0;docs().forEach(function(d){var A=d.ap2;if(!A||A.stage!
   var team=teamOfDoc(d),ln=LEADS[team],au=users().filter(function(x){return x.id===d.authorId})[0];A.relead=1;if(!ln)return;var L=userByName(ln);if(au&&(L?au.id===L.id:K(au.name)===K(ln)))return;
   A.team=team;A.lead={uid:L?L.id:'',name:ln,st:'wait'};A.stage='lead';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 건너뛰던 오류)',by:'시스템'}]);d.updatedAt=nowIso();n++});if(n){save();console.log('[결재함] 부문장으로 바로 갔던 일지 '+n+'건 → 팀장 결재로')}}
 function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();relead();var ch=0,toLead={};
+ /* 2026-12-02 예전 결재 방식(결재선 상신 · status 'pending')으로 올라가 결재함에 안 보이던 일지 → 새 결재함 결재로 (팀장 → 부문장) */
+ DB.data.docs.forEach(function(d){if(!live(d)||d.ap2||!(d.status==='pending'||d.status==='in_progress'))return;d.status='saved';d.apSub=d.apSub||d.updatedAt||nowIso();d.apSubBy=d.apSubBy||'(예전 결재요청 → 결재함)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
+ /* 2026-12-02 결재하기를 눌렀는데 결재함에 안 들어간 일지(지난 날짜 · 작성 서명 있음) → 최고관리자 화면이 열리면 자동으로 올림 */
+ if(isSup(u))stuck().forEach(function(d){d.apSub=nowIso();d.apSubBy='(안 올라간 결재 자동으로 올림)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
+ /* 2026-12-02 팀장 결재를 건너뛰고 부문장으로 간 일지(자동으로 팀장 통과 · 부문장 아직 결재 전) → 그 팀 팀장 결재로 되돌림 (팀장이 직접 쓴 일지만 예외) */
+ DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.stage!=='head'||!A.head||A.head.st!=='wait'||!A.lead||A.lead.st!=='ok'||!A.lead.auto)return;var team=teamOfDoc(d),ln=LEADS[team];if(!ln)return;var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln);if(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))return;
+  A.team=team;A.lead={uid:L0?L0.id:'',name:ln,st:'wait'};A.stage='lead';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 건너뛴 일지)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(L0)(toLead[L0.id]=toLead[L0.id]||[]).push(d)});
  /* 2026-12-02 팀장 이름 없이 「팀장 결재 대기」로 멈춰 있던 일지(팀 미지정) → 부문장 결재로 */
  DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.stage!=='lead'||!A.lead||String(A.lead.name||'').trim())return;A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.lead.name='(팀 미지정)';A.stage='head';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 없음 → 부문장 결재로',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  DB.data.docs.forEach(function(d){if(!live(d)||d.status!=='saved'||!d.apSub)return;var A=d.ap2;
