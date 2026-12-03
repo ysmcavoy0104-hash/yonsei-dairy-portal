@@ -6495,6 +6495,7 @@ function base(){if(!DB||!DB.data)return null;if(!DB.data.schedules)DB.data.sched
  if(!DB.data.schedules.staff)DB.data.schedules.staff=ROSTER.map(function(n){return {n:n,st:STMAP[n]||'배합',lead:false,ls:'오전,오후',active:true,fx:n==='황용식'?'오전':'',exclDow:defExcl(n),maxConsec:6,minWeekOff:1}});
  var f=DB.data.schedules;if(f.staff&&f.fx2!=='5'){f.fx2='5';f.staff.forEach(function(p){if(STMAP[p.n])p.st=STMAP[p.n];if(p.n==='황용식')p.fx='오전'})}
  if(f.staff&&f.fx4!=='1'){f.fx4='1';var LDS=['윤인기','조성빈','조의석','정웅','표상욱'];f.staff.forEach(function(p){if(LDS.indexOf(String(p.n).replace(/\s+/g,''))>=0){p.lead=true;p.ls='오전,정상,오후'}})}
+ /* 2026-12-02 신입 4명 정식 편성 인원으로 (공정 배합 · 근무 시간대 제한 없음 · 요일 제외 없음) */if(f.staff&&f.fx5!=='1'){f.fx5='1';['강형준','김주성','문원희','이송용'].forEach(function(n){if(!f.staff.some(function(p){return String(p.n).replace(/\s+/g,'')===n}))f.staff.push({n:n,st:'배합',lead:false,ls:'오전,정상,오후',active:true,fx:'',exclDow:'',maxConsec:6,minWeekOff:1})})}
  if(f.staff&&f.fx3!=='1'){f.fx3='1';f.staff.forEach(function(p){if(p.exclDow==null)p.exclDow=defExcl(p.n);if(p.maxConsec==null)p.maxConsec=6;if(p.minWeekOff==null)p.minWeekOff=1})}
  return f.staff}
 function allStaff(){try{base()}catch(e){}return (DB.data.schedules&&DB.data.schedules.staff)||[]}
@@ -6700,7 +6701,7 @@ function solve(m){var S0=S(m),N=days(m),H=hset(m),st=allStaff().filter(function(
   PD.forEach(function(d){if(d>1&&A[p.n][d-2]==='오후'&&(A[p.n][d-1]==='오전'||A[p.n][d-1]==='정상'||A[p.n][d-1]==='4층대체'))V.push({d:d,rule:A[p.n][d-1]==='4층대체'?'오후 다음날 4층 대체 (07:30)':'오후 다음날 오전/정상',n:p.n})})});
  return {assign:A,cnt:cnt,viol:V,unmet:unmet,lock:L,target:T,at:new Date().toISOString(),staff:st.map(function(p){return p.n})}}
 /* 2026-12-02 직접 편성(편성 담당)용: 빈 표 만들기 · 칸 수 세기 */
-function mres(m){var N=days(m),A={},st=allStaff().filter(function(p){return p.active!==false});st.forEach(function(p){A[p.n]=new Array(N).fill('')});var r={assign:A,viol:[],unmet:[],lock:0,manual:1,staff:st.map(function(p){return p.n}),at:new Date().toISOString()};mcnt(m,r);return r}
+function mres(m){var N=days(m),A={},st=allStaff().filter(function(p){return p.active!==false&&!(window.yumWsLeft&&yumWsLeft(p.n,m))});st.forEach(function(p){A[p.n]=new Array(N).fill('')});var r={assign:A,viol:[],unmet:[],lock:0,manual:1,staff:st.map(function(p){return p.n}),at:new Date().toISOString()};mcnt(m,r);return r}
 function mcnt(m,r){var N=days(m),H=hset(m);r.cnt={};(r.staff||Object.keys(r.assign)).forEach(function(n){var a=r.assign[n]||[],c={오전:0,정상:0,오후:0,근무:0,휴무:0,wk:0,hol:0};for(var d=1;d<=N;d++){var v=a[d-1]||'';if(v==='휴무')c.휴무++;else if(v){if(c[v]!=null&&v!=='wk'&&v!=='hol')c[v]++;else c.근무++;if(dow(m,d)===0||dow(m,d)===6)c.wk++;if(H[d])c.hol++}}r.cnt[n]=c});return r}
 window.__ysMres=mres;window.__ysMcnt=mcnt;
 function stats(m,S0,res){var H=hset(m),N=days(m);return res.staff.map(function(n){var a=res.assign[n],c=res.cnt[n];
@@ -7405,12 +7406,12 @@ window.PlanConv={delWeek:delWeek,view:view,openAdd:openAdd,saveAdd:saveAdd,openA
 <script id="workschedjs">
 (function(){
 if(window.WorkSched)return;
-var ROSTER='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기'.split(',');
+var ROSTER='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기,강형준,김주성,문원희,이송용'.split(',');
 var WD=['월','화','수','목','금','토','일']; /* 요일 라벨 (월요일 시작) */
 var TEAMS=['배합','착즙','지원'];
 /* 4층(우정균,김진명)은 별도 그룹을 만들지 않고 지원 인원 풀에 포함해 관리합니다 */
 var TEAM3={'황용식':'착즙','채승엽':'착즙','이원석':'착즙','이연우':'착즙','목진웅':'착즙','장영빈':'착즙',
- '윤인기':'배합','조성빈':'배합','조의석':'배합','김용찬':'배합','김승기':'배합','정웅':'배합','표상욱':'배합','이상민':'배합','김민성':'배합','이범직':'배합',
+ '윤인기':'배합','조성빈':'배합','조의석':'배합','김용찬':'배합','김승기':'배합','정웅':'배합','표상욱':'배합','이상민':'배합','김민성':'배합','이범직':'배합','강형준':'배합','김주성':'배합','문원희':'배합','이송용':'배합',
  '이인철':'지원','임성주':'지원','우정균':'지원','김진명':'지원'};
 var TEAM_SIZE={배합:0,착즙:0,지원:0};ROSTER.forEach(function(n){TEAM_SIZE[TEAM3[n]]++});
 function defaultTeamReq(total){
@@ -7419,7 +7420,9 @@ function defaultTeamReq(total){
 }
 /* 2026-11-25 퇴사자: 퇴사일이 그 달 1일 이전(같은 날 포함)이면 그 달 근무편성 · 희망휴무 · 휴일체크표에서 뺌 (예: 김민성 2026-12-01 퇴사 → 12월부터 제외, 11/30까지는 그대로) */
 function LV(){var W=D();W.leavers=W.leavers||[];if(!W.lvSeed1){W.lvSeed1=1;if(!W.leavers.some(function(x){return x.n==='김민성'}))W.leavers.push({n:'김민성',from:'2026-12-01'})}return W.leavers}
-window.yumWsLeft=function(n,ym){try{var k=String(n||'').replace(/\s+/g,'');ym=String(ym||'').slice(0,7);return LV().some(function(x){return String(x.n).replace(/\s+/g,'')===k&&x.from&&x.from<=ym+'-01'})}catch(e){return false}};
+/* 2026-12-02 신입 4명(2026-11-03 배합팀 입사): 12월부터 정식 근무편성 인원 (주말 · 모든 근무 가능) — 11월까지는 명단에 없음(그때는 「신입 지원 근무」로 따로 표시) */
+var JOIN={'강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};window.yumWsJoin=JOIN;
+window.yumWsLeft=function(n,ym){try{var k=String(n||'').replace(/\s+/g,'');ym=String(ym||'').slice(0,7);if(JOIN[k]&&ym<JOIN[k])return true;return LV().some(function(x){return String(x.n).replace(/\s+/g,'')===k&&x.from&&x.from<=ym+'-01'})}catch(e){return false}};
 window.yumWsLeavers=function(){return LV()};
 function RO(){return ROSTER.filter(function(n){return !yumWsLeft(n,CUR_YM)})};
 function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -17166,7 +17169,9 @@ window.yumTraineeTime=tTime;
 function ensure2(){try{if(typeof DB==='undefined'||!DB.data)return;var d=DB.data;if(d.traineeSeed&&d.traineeSeed['20261109'])return;
  (d.trainees||[]).forEach(function(x){if(!x||!x.n||!/배합/.test(String(x.team||'배합')))return;var T=x.times=Array.isArray(x.times)?x.times:[];if(!T.some(function(r){return r&&r.from==='2026-11-09'})){T.push({from:'2026-11-09',time:'07:30~16:00'});x.u=new Date().toISOString()}});
  (d.traineeSeed=d.traineeSeed||{})['20261109']=new Date().toISOString();try{DB.save()}catch(e){}}catch(e){}}
-var _e1=ensure;ensure=function(){_e1();ensure2()};
+/* 2026-12-02 신입 4명은 12월부터 정식 근무편성 인원 → 「신입 지원 근무(평일 고정 · 주말 휴무)」는 11/30까지 */
+function ensure3(){try{if(typeof DB==='undefined'||!DB.data)return;var d=DB.data;if(d.traineeSeed&&d.traineeSeed['20261201'])return;var ch=0;(d.trainees||[]).forEach(function(x){if(x&&['강형준','김주성','문원희','이송용'].indexOf(x.n)>=0&&(!x.to||x.to>'2026-11-30')){x.to='2026-11-30';x.u=new Date().toISOString();ch++}});(d.traineeSeed=d.traineeSeed||{})['20261201']=new Date().toISOString();try{DB.save()}catch(e){}}catch(e){}}
+var _e1=ensure;ensure=function(){_e1();ensure2();ensure3()};
 ensure();[600,2000,5000].forEach(function(t){setTimeout(ensure,t)});
 try{var _ad=SupaSync.adopt;SupaSync.adopt=function(){var r=_ad.apply(this,arguments);setTimeout(ensure,0);return r}}catch(e){}
 if(!hook()){var n=0,iv=setInterval(function(){if(hook()||++n>40)clearInterval(iv)},250)}
@@ -24669,7 +24674,7 @@ function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return fals
 function curForm(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null;if(d)return formOf(d);var sel=document.getElementById('nf-form'),fid=(sel&&sel.value)||window.__yumFormId||window.__PICKFORM;return forms().filter(function(x){return x.id===fid})[0]||null}
 function needSign(){try{U.toast('결재란 「작성」 칸에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란 「작성」 칸에 서명하세요.')}}
 function canSub(d){return !!(d&&live(d)&&d.status==='saved'&&(!d.ap2||(d.ap2.stage==='reject'&&!(d.apSub&&String(d.apSub)>String(d.ap2.rejAt||'')))))}
-function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(u&&d.authorId!==u.id&&!boss(u))return;d.apSub=nowIso();d.apSubBy=(u||{}).name||'';n++});
+function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(u&&d.authorId!==u.id&&!boss(u))return;d.apSub=nowIso();d.apSubBy=(u||{}).name||'';d.updatedAt=nowIso();d.version=(+d.version||1)+1;n++});   /* 2026-12-02 수정 시각 · 판 올림 — 안 올리면 서버와 맞출 때 예전 사본이 이겨 「올렸습니다」가 떠도 결재로 안 넘어갔음 */
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
 function relead(){var n=0;docs().forEach(function(d){var A=d.ap2;if(!A||A.stage!=='head'||!A.lead||!A.lead.auto||A.relead||(A.head&&A.head.st!=='wait'))return;
   var team=teamOfDoc(d),ln=LEADS[team],au=users().filter(function(x){return x.id===d.authorId})[0];A.relead=1;if(!ln)return;var L=userByName(ln);if(au&&(L?au.id===L.id:K(au.name)===K(ln)))return;
@@ -24681,7 +24686,8 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
   A=d.ap2={team:team||'',at:nowIso(),lead:{uid:L?L.id:'',name:ln||'',st:'wait'},head:{uid:H?H.id:'',name:H?H.name:HEAD,st:'wait'},stage:'lead',hist:(A&&A.hist||[]).concat([{t:nowIso(),a:'올림',by:(au||{}).name||''}])};
   if(au&&ln&&(L?au.id===L.id:K(au.name)===K(ln))){A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.stage='head'}   /* 2026-12-01 팀장이 직접 쓴 일지만 바로 부문장 · 그 밖에는 반드시 팀장 → 부문장 (팀장 계정을 못 찾아도 이름으로 기다림) */
   if(au&&H&&au.id===H.id){A.head.st='ok';A.head.at=nowIso();A.stage='done'}
-  d.updatedAt=d.updatedAt||nowIso();ch++;if(A.stage==='lead'&&L)(toLead[L.id]=toLead[L.id]||[]).push(d)});
+  /* 팀장을 알 수 없는 일지(팀 미지정)는 기다릴 사람이 없어 멈춰 있었음 → 바로 부문장 */if(A.stage==='lead'&&!ln){A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.lead.name='(팀 미지정)';A.stage='head'}
+  d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(A.stage==='lead'&&L)(toLead[L.id]=toLead[L.id]||[]).push(d)});
  if(ch){save();Object.keys(toLead).forEach(function(id){var L=toLead[id];notify([id],'결재 요청 '+L.length+'건',L.map(function(d){return formOf(d).name||d.title||''}).slice(0,3).join(' · '),ROUTE,'ap2-lead');try{var dp=depOf((L[0].ap2||{}).team),du=dp&&(dp.uid?users().filter(function(x){return x.id===dp.uid})[0]:userByName(dp.name));if(du&&du.id!==id)notify([du.id],'(팀장 대리) 결재 요청 '+L.length+'건',L.map(function(d){return formOf(d).name||d.title||''}).slice(0,3).join(' · '),ROUTE,'ap2-lead')}catch(e){}})}}
 /* ───── 결재 · 반려 ───── */
 function act(ids,ok,why){var u=me();if(!u)return;var n=0,toHead=0,toLead={},toW={};
@@ -24730,8 +24736,9 @@ function lists(){var u=me(),lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u
  return {wait:D.filter(function(d){return can(d,u)&&(sp||!hd||d.ap2.stage==='head'||K(d.ap2.lead.name)===K(u.name))}),
   print:D.filter(function(d){return d.ap2.stage==='done'&&!d.ap2.printedAt&&(sp||hd||d.ap2.team===lt)}),
   printed:D.filter(function(d){return d.ap2.stage==='done'&&d.ap2.printedAt&&(sp||hd||d.ap2.team===lt)}),
-  sent:D.filter(function(d){return d.ap2.stage==='head'&&(sp||hd||d.ap2.team===lt)}),
-  done:D.filter(function(d){return d.ap2.stage==='done'&&(sp||hd||d.ap2.team===lt)}),
+  /* 2026-12-02 작성자도: 내가 올린 일지 중 결재 진행 중 · 결재 완료 */
+  sent:D.filter(function(d){return (lt||hd||sp)?(d.ap2.stage==='head'&&(sp||hd||d.ap2.team===lt)):((d.ap2.stage==='lead'||d.ap2.stage==='head')&&d.authorId===(u||{}).id)}),
+  done:D.filter(function(d){return d.ap2.stage==='done'&&((lt||hd||sp)?(sp||hd||d.ap2.team===lt):d.authorId===(u||{}).id)}),
   mine:D.filter(function(d){return d.authorId===(u||{}).id}),
   pre:docs().filter(function(d){if(d.authorId!==(u||{}).id||!canSub(d))return false;var ds=dayOf(d);return !ds||ds>=kst(-14)}),
   team:D.filter(function(d){return sp||hd||d.ap2.team===lt})}}
@@ -24759,7 +24766,7 @@ function hcNo(d){var n=String(formOf(d).name||d.title||'');if(!/HACCP/i.test(n))
  var b=/\[(\d+)\]/.exec(n);return (h==null?9:h)*100+(b?+b[1]:0)}
 function docOrder(a,b){return catOf(a)-catOf(b)||(hcNo(a)-hcNo(b))||String(formOf(a).name||'').localeCompare(String(formOf(b).name||''),'ko')||hoNum(a)-hoNum(b)||String(a.createdAt||'').localeCompare(String(b.createdAt||''))}
 function row(d,sel){var f=formOf(d),au=users().filter(function(x){return x.id===d.authorId})[0];return '<tr>'+(sel?'<td><input type="checkbox" class="ap-ck" value="'+d.id+'" checked></td>':'')+'<td><b>'+E(f.name||d.title||'')+'</b>'+(hoOfDoc(d)?'<em class="ap-ho">'+E(hoOfDoc(d))+'</em>':'')+'<small>'+E(f.code||'')+'</small></td><td>'+E((d.ap2?d.ap2.team:teamOfDoc(d))||'팀 미지정')+'</td><td>'+E((au||{}).name||'')+'</td><td class="ap-st s-'+(d.ap2?d.ap2.stage:'pre')+'">'+(d.ap2?stTxt(d.ap2):!hasSignBox(formOf(d))?'저장됨 · 결재 전':docSigned(d)?'저장됨 · 서명함 · 결재 전':'저장됨 · 서명 전')+'</td><td><a href="#/doc/'+d.id+'">열기</a></td></tr>'}
-function block(L,mode){if(!L.length)return '<div class="ap-none">'+({pre:'결재 전 일지가 없습니다.',wait:'결재할 일지가 없습니다.',print:'인쇄할 일지가 없습니다.',mine:'올린 일지가 없습니다.',team:'일지가 없습니다.',printed:'인쇄한 일지가 없습니다.',sent:'부문장 결재를 기다리는 일지가 없습니다.',done:'결재 완료된 일지가 없습니다.'}[mode]||'없음')+'</div>';
+function block(L,mode){if(!L.length)return '<div class="ap-none">'+({pre:'결재 전 일지가 없습니다.',wait:'결재할 일지가 없습니다.',print:'인쇄할 일지가 없습니다.',mine:'올린 일지가 없습니다.',team:'일지가 없습니다.',printed:'인쇄한 일지가 없습니다.',sent:'결재를 기다리는 일지가 없습니다.',done:'결재 완료된 일지가 없습니다.'}[mode]||'없음')+'</div>';
  /* 2026-12-02 결재 대기 · 인쇄 대기: 날짜 × 팀별 결재 파일 (가공1 · 가공2 · 포장1 · 포장2팀이 각각 올림 → 부문장은 팀별로 따로 일괄 결재) */
  if(S.sv==null){try{S.sv=localStorage.getItem('yum_ap_sv')||'file'}catch(e){S.sv='file'}}
  var GG=grp(L),SV=(mode==='sent'||mode==='done')?S.sv:'file';
@@ -24801,7 +24808,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 (function(){var st=document.createElement('style');st.textContent='.ap-dep{border:1px solid #E3E7EF;border-radius:12px;background:#FBFCFE;padding:10px 14px;margin:0 0 12px;font-size:13px}.ap-dep>summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ap-dep summary span,.ap-dep>span{color:#64748B;font-size:12px}.ap-dep>b{margin-right:8px}'+
  '.ap-dr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px dashed #E3E7EF;margin-top:8px}.ap-dr>b{min-width:58px}.ap-dr small{color:#94A3B8;min-width:84px}.ap-dr select,.ap-dr input{border:1px solid #CBD5E1;border-radius:8px;padding:5px 8px;font-size:13px;background:#fff}.ap-dr label{color:#475569;display:flex;gap:6px;align-items:center;white-space:nowrap}.ap-dr select{width:auto!important;flex:0 1 220px;min-width:150px}.ap-dr input{width:auto!important}.ap-dr .ap-b{padding:6px 14px}.ap-dr em{font-style:normal;font-size:12px;color:#94A3B8}.ap-dr em.on{color:#047857;font-weight:800}.ap-dep p{margin:8px 0 0;color:#94A3B8;font-size:11.5px}';document.head.appendChild(st)})();
 function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u),Lx=lists(),t=tabQ()||S.t;
- var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp}).concat(lt||hd||sp?[['sent','부문장 결재 대기',Lx.sent.length]]:[]).concat(lt||hd||sp?[['done','결재 완료',null],['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
+ var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp}).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
  if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
  var who=sp?'최고관리자 (모든 팀 · 대리 결재 가능)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
  /* 2026-11-30 팀별로 나눠 보기 */
@@ -24967,6 +24974,11 @@ function fixHpProd(){try{var T=[];HPC.forEach(function(c){if(window.__WTPL&&wind
     if(isP)x.st=x.st.replace(/white-space:nowrap!important/,'white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.3!important')}
    x.__hpw=1})})})})}catch(e){}}
 fixHpProd();setTimeout(fixHpProd,3000);setInterval(fixHpProd,30000);
+/* 2026-12-02 김민성 퇴사(12/1): 근무일보(배합팀 FRM-014) 기본 명단에서 빼고 아래 이름을 한 줄씩 올림 — 이미 저장된 일지는 그 일지에 적힌 이름 그대로 */
+function fixNm14(){try{var T=[];if(window.__WTPL&&window.__WTPL['FRM-014'])T.push(window.__WTPL['FRM-014']);(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&f.code==='FRM-014')T.push(f.wtpl)});
+ T.forEach(function(t){if(t.__nm14)return;var C={};(t.blocks||[]).forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){var m=x&&x.k&&/^m14_nm(\d+)$/.exec(x.k);if(m&&x.lab)C[+m[1]]=x})})});
+  var ks=Object.keys(C).map(Number).sort(function(a,b){return a-b}),names=ks.map(function(k){return String(C[k].dv||'')});var i=names.indexOf('김민성');if(i<0){t.__nm14=1;return}names.splice(i,1);names.push('');ks.forEach(function(k,j){C[k].dv=names[j]});t.__nm14=1})}catch(e){}}
+fixNm14();setTimeout(fixNm14,3000);setInterval(fixNm14,30000);
 /* 2026-12-01 생산작업일보(두유포장팀) 「Paper 현황」 표 정리: 번호 칸 좁게 · P번호 · 품목 넓게 (C · D · F호기 30칸 표) + 글자는 줄바꿈 없이 칸에 맞게 줄임 (B호기 포함) */
 var PPW=[300,270,270,520,520,440,440,440,290,290];
 function fixPaperCols(){try{var T=[];['FRM-046','FRM-049','FRM-050'].forEach(function(c){if(window.__WTPL&&window.__WTPL[c])T.push(window.__WTPL[c])});(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&['FRM-046','FRM-049','FRM-050'].indexOf(f.code)>=0)T.push(f.wtpl)});
