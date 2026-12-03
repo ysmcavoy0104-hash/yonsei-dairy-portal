@@ -24689,9 +24689,9 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
  if(isSup(u))stuck().forEach(function(d){d.apSub=nowIso();d.apSubBy='(안 올라간 결재 자동으로 올림)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  /* 2026-12-03 팀장 결재 없이 부문장 결재로 넘어간 일지 → 전부 팀장 결재부터 다시 (작성자 → 팀장 → 부문장)
     대상: 팀장 칸이 자동 통과였거나, 팀장(또는 그 팀 대리)이 아닌 사람이 팀장 칸을 결재한 일지 · 팀장이 직접 쓴 일지만 예외 */
- DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||(A.stage!=='head'&&A.stage!=='done')||!A.lead||A.lead.st!=='ok')return;var team=teamOfDoc(d)||A.team,ln=LEADS[team];if(!ln)return;var L0=userByName(ln),au=users().filter(function(x){return x.id===d.authorId})[0];
+ DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||(A.stage!=='head'&&A.stage!=='done'))return;A.lead=A.lead||{};var team=teamOfDoc(d)||A.team,ln=LEADS[team];if(!ln)return;var L0=userByName(ln),au=users().filter(function(x){return x.id===d.authorId})[0];
   if(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))return;
-  var by=String(A.lead.by||'').replace(/\s*\(대리\)\s*$/,'').trim(),okL=!A.lead.auto&&(!by||K(by)===K(ln)||K(by)===K(A.lead.name)&&K(A.lead.name)===K(ln)||!!A.lead.dep);if(okL)return;
+  var by=String(A.lead.by||'').replace(/\s*\(대리\)\s*$/,'').trim(),dp=String(A.lead.dep||'').trim(),okL=A.lead.st==='ok'&&!A.lead.auto&&K(by)!==K(HEAD)&&(K(by)===K(ln)||(!!dp&&K(dp)!==K(HEAD)&&K(dp)===K(by)));   /* 2026-12-03 팀장 본인(또는 대리)이 실제로 결재한 기록이 있어야 통과 — 기록 없음 · 자동 통과 · 부문장/관리자가 대신 = 되돌림 */if(okL)return;
   var was=A.stage==='done'?'결재 완료':'부문장 결재 대기';A.team=team;A.lead={uid:L0?L0.id:'',name:ln,st:'wait'};A.head={name:(A.head&&A.head.name)||HEAD,st:'wait'};delete A.doneAt;delete A.printedAt;A.stage='lead';
   A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 결재 없이 '+was+'였음)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(L0)(toLead[L0.id]=toLead[L0.id]||[]).push(d)});
  /* 2026-12-02 팀장 이름 없이 「팀장 결재 대기」로 멈춰 있던 일지(팀 미지정) → 부문장 결재로 */
