@@ -24817,7 +24817,7 @@ function fvPage(d){if(d&&d.__sum){try{return {html:ApprSum.sheetFor(fvDocs().fil
 function fvFit(fr){try{var dd=fr.contentDocument,b=dd.body;if(!b)return;b.style.zoom='1';b.style.margin='0';b.style.width='';
  [].forEach.call(dd.querySelectorAll('.fitin,.fitpg'),function(x){x.style.zoom='1';x.style.transform='none'});
  var W=0,H=0;[].forEach.call(b.querySelectorAll('*'),function(el){var r=el.getBoundingClientRect();if(r.width&&r.height){if(r.right>W)W=r.right;if(r.bottom>H)H=r.bottom}});W=Math.max(W,b.scrollWidth)+8;H=Math.max(H,b.scrollHeight)+8;
- var aw=fr.clientWidth-8,ah=fr.clientHeight-8,sc=b.classList.contains('fv-scroll'),z=sc?Math.min((aw-34)/W,1.6):Math.min(aw/W,ah/H,1.6);z=Math.floor(z*1000)/1000;
+ var aw=fr.clientWidth-8,ah=fr.clientHeight-8,zw0=Math.min((aw-34)/W,1.6),zh0=ah/H,sc=b.classList.contains('fv-scroll')||zh0<zw0*0.75,z=sc?zw0:Math.min(aw/W,ah/H,1.6);   /* 2026-12-02 세로로 긴 일지(한 장에 넣으면 너무 작아지는 것)도 폭에 맞춰 크게 → 아래로 스크롤 */z=Math.floor(z*1000)/1000;
  /* 2026-12-02 결재 검토 요약표(첫 장)는 한 장에 다 넣지 않고 폭에 맞춰 크게 → 아래로 스크롤 */
  b.style.width=W+'px';b.style.zoom=String(z);b.style.margin='0 auto';dd.documentElement.style.background='#fff';dd.documentElement.style.overflow=sc?'auto':'hidden';if(sc){b.style.paddingTop='';b.style.boxSizing='border-box';return}
  var top=Math.max(0,(ah-H*z)/2);b.style.paddingTop=(top/z)+'px'}catch(e){}}
