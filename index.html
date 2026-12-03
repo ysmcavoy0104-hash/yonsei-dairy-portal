@@ -24687,12 +24687,25 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
  DB.data.docs.forEach(function(d){if(!live(d)||d.ap2||!(d.status==='pending'||d.status==='in_progress'))return;d.status='saved';d.apSub=d.apSub||d.updatedAt||nowIso();d.apSubBy=d.apSubBy||'(예전 결재요청 → 결재함)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  /* 2026-12-02 결재하기를 눌렀는데 결재함에 안 들어간 일지(지난 날짜 · 작성 서명 있음) → 최고관리자 화면이 열리면 자동으로 올림 */
  if(isSup(u))stuck().forEach(function(d){d.apSub=nowIso();d.apSubBy='(안 올라간 결재 자동으로 올림)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
+ /* 2026-12-04 되살리기: 12/3 정리 때 「결재한 사람」 칸이 없던 예전 결재까지 되돌린 것 → 결재 기록(hist)으로 원래대로 */
+ var SUPN=users().filter(function(x){return x&&(x.role==='superadmin'||x.super)}).map(function(x){return K(x.name)});
+ function hOK(h){var b=K(String(h.by||'').replace(/\s*\(대리\)\s*$/,''));return h&&h.a==='결재'&&b&&b!==K('시스템')&&SUPN.indexOf(b)<0}
+ DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.fx4||!A.hist)return;var H=A.hist,r=-1;H.forEach(function(h,i){if(h&&h.by==='시스템'&&/^(팀장 결재로 되돌림 \(팀장 결재 없이|부문장 결재로 되돌림 \(부문장 결재 없이)/.test(h.a||''))r=i});if(r<0)return;A.fx4=1;
+  if(H.slice(r+1).some(function(h){return h&&h.by!=='시스템'}))return;
+  var team=A.team||teamOfDoc(d),ln=LEADS[team]||A.lead&&A.lead.name||'',li=-1,hi=-1;for(var i=0;i<r;i++){var h=H[i];if(!hOK(h))continue;var b=K(String(h.by).replace(/\s*\(대리\)\s*$/,''));if(b===K(HEAD)){if(li>=0)hi=i}else{li=i;hi=-1}}
+  var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln),selfL=!!(au&&ln&&(L0?au.id===L0.id:K(au.name)===K(ln)));
+  if(li<0&&!selfL)return;
+  if(li>=0){var lb=String(H[li].by);A.lead={uid:L0?L0.id:'',name:ln,st:'ok',at:H[li].t,by:lb};if(K(lb.replace(/\s*\(대리\)\s*$/,''))!==K(ln))A.lead.dep=lb.replace(/\s*\(대리\)\s*$/,'')}
+  else A.lead={uid:L0?L0.id:'',name:ln,st:'ok',at:A.at||nowIso(),auto:1};
+  A.stage='head';A.head={name:HEAD,st:'wait'};
+  if(hi>=0){A.head={name:HEAD,st:'ok',at:H[hi].t,by:H[hi].by};A.stage='done';A.doneAt=H[hi].t;if(d.printedAt&&String(d.printedAt)>=String(H[hi].t))A.printedAt=d.printedAt}
+  A.hist=H.concat([{t:nowIso(),a:'결재 되살림 (12/3 정리 때 잘못 되돌린 것)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  /* 2026-12-03 팀장 결재 없이 부문장 결재로 넘어간 일지 → 전부 팀장 결재부터 다시 (작성자 → 팀장 → 부문장)
     대상: 팀장 칸이 자동 통과였거나, 팀장(또는 그 팀 대리)이 아닌 사람이 팀장 칸을 결재한 일지 · 팀장이 직접 쓴 일지만 예외 */
  DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||(A.stage!=='head'&&A.stage!=='done'))return;A.lead=A.lead||{};var team=teamOfDoc(d)||A.team,ln=LEADS[team];if(!ln)return;var L0=userByName(ln),au=users().filter(function(x){return x.id===d.authorId})[0];
   var selfL=!!(au&&(L0?au.id===L0.id:K(au.name)===K(ln)));
-  var by=String(A.lead.by||'').replace(/\s*\(대리\)\s*$/,'').trim(),dp=String(A.lead.dep||'').trim(),okL=A.lead.st==='ok'&&!A.lead.auto&&K(by)!==K(HEAD)&&(K(by)===K(ln)||(!!dp&&K(dp)!==K(HEAD)&&K(dp)===K(by)))||selfL;   /* 2026-12-03 팀장 본인(또는 대리)이 실제로 결재한 기록이 있어야 통과 — 기록 없음 · 자동 통과 · 부문장/관리자가 대신 = 되돌림 */
-  if(okL){/* 2026-12-03 결재 완료 · 인쇄 대기인데 부문장이 실제로 결재한 기록이 없음 → 부문장 결재 대기로 */if(A.stage!=='done')return;var H0=headUser(),hb=String((A.head||{}).by||'').replace(/\s*\(대리\)\s*$/,'').trim();if(A.head&&A.head.st==='ok'&&(K(hb)===K(HEAD)||(H0&&au&&au.id===H0.id)))return;
+  var by=String(A.lead.by||'').replace(/\s*\(대리\)\s*$/,'').trim(),dp=String(A.lead.dep||'').trim(),okL=A.lead.st==='ok'&&!A.lead.auto&&(by?(K(by)!==K(HEAD)&&(K(by)===K(ln)||(!!dp&&K(dp)!==K(HEAD)&&K(dp)===K(by)))):(A.hist||[]).some(function(h){return hOK(h)&&K(h.by)!==K(HEAD)}))||selfL;   /* 2026-12-03 팀장 본인(또는 대리)이 실제로 결재한 기록이 있어야 통과 — 기록 없음 · 자동 통과 · 부문장/관리자가 대신 = 되돌림 */
+  if(okL){/* 2026-12-03 결재 완료 · 인쇄 대기인데 부문장이 실제로 결재한 기록이 없음 → 부문장 결재 대기로 */if(A.stage!=='done')return;var H0=headUser(),hb=String((A.head||{}).by||'').replace(/\s*\(대리\)\s*$/,'').trim();if(A.head&&A.head.st==='ok'&&((hb?K(hb)===K(HEAD):(A.hist||[]).some(function(h){return hOK(h)&&K(h.by)===K(HEAD)}))||(H0&&au&&au.id===H0.id)))return;
    A.head={name:HEAD,st:'wait'};delete A.doneAt;delete A.printedAt;delete A.printedBy;A.stage='head';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'부문장 결재로 되돌림 (부문장 결재 없이 결재 완료였음)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;HB++;return}
   var was=A.stage==='done'?'결재 완료':'부문장 결재 대기';A.team=team;A.lead={uid:L0?L0.id:'',name:ln,st:'wait'};A.head={name:(A.head&&A.head.name)||HEAD,st:'wait'};delete A.doneAt;delete A.printedAt;delete A.printedBy;A.stage='lead';
   A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 결재 없이 '+was+'였음)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(L0)(toLead[L0.id]=toLead[L0.id]||[]).push(d)});
@@ -24759,7 +24772,9 @@ function lists(){var u=me(),lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u
   done:D.filter(function(d){return d.ap2.stage==='done'&&((lt||hd||sp)?(sp||hd||d.ap2.team===lt):d.authorId===(u||{}).id)}),
   mine:D.filter(function(d){return d.authorId===(u||{}).id}),
   pre:docs().filter(function(d){if(d.authorId!==(u||{}).id||!canSub(d))return false;var ds=dayOf(d);return !ds||ds>=kst(-14)}),
-  team:D.filter(function(d){return sp||hd||d.ap2.team===lt})}}
+  team:D.filter(function(d){return sp||hd||d.ap2.team===lt}),
+  /* 2026-12-04 팀장 결재 대기 — 최고관리자 · 부문장이 보기만 */
+  lw:D.filter(function(d){return d.ap2.stage==='lead'&&(sp||hd)})}}
 /* 2026-12-02 팀장이 끌어서 정한 일지 순서 (ap2Cfg.ord['날짜|팀'] = {ids, _at, by}) — 결재 대기 목록 · 결재 파일 모두 이 순서 */
 function ordKey(day,team){return String(day||'')+'|'+String(team||'')}
 function custSort(L,day,team){var base=L.slice().sort(docOrder),o=((cfg().ord||{})[ordKey(day,team)]||{}).ids;if(!o||!o.length)return base;var ix={};o.forEach(function(id,i){ix[id]=i});
@@ -24845,15 +24860,15 @@ function stuckOpen(){var L=stuck();if(!L.length){try{U.toast('결재가 안 올�
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-apstk]');if(b){e.preventDefault();stuckOpen()}});
 (function(){var st=document.createElement('style');st.textContent='.ap-mx{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}.ap-mx th,.ap-mx td{border:1px solid #E3E7EF;padding:8px 10px;vertical-align:top;text-align:left}.ap-mx tr:first-child th{background:#F1F5F9;color:#334155;font-weight:800}.ap-mx th small{display:block;font-size:10.5px;color:#94A3B8;font-weight:600}.ap-mx-ok{color:#047857;font-weight:700}.ap-mx-off{color:#94A3B8}.ap-mx-bad{background:#FFF7F5}.ap-mx-bad b{display:inline-block;min-width:20px;text-align:center;border-radius:999px;background:#DC2626;color:#fff;font-size:11.5px;margin:0 6px 4px 0}.ap-mx-bad span{display:block;color:#B42318;font-weight:700;line-height:1.55}.ap-msl{margin:-2px 0 8px;padding:6px 10px;border-radius:8px;background:#FFF7F5;color:#B42318;font-size:12.5px;font-weight:700}'+'.ap-stk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1.5px solid #F5C26B;background:#FFF8E6;border-radius:12px;padding:10px 14px;margin:0 0 12px}.ap-stk b{color:#8A5200}.ap-stk span{font-size:12px;color:#8A6A2E;flex:1}';document.head.appendChild(st)})();
 function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u),Lx=lists(),t=tabQ()||S.t;
- var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp}).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
+ var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd})/* 최고관리자는 결재 안 함 → 보기 전용 탭 */.concat(sp||hd?[['lw','팀장 결재 대기',Lx.lw.length]]:[]).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
  if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
- var who=sp?'최고관리자 (모든 팀 · 대리 결재 가능)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
+ var who=sp?'최고관리자 (모든 팀 보기 · 결재는 팀장 · 부문장만)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
  /* 2026-11-30 팀별로 나눠 보기 */
- var cur=t==='sent'?Lx.sent:t==='done'?Lx.done:t==='pre'?Lx.pre:t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,tc={};cur.forEach(function(d){var k=(d.ap2?d.ap2.team:teamOfDoc(d))||'미지정';tc[k]=(tc[k]||0)+1});
+ var cur=t==='lw'?Lx.lw:t==='sent'?Lx.sent:t==='done'?Lx.done:t==='pre'?Lx.pre:t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,tc={};cur.forEach(function(d){var k=(d.ap2?d.ap2.team:teamOfDoc(d))||'미지정';tc[k]=(tc[k]||0)+1});
  if(!S.tm)S.tm=lt&&!hd&&!sp?lt:'all';var tms=['all'].concat(TEAMS).concat(tc['미지정']?['미지정']:[]);if(tms.indexOf(S.tm)<0)S.tm='all';
  var tbar=t==='miss'?'':'<div class="ap-tm">'+tms.map(function(k){var n=k==='all'?cur.length:(tc[k]||0);return '<button data-aptm="'+k+'"'+(S.tm===k?' class="on"':'')+'>'+(k==='all'?'부문 통합':k==='미지정'?'팀 미지정':k)+' <small>'+n+'</small></button>'}).join('')+'</div>';
- var svb=(t==='sent'||t==='done')?'<div class="ap-sv"><span>보기</span>'+[['file','결재 파일별 (날짜 × 팀)'],['day','날짜별'],['form','문서별']].map(function(x){return '<button type="button" data-apsv="'+x[0]+'"'+((S.sv||'file')===x[0]?' class="on"':'')+'>'+x[1]+'</button>'}).join('')+'</div>':'';
- var body=t==='miss'?missHtml():tbar+svb+block(S.tm==='all'?cur:cur.filter(function(d){return ((d.ap2?d.ap2.team:teamOfDoc(d))||'미지정')===S.tm}),t);
+ var svb=(t==='sent'||t==='done'||t==='lw')?'<div class="ap-sv"><span>보기</span>'+[['file','결재 파일별 (날짜 × 팀)'],['day','날짜별'],['form','문서별']].map(function(x){return '<button type="button" data-apsv="'+x[0]+'"'+((S.sv||'file')===x[0]?' class="on"':'')+'>'+x[1]+'</button>'}).join('')+'</div>':'';
+ var body=t==='miss'?missHtml():tbar+svb+block(S.tm==='all'?cur:cur.filter(function(d){return ((d.ap2?d.ap2.team:teamOfDoc(d))||'미지정')===S.tm}),t==='lw'?'sent':t);
  return '<div class="ap"><div class="ap-hd"><h1>결재함</h1><span>'+E(u.name)+' · '+who+'</span></div>'+
   '<div class="ap-flow"><span>작성자 「결재하기」<small>「저장」만 하면 결재 전 · 계속 고칠 수 있음</small></span><i>→</i><span>팀장 결재<small>가공1 황동호 · 가공2 정기영 · 포장1 유강선 · 포장2 임채범</small></span><i>→</i><span>부문장 최종 결재<small>'+E(HEAD)+'</small></span><i>→</i><span>팀장 인쇄 · 보관</span></div>'+
   stuckBox(u)+depBox(u)+'<div class="ap-tabs">'+tabs.map(function(x){return '<button data-apt="'+x[0]+'"'+(x[0]===t?' class="on"':'')+'>'+x[1]+(x[2]?' <b>'+x[2]+'</b>':'')+'</button>'}).join('')+'</div>'+body+'</div>'}
