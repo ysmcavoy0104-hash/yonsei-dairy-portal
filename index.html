@@ -24687,9 +24687,13 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
  DB.data.docs.forEach(function(d){if(!live(d)||d.ap2||!(d.status==='pending'||d.status==='in_progress'))return;d.status='saved';d.apSub=d.apSub||d.updatedAt||nowIso();d.apSubBy=d.apSubBy||'(예전 결재요청 → 결재함)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  /* 2026-12-02 결재하기를 눌렀는데 결재함에 안 들어간 일지(지난 날짜 · 작성 서명 있음) → 최고관리자 화면이 열리면 자동으로 올림 */
  if(isSup(u))stuck().forEach(function(d){d.apSub=nowIso();d.apSubBy='(안 올라간 결재 자동으로 올림)';d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
- /* 2026-12-02 팀장 결재를 건너뛰고 부문장으로 간 일지(자동으로 팀장 통과 · 부문장 아직 결재 전) → 그 팀 팀장 결재로 되돌림 (팀장이 직접 쓴 일지만 예외) */
- DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.stage!=='head'||!A.head||A.head.st!=='wait'||!A.lead||A.lead.st!=='ok'||!A.lead.auto)return;var team=teamOfDoc(d),ln=LEADS[team];if(!ln)return;var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln);if(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))return;
-  A.team=team;A.lead={uid:L0?L0.id:'',name:ln,st:'wait'};A.stage='lead';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 건너뛴 일지)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(L0)(toLead[L0.id]=toLead[L0.id]||[]).push(d)});
+ /* 2026-12-03 팀장 결재 없이 부문장 결재로 넘어간 일지 → 전부 팀장 결재부터 다시 (작성자 → 팀장 → 부문장)
+    대상: 팀장 칸이 자동 통과였거나, 팀장(또는 그 팀 대리)이 아닌 사람이 팀장 칸을 결재한 일지 · 팀장이 직접 쓴 일지만 예외 */
+ DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||(A.stage!=='head'&&A.stage!=='done')||!A.lead||A.lead.st!=='ok')return;var team=teamOfDoc(d)||A.team,ln=LEADS[team];if(!ln)return;var L0=userByName(ln),au=users().filter(function(x){return x.id===d.authorId})[0];
+  if(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))return;
+  var by=String(A.lead.by||'').replace(/\s*\(대리\)\s*$/,'').trim(),okL=!A.lead.auto&&(!by||K(by)===K(ln)||K(by)===K(A.lead.name)&&K(A.lead.name)===K(ln)||!!A.lead.dep);if(okL)return;
+  var was=A.stage==='done'?'결재 완료':'부문장 결재 대기';A.team=team;A.lead={uid:L0?L0.id:'',name:ln,st:'wait'};A.head={name:(A.head&&A.head.name)||HEAD,st:'wait'};delete A.doneAt;delete A.printedAt;A.stage='lead';
+  A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 결재로 되돌림 (팀장 결재 없이 '+was+'였음)',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(L0)(toLead[L0.id]=toLead[L0.id]||[]).push(d)});
  /* 2026-12-02 팀장 이름 없이 「팀장 결재 대기」로 멈춰 있던 일지(팀 미지정) → 부문장 결재로 */
  DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.stage!=='lead'||!A.lead||String(A.lead.name||'').trim())return;A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.lead.name='(팀 미지정)';A.stage='head';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 없음 → 부문장 결재로',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  DB.data.docs.forEach(function(d){if(!live(d)||d.status!=='saved'||!d.apSub)return;var A=d.ap2;
@@ -24718,7 +24722,7 @@ function locked(d){return !!(d&&d.ap2&&d.ap2.stage!=='reject'&&!boss())}
 function deny(){try{U.toast('결재함으로 넘어간 일지는 팀장 이상만 수정할 수 있습니다. 고칠 곳이 있으면 팀장에게 반려를 요청하세요.','bad')}catch(e){}}
 function wrapEdit(){try{['inlineEdit','edit'].forEach(function(k){var f=Doc[k];if(typeof f!=='function'||f.__ap2)return;var g=function(id){var d=docs().filter(function(x){return x.id===id})[0];if(locked(d)){deny();return}return f.apply(this,arguments)};g.__ap2=1;Doc[k]=g})}catch(e){}}
 wrapEdit();setTimeout(wrapEdit,2000);setTimeout(wrapEdit,8000);
-function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u))return A.stage==='lead'||A.stage==='head';if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
+function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(isSup(u))return A.stage==='head';if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
 function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
 function batchPrint(ids){var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
