@@ -6699,6 +6699,10 @@ function solve(m){var S0=S(m),N=days(m),H=hset(m),st=allStaff().filter(function(
   var mw=p.minWeekOff||1,ws={};PD.forEach(function(d){ws[wk(d)]=1});Object.keys(ws).forEach(function(w){var c=weekOffCount(p.n,+w);for(var d=1;d<=L;d++)if(wk(d)===+w&&A[p.n][d-1]==='휴무')c++;if(c<mw)V.push({d:0,rule:'주간 최소휴무 미달',n:p.n+' '+(+w+1)+'주차 '+c+'/'+mw+'일'})});
   PD.forEach(function(d){if(d>1&&A[p.n][d-2]==='오후'&&(A[p.n][d-1]==='오전'||A[p.n][d-1]==='정상'||A[p.n][d-1]==='4층대체'))V.push({d:d,rule:A[p.n][d-1]==='4층대체'?'오후 다음날 4층 대체 (07:30)':'오후 다음날 오전/정상',n:p.n})})});
  return {assign:A,cnt:cnt,viol:V,unmet:unmet,lock:L,target:T,at:new Date().toISOString(),staff:st.map(function(p){return p.n})}}
+/* 2026-12-02 직접 편성(편성 담당)용: 빈 표 만들기 · 칸 수 세기 */
+function mres(m){var N=days(m),A={},st=allStaff().filter(function(p){return p.active!==false});st.forEach(function(p){A[p.n]=new Array(N).fill('')});var r={assign:A,viol:[],unmet:[],lock:0,manual:1,staff:st.map(function(p){return p.n}),at:new Date().toISOString()};mcnt(m,r);return r}
+function mcnt(m,r){var N=days(m),H=hset(m);r.cnt={};(r.staff||Object.keys(r.assign)).forEach(function(n){var a=r.assign[n]||[],c={오전:0,정상:0,오후:0,근무:0,휴무:0,wk:0,hol:0};for(var d=1;d<=N;d++){var v=a[d-1]||'';if(v==='휴무')c.휴무++;else if(v){if(c[v]!=null&&v!=='wk'&&v!=='hol')c[v]++;else c.근무++;if(dow(m,d)===0||dow(m,d)===6)c.wk++;if(H[d])c.hol++}}r.cnt[n]=c});return r}
+window.__ysMres=mres;window.__ysMcnt=mcnt;
 function stats(m,S0,res){var H=hset(m),N=days(m);return res.staff.map(function(n){var a=res.assign[n],c=res.cnt[n];
  var w1=0,w2=0,w3=0,t1=0;Object.keys(S0.wishes[n]||{}).forEach(function(d){var r=+S0.wishes[n][d],got=a[d-1]==='휴무';
   if(r===1){t1++;if(got)w1++}if(r===2&&got)w2++;if(r===3&&got)w3++});
@@ -6800,7 +6804,7 @@ function view(){var m=(window.__sm=window.__sm||('2026-'+String(new Date().getMo
  for(var d=1;d<=N;d++)h+='<th'+((dow(m,d)===0||H[d])?' style="color:#B23A3A"':'')+'>'+d+'<br>'+'일월화수목금토'[dow(m,d)]+'</th>';
  h+='</tr>';var half=Math.ceil(R.length/2);
  [R.slice(0,half),R.slice(half)].forEach(function(grp,gi){h+='<tr><td colspan="'+(N+1)+'" style="background:#E4E9F0;font-weight:800;font-size:11px;padding:3px 6px;text-align:left">'+(gi?'하단조':'상단조')+'</td></tr>';
-  grp.forEach(function(p){h+='<tr><td style="font-weight:700;white-space:nowrap">'+esc(p.n)+(p.lead?' ★':'')+'<br><span style="font-size:9px;color:var(--muted)">'+p.st+(p.fx?'·'+p.fx+'고정':'')+((+S0.lockUntil||0)?' · 실적휴무 '+Object.keys(S0.taken[p.n]||{}).filter(function(k){return +k<=S0.lockUntil}).length:'')+'</span></td>';
+  var FREE0=window.yumWsFree&&yumWsFree();grp.forEach(function(p){h+='<tr><td style="font-weight:700;white-space:nowrap">'+esc(p.n)+(p.lead&&!FREE0?' ★':'')+'<br><span style="font-size:9px;color:var(--muted)'+(FREE0?';display:none':'')+'">'+p.st+(p.fx?'·'+p.fx+'고정':'')+((+S0.lockUntil||0)?' · 실적휴무 '+Object.keys(S0.taken[p.n]||{}).filter(function(k){return +k<=S0.lockUntil}).length:'')+'</span></td>';
    for(var d2=1;d2<=N;d2++){if(d2<=(+S0.lockUntil||0)){var tk=(S0.taken[p.n]||{})[d2];h+='<td onclick="YSched.tk(\''+esc(p.n)+'\','+d2+')" title="실적(클릭으로 휴무 표시 변경)" style="cursor:pointer;text-align:center;font-size:11px;font-weight:800;background:'+(tk?'#DDF3E4;color:#1B7F4E':'#F1F3F5;color:#B9C0C8')+'">'+(tk?'휴':'·')+'</td>';continue}
     h+='<td'+(H[d2]?' style="background:#FDF0F0"':'')+'><input class="scin" data-n="'+esc(p.n)+'" data-d="'+d2+'" maxlength="1" value="'+esc((S0.wishes[p.n]||{})[d2]||'')+'" onchange="YSched.pick(this)" style="width:100%;border:0;background:#FFF7B0;text-align:center;padding:2px 0;font-size:11px;box-sizing:border-box"></td>'}
    h+='</tr>'})});
@@ -6816,7 +6820,8 @@ function view(){var m=(window.__sm=window.__sm||('2026-'+String(new Date().getMo
  h+='</table></div>';
  if(S0.__needRun){delete S0.__needRun;S0.res=solve(m);save()}
  var res=S0.res;
- if(res&&res.assign){var V=res.viol||[];
+ /* 2026-12-02 편성 담당(최고관리자 외): 자동 편성 없이 빈 표에서 바로 직접 */if(!res&&window.yumWsFree&&yumWsFree()){res=S0.res=mres(m)}
+ if(res&&res.assign){var V=window.yumWsFree&&yumWsFree()?[]:(res.viol||[]);
   var fD=dow(m,1),nb=Math.ceil((N+fD-1)/7);
  h+='<div style="font-weight:800;font-size:14px;margin:16px 0 4px">A. 주간 근무 계획표'+(S0.confirmed?'<span class="chip" style="background:#1B7F4E;color:#fff">확정</span>':'')+'</div>';
  h+='<style>'+WFCSS+'</style>';wkList(m).forEach(function(ds,wi){h+='<div style="display:flex;align-items:center;gap:8px;margin:10px 0 4px"><b style="font-size:12.5px">'+(wi+1)+'주차</b><button class="btn btn-ghost btn-sm" onclick="YSched.print('+wi+')">이 주 인쇄</button><button class="btn btn-ghost btn-sm" onclick="YSched.pdf('+wi+')">이 주 PDF</button></div><div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:#fff">'+weekForm(m,ds,false)+'</div>'});
@@ -6826,11 +6831,11 @@ function view(){var m=(window.__sm=window.__sm||('2026-'+String(new Date().getMo
   for(var d5=1;d5<=N;d5++)h+='<th'+((dow(m,d5)===0||H[d5])?' style="color:#B23A3A"':'')+'>'+d5+'</th>';
   h+='</tr>';var half2=Math.ceil(R.length/2);
   [R.slice(0,half2),R.slice(half2)].forEach(function(grp,gi){h+='<tr><td colspan="'+(N+1)+'" style="background:#E4E9F0;font-weight:800;font-size:11px;padding:3px 6px;text-align:left">'+(gi?'하단조':'상단조')+'</td></tr>';
-   grp.forEach(function(p){h+='<tr><td style="font-weight:700;white-space:nowrap">'+esc(p.n)+(p.lead?' ★':'')+'</td>';
+   grp.forEach(function(p){h+='<tr><td style="font-weight:700;white-space:nowrap">'+esc(p.n)+(p.lead&&!(window.yumWsFree&&yumWsFree())?' ★':'')+'</td>';
     for(var d6=1;d6<=N;d6++){var v=res.assign[p.n][d6-1]||'';
      var bg=v==='휴무'?'#F0F5EC':(v==='오후'?'#FFF2E0':(v==='오전'?'#EAF1F8':'#F8FAFD'));
-     if(p.st==='4층'||p.st==='지원')bg=v==='휴무'?'#F5F5F5':'#FDF7E8';
-     h+='<td title="'+p.st+'" data-en="'+esc(p.n)+'" data-d="'+d6+'" onclick="YSched.cycle(this)" style="text-align:center;background:'+bg+';cursor:pointer">'+(v||'·')+'</td>'}
+     if((p.st==='4층'||p.st==='지원')&&!(window.yumWsFree&&yumWsFree()))bg=v==='휴무'?'#F5F5F5':'#FDF7E8';
+     h+='<td title="'+(window.yumWsFree&&yumWsFree()?'':p.st)+'" data-en="'+esc(p.n)+'" data-d="'+d6+'" onclick="YSched.cycle(this)" style="text-align:center;background:'+bg+';cursor:pointer">'+(v||'·')+'</td>'}
     h+='</tr>'})});
   h+='</table><div style="font-size:11px;color:var(--faint)">셀 클릭 시 휴무→오전→정상→오후 순서로 수동 수정되고 즉시 재검증됩니다.</div></div>';
   h+='<div style="font-weight:800;font-size:13px;margin:14px 0 4px">B. 일자별 인원 현황</div><div style="overflow-x:auto"><table class="scg"><tr><th>일</th><th>배합 오전/정상/오후</th><th>착즙 오전/오후</th><th>조장급 배치</th><th>비고</th></tr>';
@@ -6860,16 +6865,18 @@ window.YSched={view:view,_S:S,_solve:solve,_staff:allStaff,_tally:staffTally,
   S0.wishes[n]=S0.wishes[n]||{};if(v)S0.wishes[n][d]=v;else delete S0.wishes[n][d];save()},
  req:function(el){var m=window.__sm,S0=S(m);S0.req=S0.req||{};var d=el.getAttribute('data-d');
   S0.req[d]=S0.req[d]||{};S0.req[d][el.getAttribute('data-t')]=+el.value||0;S0.reqTouched[d]=1;save()},
- cycle:function(td){var m=window.__sm,S0=S(m),res=S0.res;if(!res||S0.confirmed)return;
+ cycle:function(td){var m=window.__sm,S0=S(m),res=S0.res,free=window.yumWsFree&&yumWsFree();
+  if(!res&&free){res=S0.res=window.__ysMres(m)}
+  if(!res||S0.confirmed)return;if(free&&!res.assign[td.getAttribute('data-en')])res.assign[td.getAttribute('data-en')]=new Array(days(m)).fill('');
   var n=td.getAttribute('data-en'),d=+td.getAttribute('data-d'),seq=['','휴무','오전','정상','오후'];
   if(d<=(res.lock||0))return;var cur=res.assign[n][d-1]||'';res.assign[n][d-1]=seq[(seq.indexOf(cur)+1)%5];save();
-  var fresh=solve(m);res.viol=fresh.viol;window.__render()},
+  if(free){res.viol=[];try{window.__ysMcnt(m,res)}catch(e){}window.__render();return}var fresh=solve(m);res.viol=fresh.viol;window.__render()},
  set:function(k,v){var S0=S(window.__sm);S0[k]=Math.max(0,parseInt(v,10)||0);S0.res=null;save();window.__render()},
  tk:function(n,d){var S0=S(window.__sm);S0.taken[n]=S0.taken[n]||{};if(S0.taken[n][d])delete S0.taken[n][d];else S0.taken[n][d]=1;save();window.__render()},
  run:function(){var m=window.__sm,S0=S(m);if(S0.confirmed){alert('확정된 근무표입니다. 확정 취소 후 편성하세요.');return}
   S0.res=solve(m);(S0.hist=S0.hist||[]).push({at:new Date().toISOString(),act:'자동편성'});save();window.__render()},
  confirm:function(){var m=window.__sm,S0=S(m),res=S0.res;if(!res){alert('먼저 편성하세요');return}
-  if(!S0.confirmed&&(res.viol||[]).length){alert('위반이 남아 있어 확정할 수 없습니다.');return}
+  if(!S0.confirmed&&(res.viol||[]).length&&!(window.yumWsFree&&yumWsFree())){alert('위반이 남아 있어 확정할 수 없습니다.');return}
   S0.confirmed=!S0.confirmed;(S0.hist=S0.hist||[]).push({at:new Date().toISOString(),act:S0.confirmed?'확정':'확정 취소'});save();window.__render()},
  wipe:function(){if(confirm(window.__sm+' 데이터를 모두 지웁니다.')){delete D()['Y'+window.__sm];save();window.__render()}},
  _html:function(m){var S0=S(m),res=S0.res,N=days(m),H=hset(m),R=allStaff().filter(function(p){return p.active!==false&&!(window.yumWsLeft&&yumWsLeft(p.n,m))});
@@ -7631,7 +7638,7 @@ function dcls(d){var wd=dowOf(CUR_YM,d),H=holMap();return (wd===6||H[d])?'sun':(
 function dayHead(extra){var N=daysInMonth(CUR_YM),T=todayD(),H=holMap();
  return '<thead><tr><th class="ws-name">이름</th>'+Array.from({length:N},function(_,i){var d=i+1,c=dcls(d);
   return '<th class="'+c+(d===T?' tdy':'')+'"'+(H[d]?' title="'+esc(H[d])+'"':'')+'>'+d+'<span class="w">'+WD[dowOf(CUR_YM,d)]+'</span></th>'}).join('')+(extra||'')+'</tr></thead>'}
-function nameCell(n,idx){var t=TEAM3[n]||(window.yumTraineeTeam&&yumTraineeTeam(n));var _nw=!TEAM3[n]&&t;return '<td class="ws-name"><span class="ws-dot" style="background:'+(TCOL[t]||'#999')+'"></span>'+(idx!=null?(idx+1)+'. ':'')+esc(n)+'<span class="ws-tm">'+t+'</span>'+(_nw?'<span style="margin-left:4px;font-size:10px;font-weight:800;color:#B7791F;background:#FFF4DE;border-radius:5px;padding:1px 5px">신입</span>':'')+'</td>'}
+function nameCell(n,idx){var t=TEAM3[n]||(window.yumTraineeTeam&&yumTraineeTeam(n));var _nw=!TEAM3[n]&&t;return '<td class="ws-name"><span class="ws-dot" style="background:'+(TCOL[t]||'#999')+'"></span>'+(idx!=null?(idx+1)+'. ':'')+esc(n)+'<span class="ws-tm">'+t+'</span>'+(_nw&&!(window.yumWsFree&&yumWsFree())?'<span style="margin-left:4px;font-size:10px;font-weight:800;color:#B7791F;background:#FFF4DE;border-radius:5px;padding:1px 5px">신입</span>':'')+'</td>'}
 function pcls(v){return v==null||v===''?'':v==='하계'?'vac':v==='연차'?'vac lv-yc':v==='병가'?'vac lv-bg':v==='수련회'?'vac lv-sr':v==='교육'?'edu':(+v<=3?'" data-p="'+(+v):'pp')}
 
 /* ---------- 1) 희망휴무 입력표 ---------- */
@@ -7964,7 +7971,7 @@ function plan(){
   finally{CUR_YM=keepYM;plan.__c=0;var bx=$('#ws-root');if(bx)bx.innerHTML=innerView()}}}catch(e){plan.__c=0;console.warn('[달 걸친 주 편성]',e)}
 }
 /* 주간근무계획표에서 직접 고친 근무 → 이 달 결과(휴무 개수 · 날짜별 현황 · 휴일체크표) 다시 계산 + 그 주 계획표 다시 만들기 */
-function srFix(ym){var keep=CUR_YM,ch={},n0=0;CUR_YM=ym;try{var o=M(ym),A=o.asg||{},W=o.wishes||{},P=o.planned||{},L=lockOf();
+function srFix(ym){try{var uu=Auth.user();if(!uu||uu.role!=='superadmin')return 0}catch(e){return 0}var keep=CUR_YM,ch={},n0=0;CUR_YM=ym;try{var o=M(ym),A=o.asg||{},W=o.wishes||{},P=o.planned||{},L=lockOf();
   Object.keys(W).forEach(function(n){var a=A[n];if(!a)return;Object.keys(W[n]||{}).forEach(function(k){if(W[n][k]!=='수련회')return;var d=+k;if(!d||!(d<=L||P[d]))return;if(a[d-1]!=='수련회'){a[d-1]='수련회';ch[d]=1;n0++}})});
   if(n0){var wl=weekList();CUR_YM=keep;wl.forEach(function(w){if(w.ds.some(function(d){return ch[d]}))recalc(ym,w.key,w.s,w.ds)});try{DB.save()}catch(e){}}
  }catch(e){console.warn('[간부 수련회 고정]',e)}finally{CUR_YM=keep}return n0}
@@ -8208,9 +8215,12 @@ var EROWS=[['오전','배합','배합','오전','06:00~15:00'],['오전','착즙
 var SUPN=['장영빈','이연우'];
 function edInRow(p,r,v){if(r[2]==='배합'&&r[3]==='정상'&&v==='배합지원')return true;if(r[2]==='착즙'&&r[3]==='오전'&&v==='착즙지원')return true;if(r[2]==='지원'&&r[3]==='정상'&&v==='정상교육')return true;if(r[2]==='4층'&&(v==='4층교육'||v==='4층대체'))return true;return p.st===r[2]&&v===r[3]}
 function edMaintDay(ds){try{var o=DB.data.workSched.months[ds.slice(0,7)];var m=(o&&o.maintWd)||{6:1};return !!m[(new Date(ds+'T00:00:00').getDay()+6)%7]}catch(e){return false}}
-function edChip(p,i,v){var pv=edPrev(p.n,i),bad=pv==='오후'&&v&&v!=='오후'&&v!=='휴무',sup=v==='배합지원'||v==='착즙지원';
+/* 2026-12-02 조건 · 제약은 최고관리자가 편성할 때만 — 그 밖의 편성 담당은 아무 제한 없이 직접 */
+function wsFree(){try{var u=Auth.user();return !!u&&u.role!=='superadmin'}catch(e){return false}}
+window.yumWsFree=wsFree;
+function edChip(p,i,v){var pv=edPrev(p.n,i),bad=!wsFree()&&pv==='오후'&&v&&v!=='오후'&&v!=='휴무',sup=v==='배합지원'||v==='착즙지원';
  var on=EDIT.sel&&EDIT.sel.n===p.n&&EDIT.sel.i===i;return '<span class="wpe-chip'+(bad?' bad':'')+(sup?' sup':'')+(on?' sel':'')+'" title="'+(bad?'전날 오후 근무 — 오전·중간 불가':sup?'착즙 인원 배합 지원':'눌러서 같은 날 다른 사람과 맞바꾸기')+'"><u onclick="WeekPlan.edPick(\''+esc(p.n)+'\','+i+')">'+esc(p.n)+(p.lead?'<i>★</i>':'')+(v==='정상교육'||v==='4층교육'?'<small class="wpe-edu">교육</small>':v==='4층대체'?'<small class="wpe-edu">대체</small>':'')+'</u><b onclick="WeekPlan.edSet(\''+esc(p.n)+'\','+i+',\'휴무\')" title="빼기 (휴무)">×</b></span>'}
-function edAddSel(r,i,staff){var opts=staff.filter(function(p){var v=EDIT.vals[p.n][i];if(edInRow(p,r,v))return false;if(r[2]==='지원'&&r[3]==='정상')return true;if(r[2]==='배합'&&r[3]==='정상'&&p.st==='착즙'&&SUPN.indexOf(EK(p.n))>=0)return true;if(r[2]==='착즙'&&r[3]==='오전'&&p.st!=='착즙')return true;if(r[2]==='4층'&&EK(p.n)==='장영빈')return true;return p.st===r[2]});
+function edAddSel(r,i,staff){var free=wsFree();var opts=staff.filter(function(p){var v=EDIT.vals[p.n][i];if(edInRow(p,r,v))return false;if(free)return true;if(r[2]==='지원'&&r[3]==='정상')return true;if(r[2]==='배합'&&r[3]==='정상'&&p.st==='착즙'&&SUPN.indexOf(EK(p.n))>=0)return true;if(r[2]==='착즙'&&r[3]==='오전'&&p.st!=='착즙')return true;if(r[2]==='4층'&&EK(p.n)==='장영빈')return true;return p.st===r[2]});
  if(!opts.length)return r[2]==='4층'?'':'<select class="wpe-add" disabled title="이 줄에 넣을 수 있는 사람이 모두 이미 배치되어 있습니다"><option>＋ (모두 배치됨)</option></select>';var lab=function(v){return v==='정상교육'?'정상(교육)':v==='4층교육'?'4층(교육)':v==='4층대체'?'4층(대체)':v==='정상'?'중간/정상':v==='배합지원'?'배합지원':(v||'미정')};
  return '<select class="wpe-add" onchange="if(this.value)WeekPlan.edPut(this.value,'+i+',\''+r[2]+'\',\''+r[3]+'\')"><option value="">＋</option>'+opts.map(function(p){return '<option value="'+esc(p.n)+'">'+esc(p.n)+(r[2]==='지원'&&p.st!=='지원'?' — '+esc(p.st)+' · 지금 '+lab(EDIT.vals[p.n][i])+' → 정상(교육)':' ('+lab(EDIT.vals[p.n][i])+')')+'</option>'}).join('')+'</select>'}
 function editInner(wk){
@@ -8254,7 +8264,7 @@ function edPick(n,i){if(!EDIT)return;var S=EDIT.sel;
  if(S.n===n){EDIT.sel=null;edRedraw();return}
  var st=edStaff(),a=st.filter(function(x){return x.n===S.n})[0],b=st.filter(function(x){return x.n===n})[0];if(!a||!b)return;
  var va=EDIT.vals[a.n][i],vb=EDIT.vals[b.n][i],na=(b.st==='착즙'&&vb==='오전'&&a.st!=='착즙')?'착즙지원':(vb==='착즙지원'&&a.st==='착즙')?'오전':edConv(a,vb),nb=(a.st==='착즙'&&va==='오전'&&b.st!=='착즙')?'착즙지원':(va==='착즙지원'&&b.st==='착즙')?'오전':edConv(b,va);
- if(!edOk(a,na)||!edOk(b,nb)){try{U.toast(a.n+' ↔ '+b.n+' 맞바꿀 수 없습니다 (팀이 달라 그 근무에 들어갈 수 없음). ＋ 목록으로 옮겨 주세요.','bad')}catch(e){}EDIT.sel=null;edRedraw();return}
+ if(!wsFree()&&(!edOk(a,na)||!edOk(b,nb))){try{U.toast(a.n+' ↔ '+b.n+' 맞바꿀 수 없습니다 (팀이 달라 그 근무에 들어갈 수 없음). ＋ 목록으로 옮겨 주세요.','bad')}catch(e){}EDIT.sel=null;edRedraw();return}
  EDIT.vals[a.n][i]=na;EDIT.vals[b.n][i]=nb;EDIT.sel=null;edRedraw();
  try{U.toast(a.n+' ↔ '+b.n+' 근무를 맞바꿨습니다.','ok')}catch(e){}}
 function edSet(n,i,v){if(!EDIT||!EDIT.vals[n])return;EDIT.vals[n][i]=v;edRedraw()}
@@ -14803,11 +14813,13 @@ window.yumWpMgr=function(){return mgr()&&!sup0()};
 var AUTO={plan:1,solve:1,run:1};
 function denyAuto(){try{U.toast('자동 편성은 최고관리자만 할 수 있습니다. 근무는 칸을 눌러 한 명씩 넣어 주세요.','bad')}catch(e){}}
 var TMX=/[?&]embed=1(&|$)/.test(location.search)&&/[?&]team=mix(&|$)/.test(location.search),STRICT={confirmWeek:1,unconfirmWeek:1,wipe:1,confirm:1};
-function sup(){return sup0()||TMX||mgr()}
+function sup(){return sup0()||mgr()}   /* 2026-12-02 배합팀 포털 근무 탭(안쪽 창)은 보기만 — TMX 로는 고칠 수 없음 */
 function deny(){try{U.toast('근무표 수정은 최고관리자만 할 수 있습니다. (희망휴무 입력만 가능)','bad')}catch(e){}}
-function guard(obj,names){if(!obj)return;names.forEach(function(k){var f=obj[k];if(typeof f!=='function'||f.__lk)return;var g=function(){if(AUTO[k]&&mgr()&&!sup0()){denyAuto();return}if(!(STRICT[k]?(sup0()||(mgr()&&k!=='wipe')):sup())){deny();return}return f.apply(this,arguments)};g.__lk=1;obj[k]=g})}
+/* 2026-12-02 조건 · 자동화 기능 = 최고관리자만 (편성 담당은 칸에 직접 넣기 · 주간표 수정 · 확정만) */
+var SUPONLY={setTarget:1,setReq:1,setTeamReq:1,openAddHoliday:1,addHoliday:1,removeHoliday:1,plan:1,solve:1,toggleMaint:1,resetTeam:1,syncTotal:1,srAdd:1,srDel:1,hol:1,person:1,req:1,set:1,tk:1,run:1,wipe:1,ex:1};
+function guard(obj,names){if(!obj)return;names.forEach(function(k){var f=obj[k];if(typeof f!=='function'||f.__lk)return;var g=function(){if(SUPONLY[k]&&!sup0()){try{U.toast('이 기능은 최고관리자만 쓸 수 있습니다. 근무는 월간 근무표 칸을 눌러 직접 넣어 주세요.','bad')}catch(e){}return}if(AUTO[k]&&mgr()&&!sup0()){denyAuto();return}if(!(STRICT[k]?(sup0()||(mgr()&&k!=='wipe')):sup())){deny();return}return f.apply(this,arguments)};g.__lk=1;obj[k]=g})}
 function wrapAll(){
- guard(window.WorkSched,['setTarget','setReq','setTeamReq','openAddHoliday','addHoliday','removeHoliday','plan','solve','toggleMaint','resetTeam','syncTotal','recalc']);
+ guard(window.WorkSched,['setTarget','setReq','setTeamReq','openAddHoliday','addHoliday','removeHoliday','plan','solve','toggleMaint','resetTeam','syncTotal','recalc','srAdd','srDel']);
  guard(window.WeekPlan,['edStart','edSave','edSet','edSup','edPut','edPick','confirmWeek','unconfirmWeek']);
  guard(window.YSched,['hol','person','req','cycle','set','tk','run','confirm','wipe','ex']);
 }
@@ -14823,12 +14835,28 @@ function lockWP(){if(sup())return;var r=document.getElementById('wp-root');if(!r
  r.querySelectorAll('button[onclick*="edStart"],button[onclick*="confirmWeek"],button[onclick*="unconfirmWeek"]').forEach(function(b){b.style.display='none'});
  var g=document.getElementById('wpe-grid');if(g){try{WeekPlan.edCancel&&WeekPlan.edCancel()}catch(e){}}}
 /* 담당 3명: 자동 편성 버튼만 숨김 */
-function lockAuto(){if(!(mgr()&&!sup0()))return;document.querySelectorAll('button[onclick*="WorkSched.plan"],button[onclick*="WorkSched.solve"],button[onclick*="YSched.run"],button[onclick*="YSched.wipe"]').forEach(function(b){b.style.display='none'});
+function lockSupOnly(){var H=document.documentElement,ns=!sup0();if(H.classList.contains('ws-nosup')!==ns)H.classList.toggle('ws-nosup',ns);if(!ns)return;
+ document.querySelectorAll('#main [onclick*="WorkSched.plan"],#main [onclick*="WorkSched.solve"],#main [onclick*="WorkSched.setTarget"],#main [onchange*="WorkSched.setTarget"],#main [onchange*="WorkSched.setReq"],#main [onchange*="WorkSched.setTeamReq"],#main [onclick*="WorkSched.openAddHoliday"],#main [onclick*="WorkSched.removeHoliday"],#main [onclick*="WorkSched.toggleMaint"],#main [onclick*="WorkSched.resetTeam"],#main [onclick*="WorkSched.syncTotal"],#main [onclick*="WorkSched.srAdd"],#main [onclick*="WorkSched.srDel"],#main [onclick*="WorkSched.wcFix"],#main [onclick*="YSched.run"],#main [onclick*="YSched.wipe"]').forEach(function(b){if(b.style.display!=='none')b.style.display='none'})}
+function lockAuto(){lockSupOnly();if(!(mgr()&&!sup0()))return;document.querySelectorAll('button[onclick*="WorkSched.plan"],button[onclick*="WorkSched.solve"],button[onclick*="YSched.run"],button[onclick*="YSched.wipe"]').forEach(function(b){b.style.display='none'});
  var c=document.querySelector('#ws-root .wsx-ctr');if(c&&!c.querySelector('.wsmg-note'))c.insertAdjacentHTML('afterbegin','<div class="wsmg-note">✍ 근무 편성 담당 — 자동 편성 대신 <b>근무스케쥴 칸</b> 또는 <b>주간근무계획표 「수정」</b>에서 한 명씩 넣어 주세요.</div>')}
 function lockYS(){if(sup())return;if(!/^#\/schedule/.test(location.hash||''))return;var m=document.getElementById('main')||document.body;
  m.querySelectorAll('button[onclick*="YSched.run"],button[onclick*="YSched.confirm"],button[onclick*="YSched.wipe"]').forEach(function(b){b.style.display='none'})}
-var T=null;new MutationObserver(function(){if(document.getElementById('wp-root')||document.getElementById('ws-root')){lockWS();lockWP();lockYS();lockAuto()}clearTimeout(T);T=setTimeout(function(){lockWS();lockWP();lockYS();lockAuto()},40)}).observe(document.documentElement,{childList:true,subtree:true});
-var CSS='.wsmg-note{margin:0 0 10px;padding:9px 13px;border-radius:10px;background:#EEF4FF;border:1px solid #C7D7F5;color:#1E3A5F;font-size:12.5px}@media print{.wsmg-note{display:none}}.wslk-note{margin:0 0 12px;padding:9px 13px;border-radius:10px;background:#FFF6E5;border:1px solid #F5D49A;color:#7A5200;font-size:12.5px}@media print{.wslk-note{display:none}}';
+/* 2026-12-02 최고관리자 외 편성 담당: 근무편성(#/schedule)에서 자동 편성 · 조건 설정 · 검증은 숨기고, 월간 근무표 칸을 눌러 한 명씩 직접 넣기만 */
+function lockFree(){try{if(!/^#\/schedule/.test(location.hash||'')||sup0())return;var u=Auth.user();if(!u)return;var M=document.getElementById('main');if(!M)return;
+ var sub=M.querySelector('.pgt-sub');if(sub&&!sub.__fr){sub.__fr=1;sub.textContent='휴일체크표(희망 휴무)를 보면서 아래 「A2. 월간 근무표」 칸을 눌러 한 명씩 직접 넣습니다 · 칸을 누를 때마다 휴무 → 오전 → 정상 → 오후 → 빈칸 순서로 바뀝니다'}
+ var P=M.querySelector('.panel');if(!P)return;var kids=[].slice.call(P.children),hideNext=0;
+ kids.forEach(function(c){var t=(c.textContent||'').replace(/\s+/g,' ').trim();var h=false;
+  if(c.tagName==='DETAILS'&&/직원 관리/.test(t))h=true;
+  else if(/^일자별 필요 인원/.test(t)){h=true;hideNext=2}
+  else if(/^⚠ 설정 누락/.test(t))h=true;
+  else if(/^B\. 일자별 인원 현황/.test(t)){h=true;hideNext=1}
+  else if(/^D\. 편성 결과 검증/.test(t))h=true;
+  else if(hideNext>0&&c.tagName==='DIV'&&!/^[A-D]\d?\. /.test(t)&&!/^⚠/.test(t)){h=true;hideNext--}
+  if(h&&c.style.display!=='none')c.style.display='none'});
+ var top=kids[0];if(top){[].forEach.call(top.querySelectorAll('label'),function(l){if(/월 휴무|실적 반영/.test(l.textContent)&&l.style.display!=='none')l.style.display='none'});var hh=top.querySelector('#schh');if(hh&&hh.style.display!=='none')hh.style.display='none';
+  [].forEach.call(top.querySelectorAll('button'),function(b){if(/근무 편성하기|이 달 초기화/.test(b.textContent)&&b.style.display!=='none')b.style.display='none'})}}catch(e){}}
+var T=null;new MutationObserver(function(){if(document.getElementById('wp-root')||document.getElementById('ws-root')){lockWS();lockWP();lockYS();lockAuto()}lockFree();lockSupOnly();clearTimeout(T);T=setTimeout(function(){lockWS();lockWP();lockYS();lockAuto();lockFree();lockSupOnly()},40)}).observe(document.documentElement,{childList:true,subtree:true});
+var CSS='html.ws-nosup .wp-review,html.ws-nosup .wsx-viol,html.ws-nosup .wsx-ok,html.ws-nosup #yfair-btn,html.ws-nosup .yf-bar,html.ws-nosup .wsx-sr,html.ws-nosup .wsx-sre{display:none!important}'+'.wsmg-note{margin:0 0 10px;padding:9px 13px;border-radius:10px;background:#EEF4FF;border:1px solid #C7D7F5;color:#1E3A5F;font-size:12.5px}@media print{.wsmg-note{display:none}}.wslk-note{margin:0 0 12px;padding:9px 13px;border-radius:10px;background:#FFF6E5;border:1px solid #F5D49A;color:#7A5200;font-size:12.5px}@media print{.wslk-note{display:none}}';
 function css(){if(document.getElementById('wslk-css'))return;var s=document.createElement('style');s.id='wslk-css';s.textContent=CSS;document.head.appendChild(s)}
 css();document.addEventListener('DOMContentLoaded',css);
 console.log('[확장 모듈 61] 근무 메뉴 권한(최고관리자만 수정 · 직원은 희망휴무만) 로드 완료');
@@ -23065,8 +23093,8 @@ function pad(n){return ('0'+n).slice(-2)}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function base(n){return String(n||'').replace(/\(.*?\)/g,'').replace(/\s+/g,'')}
 function split(v){return String(v||'').split(/\s*,\s*/).map(function(x){return x.trim()}).filter(function(x){return x&&x!=='-'})}
-function fix(){var D=(typeof DB!=='undefined')&&DB.data,WP=D&&D.weeklyPlans;if(!WP)return 0;var today=ymd(new Date()),ch=0;
- Object.keys(WP).forEach(function(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;var W=WP[k];if(!W||!W.groups||W.confirmed||W.edited)return;var G4=W.groups.filter(function(g){return g.label==='4층'})[0];if(!G4||!G4.rows||!G4.rows[0])return;var r=G4.rows[0];
+function fix(){try{var uu=Auth.user();if(!uu||uu.role!=='superadmin')return 0}catch(e){return 0}var D=(typeof DB!=='undefined')&&DB.data,WP=D&&D.weeklyPlans;if(!WP)return 0;var today=ymd(new Date()),ch=0;
+ Object.keys(WP).forEach(function(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;if(k>='2026-11-30')return;   /* 11/30 주부터는 편성 담당이 직접 짠 그대로 */var W=WP[k];if(!W||!W.groups||W.confirmed||W.edited)return;var G4=W.groups.filter(function(g){return g.label==='4층'})[0];if(!G4||!G4.rows||!G4.rows[0])return;var r=G4.rows[0];
   var off=((W.single||[]).filter(function(x){return x.label==='휴무자'})[0]||{}).values||[];W.auto4f=W.auto4f||{};
   for(var di=0;di<5;di++){var dt=new Date(k+'T00:00:00');dt.setDate(dt.getDate()+di);if(ymd(dt)<today)continue;
    var tm=(r.time||[])[di];if(tm==='-')continue;var L=split((r.names||[])[di]),hu=L.some(function(n){return base(n)==='우정균'}),hk=L.some(function(n){return base(n)==='김진명'});
@@ -23565,7 +23593,7 @@ function run(){if(done||!isSup()||typeof DB==='undefined'||!DB.data||!window.Wor
  var WS=DB.data.workSched=DB.data.workSched||{months:{}};WS.months=WS.months||{};var o=WS.months['2026-11'];if(!o)return;
  done=true;var WP=DB.data.weeklyPlans=DB.data.weeklyPlans||{},DEL=DB.data.wpDel=DB.data.wpDel||{},NOW=new Date().toISOString(),fixed=[];
  o.asg=o.asg||{};o.planned=o.planned||{};
- Object.keys(R.weeks).forEach(function(k){var W=WP[k];if(W&&filled(W)>=10)return;var w=R.weeks[k],ds=[];for(var i=0;i<7;i++)ds.push(w.start+i);
+ Object.keys(R.weeks).forEach(function(k){if(k>='2026-11-30')return;var W=WP[k];if(W&&filled(W)>=10)return;var w=R.weeks[k],ds=[];for(var i=0;i<7;i++)ds.push(w.start+i);
   Object.keys(R.asg).forEach(function(n){var a=o.asg[n]=o.asg[n]||[];while(a.length<30)a.push('');ds.forEach(function(d){var v=R.asg[n][String(d)];if(v!=null)a[d-1]=v})});
   ds.forEach(function(d){o.planned[d]=1});
   try{WorkSched.recalc('2026-11',k,w.start,ds)}catch(e){console.warn('[근무 되살리기]',k,e)}
