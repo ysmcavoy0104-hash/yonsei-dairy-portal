@@ -1513,6 +1513,10 @@ const App={
   const cur=this.navItems().find(n=>n.k===this.baseRoute);if(cur&&cur.c!==undefined){const el=$(`#sidebar .sitem[data-r="${cur.k}"] .cnt`);if(el)el.textContent=cur.c,this.buildSidebar()}},
 
  baseRoute:'',
+ _noDash(path){
+  /* 홈페이지(#top 등 '#/'가 아닌 주소)로 돌아온 것이면 홈페이지 화면 · 다른 모듈이 그리는 화면이면 그대로 · 아무도 안 그리면 착즙 화면으로 */
+  if(!/^#\//.test(path||'')&&path!=='#/dash'){try{var A=document.getElementById('page-app');if(A&&A.classList.contains('on')){App.show('landing');window.scrollTo(0,0)}}catch(e){}return}
+  var h0=location.hash;setTimeout(function(){try{var M=document.getElementById('main');if(location.hash===h0&&M&&!M.innerHTML.trim())location.replace('#/juice')}catch(e){}},60)},
  render(){
   const me=Auth.user();if(!me){var hasS=false;try{hasS=!!(sessionStorage.getItem(Auth.sessKey)||localStorage.getItem(Auth.sessKey))}catch(e){}if(hasS&&(this._rt=(this._rt||0)+1)<=10){var self=this;setTimeout(function(){self.render()},800);return}this._rt=0;this.goAuth('login');return}this._rt=0;
   const h=location.hash||'#/dash';
@@ -1521,7 +1525,7 @@ const App={
   const seg=path.split('/').filter(Boolean);
   const M=$('#main');
   try{
-   if(path==='#/dash')M.innerHTML=Views.dashboard();
+   if(path==='#/dash'){M.innerHTML='';App._noDash(path)}   /* 2026-12-04 옛 대시보드 화면은 쓰지 않음 (뒤로 가기에서 간혹 보였음) */
    else if(path==='#/journals')M.innerHTML=Views.journals(q.team||'');
    else if(seg.indexOf('doc')>=0)M.innerHTML=Views.docView(seg[seg.indexOf('doc')+1]);
    else if(path==='#/doc-new')M.innerHTML=Views.docNew(q);
@@ -1546,7 +1550,7 @@ const App={
    else if(path==='#/search')M.innerHTML=Views.search(q.q||'');
    else if(path==='#/profile')M.innerHTML=Views.profile();
    else if(path==='#/admin')M.innerHTML=Views.admin(q.tab||'users');
-   else M.innerHTML=Views.dashboard();
+   else{M.innerHTML='';App._noDash(path)}
   }catch(err){M.innerHTML=`<div class="panel"><b>화면을 불러오는 중 오류</b><pre style="white-space:pre-wrap;color:var(--bad);font-size:12px">${esc(err.stack||err.message)}</pre></div>`;console.error(err)}
   this.buildSidebar();
   this.refreshChrome();
@@ -2332,7 +2336,7 @@ function renderHomeGlance(){const el=document.getElementById('home-glance');if(!
  const items=[['금일 생산량',num(ta)+'개'],['가동 설비',DB.data.equipment.filter(e=>e.status==='ok').length+'/'+DB.data.equipment.length+' 대'],['안전 적합률',Math.round((DB.data.safety.todayChecks.length?DB.data.safety.todayChecks.filter(c=>c.ok).length/DB.data.safety.todayChecks.length*100:0))+'%'],['문서 처리','전자결재 100% 웹']];
  el.innerHTML=items.map(it=>'<div><div style="font-size:26px;font-weight:800;letter-spacing:-.02em">'+it[1]+'</div><div style="font-size:12.5px;color:var(--blue-soft);margin-top:4px">'+it[0]+' <span style="font-size:10px;opacity:.7">MOCK</span></div></div>').join('');}
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('page-app').classList.contains('on')){e.preventDefault();document.getElementById('gsearch').focus();}});
-window.addEventListener('hashchange',function(){App.render();});
+window.addEventListener('hashchange',function(){/* 2026-12-04 홈페이지에서 브라우저 뒤로 · 앞으로로 업무 화면 주소가 되면 업무 화면을 보여 줌 */try{var L=document.getElementById('page-landing'),A=document.getElementById('page-app');if(/^#\/[a-z]/i.test(location.hash||'')&&A&&!A.classList.contains('on')&&Auth.user()){App.show('app');try{App.buildSidebar()}catch(x){}}}catch(e){}App.render();});
 /* 2026-12-02 예전 대시보드 화면(#/dash · 빈 주소) 대신 지금 대시보드(팀별 · #/juice)로 */
 /* 2026-12-02 홈(첫 화면)에서 메뉴를 누르면 예전 대시보드가 잠깐 보이던 것
    · 업무 화면은 처음 열 때 뒤에서 대시보드를 그려 둠 → 홈에서 메뉴를 누르면 그 화면이 한순간 보인 뒤 고른 메뉴로 바뀜
