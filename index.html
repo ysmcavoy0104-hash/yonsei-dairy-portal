@@ -720,11 +720,13 @@ function free(k){var ls=window.localStorage,rm=[];try{
  if(!rm.length&&k&&(k.indexOf('sb-')===0||k==='yum_sess'||k==='yum_auto'||k==='yum_me'))rm.push(DBK);
  rm.forEach(function(x){try{ls.removeItem(x)}catch(e){}});if(rm.length)console.warn('[저장 공간] 정리:',rm.join(', '))}catch(e){}return rm.length}
 /* 2026-12-02 그래도 모자라면 포털 자료 사본에서 「코드에 들어 있는 양식 본문」만 빼고 저장 (열 때 코드에서 다시 채워지므로 잃는 자료 없음) */
-function slim(v,lv){try{var o=JSON.parse(v);var W=window.__WTPL||{},n=0;(o.forms||[]).forEach(function(f){if(f&&f.wtpl&&W[f.code]){delete f.wtpl;n++}});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50);return JSON.stringify(o)}catch(e){return null}}
+function slim(v,lv){try{var o=JSON.parse(v);var W=window.__WTPL||{},n=0;(o.forms||[]).forEach(function(f){if(f&&f.wtpl&&W[f.code]){delete f.wtpl;n++}});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50);
+ if(lv>=2&&o._docsV2){/* 2026-12-04 그래도 모자라면 최근 일지만 남김 — 나머지는 서버 일지 표에서 열 때마다 다시 받음 (이 사본은 빠르게 열기 위한 것일 뿐) */var lim=new Date(Date.now()-(lv>=3?3:14)*864e5).toISOString();o.docs=(o.docs||[]).filter(function(d){return d&&String(d.updatedAt||'')>=lim});o.trash=[];o._docsPartial=1}
+ return JSON.stringify(o)}catch(e){return null}}
 try{var P=Storage.prototype,_set=P.setItem;
  P.setItem=function(k,v){try{return _set.call(this,k,v)}catch(e){if(this!==window.localStorage||!isQuota(e))throw e;
   if(free(k)){try{return _set.call(this,k,v)}catch(e2){}}
-  if(k===DBK){for(var lv=1;lv<=1;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);window.__YUM_QM=1;if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
+  if(k===DBK){for(var lv=1;lv<=3;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);window.__YUM_QM=1;if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
   throw e}};
 }catch(e){}
 /* 예전 백업 사본(처음 서버 연결할 때 한 번 만든 전체 복사본)은 서버가 원본이 된 지금은 필요 없음 → 지워서 공간 확보 */
@@ -14513,7 +14515,8 @@ S.pushNow=async function(data){
  if(!e){S.lastErr='';return null}
  S.lastErr=e;console.warn('[SupaSync push] 실패:',e);
  clearTimeout(retryT);retryT=setTimeout(function(){try{S.pushNow(DB.data).then(function(r){if(!r){try{U.toast('서버 동기화가 완료되었습니다.','ok')}catch(x){}}})}catch(x){}},15000);
- if(AUTH.test(e)&&me()&&Date.now()-asked>60000){asked=Date.now();setTimeout(reconnect,400)}
+ /* 2026-12-04 비밀번호 창을 자동으로 띄우지 않음 (새로고침할 때마다 떠서 번거로웠음) — 서버 로그인을 조용히 새로 받아 다시 올림 · 계속 안 되면 위쪽 빨간 표시를 눌러 연결 */
+ if(AUTH.test(e)&&me()&&Date.now()-asked>60000){asked=Date.now();setTimeout(function(){try{S.c().auth.refreshSession().then(function(){return S.pushNow(DB.data)}).catch(function(){})}catch(x){}},5000)}
  return why(e)};
 
 /* 다시 연결: 비밀번호를 한 번 물어 서버 로그인 → 다시 올리기 */
@@ -21005,9 +21008,29 @@ function apply(rows){if(!rows||!rows.length)return false;var d=D();if(!d)return 
  return ch}
 function rerender(){try{var app=document.getElementById('page-app');if(app&&app.classList.contains('on')){if(window.yumFormBusy&&window.yumFormBusy())App.refreshChrome();else{App.render();App.refreshChrome()}}}catch(e){}}
 
+/* 2026-12-04 맞추기: 이 기기 사본은 저장 공간이 모자라면 줄거나 지워지는데(로그인 정보가 먼저) 「여기까지 받았음」 표시는 남아 있어,
+   바뀐 것만 받는 방식으로는 빠진 일지 · 예전 결재 상태가 그대로 남았음 (새로고침할 때마다 일지 · 결재가 왔다 갔다 하던 원인)
+   → 서버 일지 목록(번호 · 수정 시각만, 가벼움)을 받아 이 기기와 비교해 없거나 예전 것만 본문을 받음 */
+var RC={at:0,busy:false};
+async function reconcile(){if(RC.busy||!ready())return false;RC.busy=true;var ch=false;
+ try{if(!(await session()))return false;var c=S.c(),idx=[],from=0,mx=st.lastd||'';
+  for(var g=0;g<200;g++){var r=await c.from('docs').select('id,deleted,srv_at,u:body->>updatedAt,v:body->>version,p:body->>_purged').order('id',{ascending:true}).range(from,from+999);if(r.error)throw r.error;var a=r.data||[];idx=idx.concat(a);if(a.length<1000)break;from+=1000}
+  var L=local(),need=[];
+  idx.forEach(function(x){if(String(x.srv_at)>mx)mx=String(x.srv_at);var l=L[x.id];
+   if(x.p){if(!(l&&l.p))need.push(x.id);return}
+   if(!l||l.p){if(!l)need.push(x.id);return}
+   var lu=String(l.d.updatedAt||''),su=String(x.u||'');if(su>lu||(su===lu&&(+x.v||1)>(+l.d.version||1))||(!!x.deleted!==!!l.t&&su>=lu))need.push(x.id)});
+  for(var i=0;i<need.length;i+=100){var r2=await c.from('docs').select('id,body,deleted,srv_at').in('id',need.slice(i,i+100));if(r2.error)throw r2.error;if(apply(r2.data||[]))ch=true}
+  st.full=true;if(mx)st.lastd=mx;persist();RC.at=Date.now();if(need.length)console.log('[일지 동기화] 서버와 맞춤: '+need.length+'건 다시 받음 (전체 '+idx.length+'건)');
+  if(ch){rerender();try{window.dispatchEvent(new CustomEvent('yum-docs-synced',{detail:{n:need.length}}))}catch(e){}}
+  return true}catch(e){console.warn('[일지 동기화] 맞추기 실패',e&&e.message||e);return false}finally{RC.busy=false}}
+window.yumDocReconcile=reconcile;
+
 /* 받기 */
 var pBusy=false;
-async function pull(force){if(pBusy||!ready())return;if(!force&&document.hidden)return;pBusy=true;var got=0,ch=false;
+async function pull(force){if(pBusy||!ready())return;if(!force&&document.hidden)return;
+ if(st.full&&(!RC.at||Date.now()-RC.at>10*60e3)){if(await reconcile()){schedule(800);return}}   /* 페이지 처음 · 10분마다 전체 맞추기 */
+ pBusy=true;var got=0,ch=false;
  try{if(!(await session()))return;
   var c=S.c();
   if(!st.full){/* 이 기기 첫 연결: 전체를 한 번 받음 (200줄씩) */
