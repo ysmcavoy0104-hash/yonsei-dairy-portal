@@ -726,9 +726,48 @@ function slim(v,lv){try{var o=JSON.parse(v);var W=window.__WTPL||{},n=0;(o.forms
 try{var P=Storage.prototype,_set=P.setItem;
  P.setItem=function(k,v){try{return _set.call(this,k,v)}catch(e){if(this!==window.localStorage||!isQuota(e))throw e;
   if(free(k)){try{return _set.call(this,k,v)}catch(e2){}}
-  if(k===DBK){for(var lv=1;lv<=3;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);window.__YUM_QM=1;if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
+  if(k===DBK){for(var lv=1;lv<=1;lv++){var sv=slim(v,lv);if(!sv)break;try{_set.call(this,k,sv);window.__YUM_QM=1;if(!window.__slimSaid){window.__slimSaid=1;console.warn('[저장 공간] 포털 자료 사본을 줄여서 저장 ('+Math.round(v.length/1024)+'KB → '+Math.round(sv.length/1024)+'KB · 단계 '+lv+') — 원본은 서버')}return}catch(e3){}}}
   throw e}};
 }catch(e){}
+/* 2026-12-04 일지 사본은 브라우저 큰 저장소(IndexedDB · 수백 MB)에 · localStorage(약 5MB)에는 일지를 뺀 나머지만
+   예전: 일지까지 모두 localStorage에 담아 꽉 참 → 사본이 잘리거나 저장이 안 돼 문서관리 일지 수가 800건으로 줄었다 늘었다 · 결재 상태가 왔다 갔다 ·
+         서버 로그인 정보도 못 저장해 「서버 저장 실패」 · 저장할 때마다 실패 → 줄여서 다시 저장 반복으로 렉 */
+(function(){
+var IDBN='yum_portal_idb',ST='kv',dbp=null,T=null,LAST=null;
+function open(){if(dbp)return dbp;dbp=new Promise(function(ok,no){try{var r=indexedDB.open(IDBN,1);r.onupgradeneeded=function(){try{r.result.createObjectStore(ST)}catch(e){}};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)};r.onblocked=function(){no('blocked')}}catch(e){no(e)}});return dbp}
+function put(v){return open().then(function(db){return new Promise(function(ok,no){var tx=db.transaction(ST,'readwrite');tx.objectStore(ST).put(v,'docs');tx.oncomplete=function(){ok(true)};tx.onerror=function(){no(tx.error)};tx.onabort=function(){no(tx.error)}})})}
+function get(){return open().then(function(db){return new Promise(function(ok,no){var tx=db.transaction(ST,'readonly'),r=tx.objectStore(ST).get('docs');r.onsuccess=function(){ok(r.result||null)};r.onerror=function(){no(r.error)}})})}
+window.__yumIdb=typeof indexedDB!=='undefined';window.__yumIdbOK=false;
+/* 저장: 일지 · 휴지통 → IndexedDB (모아서 1초 뒤 한 번) · 나머지 → localStorage */
+window.yumCachePut=function(o){if(!o)return;
+ if(!window.__yumIdb){try{localStorage.setItem(DBK,JSON.stringify(o))}catch(e){}return}
+ if(!window.__yumIdbOK)return;   /* 보관함을 읽기 전: 아무것도 덮어쓰지 않음 (읽은 뒤 바로 저장) */
+ var lite={};for(var k in o)if(Object.prototype.hasOwnProperty.call(o,k)&&k!=='docs'&&k!=='trash')lite[k]=o[k];lite._idbDocs=1;
+ try{localStorage.setItem(DBK,JSON.stringify(lite))}catch(e){console.warn('[저장 공간] 포털 설정 사본 저장 실패',e&&e.name)}
+ LAST=o;clearTimeout(T);if(window.__yumUnload){yumCacheFlush();return}   /* 페이지를 닫는 중이면 바로 */
+ T=setTimeout(function(){var x=LAST;LAST=null;if(!x)return;put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:Date.now()}).catch(function(e){console.warn('[일지 보관함] 저장 실패',e)})},1000)};
+window.yumCacheFlush=function(){if(!LAST)return;clearTimeout(T);var x=LAST;LAST=null;try{put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:Date.now()})}catch(e){}};
+['pagehide','beforeunload'].forEach(function(ev){window.addEventListener(ev,function(){window.__yumUnload=1;try{yumCacheFlush()}catch(e){}},true)});
+document.addEventListener('visibilitychange',function(){if(document.hidden){try{yumCacheFlush()}catch(e){}}});
+window.addEventListener('pageshow',function(){window.__yumUnload=0});
+/* 읽기: 페이지를 열 때 한 번 → 지금 메모리 자료와 합침 (더 새것이 이김) */
+function newer(a,b){var au=String(a.updatedAt||''),bu=String(b.updatedAt||'');return au>bu||(au===bu&&(+a.version||1)>(+b.version||1))}
+function mergeIn(v){var D=window.DB&&DB.data||(typeof DB!=='undefined'?DB.data:null);if(!D)return 0;var n=0;
+ [['docs',v.docs],['trash',v.trash]].forEach(function(p){var key=p[0],src=p[1]||[];if(!src.length)return;var cur=D[key]||(D[key]=[]),ix={};cur.forEach(function(x,i){if(x&&x.id!=null)ix[x.id]=i});
+  src.forEach(function(x){if(!x||x.id==null)return;var i=ix[x.id];if(i==null){cur.push(x);ix[x.id]=cur.length-1;n++}else if(newer(x,cur[i])){cur[i]=x;n++}})});
+ /* 휴지통 · 완전삭제에 있는 일지는 일지 목록에서 뺌 */
+ var gone={};(D.trash||[]).forEach(function(x){if(x&&x.id!=null)gone[x.id]=x});(v.purged||[]).concat(D.purged||[]).forEach(function(id){gone[id]=1});
+ D.docs=(D.docs||[]).filter(function(x){var g=gone[x.id];if(!g)return true;if(g===1)return false;return newer(x,g)});
+ if(v.purged&&v.purged.length){var ps={};(D.purged||[]).concat(v.purged).forEach(function(id){ps[id]=1});D.purged=Object.keys(ps)}
+ return n}
+window.yumIdbLoad=function(){if(!window.__yumIdb){window.__yumIdbOK=true;return Promise.resolve(0)}
+ return get().then(function(v){var n=0;try{if(v)n=mergeIn(v)}catch(e){console.warn('[일지 보관함] 합치기 실패',e)}window.__yumIdbOK=true;
+  console.log('[일지 보관함] 이 PC 일지 사본 '+((v&&v.docs||[]).length)+'건 불러옴');
+  try{if(typeof DB!=='undefined'&&DB.data){DB.save()}}catch(e){}   /* 예전 방식(localStorage에 일지) 사본을 옮겨 담고 localStorage를 가볍게 */
+  try{window.dispatchEvent(new CustomEvent('yum-idb-ready',{detail:{n:n}}))}catch(e){}
+  try{var app=document.getElementById('page-app');if(n&&app&&app.classList.contains('on')&&!(window.yumFormBusy&&yumFormBusy())){App.render();App.refreshChrome&&App.refreshChrome()}}catch(e){}
+  return n}).catch(function(e){console.warn('[일지 보관함] 열기 실패 — 예전 방식으로 저장',e);window.__yumIdb=false;window.__yumIdbOK=true;try{DB.save()}catch(x){}return 0})};
+})();
 /* 예전 백업 사본(처음 서버 연결할 때 한 번 만든 전체 복사본)은 서버가 원본이 된 지금은 필요 없음 → 지워서 공간 확보 */
 try{if(localStorage.getItem(DBK+'_backup')!=null&&localStorage.getItem(DBK)!=null){localStorage.removeItem(DBK+'_backup');console.log('[저장 공간] 예전 백업 사본 정리')}}catch(e){}
 })();
@@ -955,11 +994,13 @@ const U={
 const DBKEY='yum_portal_v1';
 const DB={
  data:null,
- load(){try{this.data=JSON.parse(localStorage.getItem(DBKEY))}catch(e){this.data=null}
-   if(!this.data){this.data=Seed.build();this.save()}
+ load(){var prev=this.data;try{this.data=JSON.parse(localStorage.getItem(DBKEY))}catch(e){this.data=null}
+   if(!this.data){if(prev){this.data=prev;return}this.data=Seed.build();this.save()}
+   if(this.data._idbDocs){/* 2026-12-04 두 번째로 불릴 때: 메모리에 이미 있는 일지는 그대로 */this.data.docs=(prev&&prev.docs)||this.data.docs||[];this.data.trash=(prev&&prev.trash)||this.data.trash||[];if(prev&&prev.purged)this.data.purged=prev.purged}
+   try{if(!window.__yumIdbAsked){window.__yumIdbAsked=1;yumIdbLoad()}}catch(e){window.__yumIdbOK=true}
    /* 기본 비밀번호 해시 (데모 계정만, 운영 전환 시 서버(Auth)가 담당) */
    for(const u of this.data.users){if(u.pwDefault&&!u.pwHash){sha256(u.empNo+'::Pass123!').then(h=>{u.pwHash=h;this.save()})}}},
- save(){try{if(window.__YUM_LSFULL&&Date.now()-window.__YUM_LSFULL<10*60e3)throw 'skip';var o=this.data;if(window.__YUM_QM){var W=window.__WTPL||{};o=Object.assign({},o);o.forms=(o.forms||[]).map(function(f){if(f&&f.wtpl&&W[f.code]){var g=Object.assign({},f);delete g.wtpl;return g}return f});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50)}localStorage.setItem(DBKEY,JSON.stringify(o))}catch(e){if(e!=='skip'){window.__YUM_LSFULL=Date.now();console.warn('[저장 공간] 이 PC 저장 공간이 모자라 10분 동안 포털 자료 사본 저장을 쉽니다 (원본은 서버)')}} if(window.SupaSync)SupaSync.queuePush();},
+ save(){try{if(window.__YUM_LSFULL&&Date.now()-window.__YUM_LSFULL<60e3)throw 'skip';var o=this.data;if(window.__YUM_QM){var W=window.__WTPL||{};o=Object.assign({},o);o.forms=(o.forms||[]).map(function(f){if(f&&f.wtpl&&W[f.code]){var g=Object.assign({},f);delete g.wtpl;return g}return f});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50)}yumCachePut(o)}catch(e){if(e!=='skip'){window.__YUM_LSFULL=Date.now();console.warn('[저장 공간] 이 PC 저장 공간이 모자라 10분 동안 포털 자료 사본 저장을 쉽니다 (원본은 서버)')}} if(window.SupaSync)SupaSync.queuePush();},
  /* 실제 운영 전환 지점: 이 메서드만 Supabase(POSTGRES)/REST 로 교체하면 전 화면이 그대로 동작합니다. */
  replace(remote){this.data=remote;this.save()},
  reset(){localStorage.removeItem(DBKEY);location.reload()},
@@ -1231,7 +1272,7 @@ const Auth={
   DB.data.users.push({id:uid(),empNo:emp,name,dept,title,email:email||authEmail,authEmail,phone,role:'user',team,status:'pending',pwDefault:false,pwHash:await sha256(emp+'::'+pw),fails:0,joined:today()});
   this.log(null,'SIGNUP',`회원가입 신청: ${name} (${emp})`);
   if(S&&S.on()){clearTimeout(S.pushT);const pe=await S.pushNow(DB.data);
-   if(pe){DB.data.users=DB.data.users.filter(u=>u.empNo!==emp);try{localStorage.setItem(DBKEY,JSON.stringify(DB.data))}catch(e){}
+   if(pe){DB.data.users=DB.data.users.filter(u=>u.empNo!==emp);try{yumCachePut(DB.data)}catch(e){}
     return this.err('su-err','가입 정보를 서버에 저장하지 못했습니다. '+S.explain(pe))}
    try{await S.c().from('user_index').upsert({emp_no:emp,email:authEmail})}catch(e){}
   }
@@ -1352,7 +1393,7 @@ const SupaSync={
   return '서버 오류: '+m},
  adopt(data){if(!data)return;
   try{data=this.mergeState(data,DB.data,false)}catch(e){}
-  DB.data=data;try{localStorage.setItem(DBKEY,JSON.stringify(data))}catch(e){}this.lastSeen=Date.now();this.adopted=true},
+  DB.data=data;try{yumCachePut(data)}catch(e){}this.lastSeen=Date.now();this.adopted=true},
  async pushNow(data){try{for(let t=0;t<6;t++){const pr=await this.pull();let d=data;if(pr&&pr.data&&pr.data!==data){try{d=this.mergeState(pr.data,data,true)}catch(e){d=data}}const ua=new Date().toISOString();let r;if(t<5&&pr&&pr.updated_at){r=await this.c().from('app_state').update({data:d,updated_at:ua}).eq('id',1).eq('updated_at',pr.updated_at).select('updated_at');if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){console.log('[동기화] 다른 기기가 방금 저장함 → 합쳐서 다시 저장');await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}}else r=await this.c().from('app_state').upsert({id:1,data:d,updated_at:ua});if(r&&r.error)return r.error.message||'push_failed';this.lastRemoteAt=ua;this.lastSeen=Date.now();try{window.__yumPushedAt=ua}catch(e){}return null}return 'push_conflict'}catch(e){return (e&&e.message)||String(e)}},
  async resolveEmail(id){if(!id)return null;if(id.indexOf('@')>=0)return id;
   try{const r=await this.c().from('user_index').select('email').eq('emp_no',id.toLowerCase()).maybeSingle();return r&&r.data?r.data.email:null}catch(e){return null}},
@@ -2542,7 +2583,7 @@ const Sync={
  },
  broadcast(msg){if(this.ch){msg.sid=this.sid;try{this.ch.postMessage(msg);}catch(e){}}},
  receive(){const before=JSON.stringify(DB.data);
-  try{const fresh=JSON.parse(localStorage.getItem(DBKEY));if(fresh)DB.data=fresh;}catch(e){}
+  try{const fresh=JSON.parse(localStorage.getItem(DBKEY));if(fresh){if(fresh._idbDocs&&DB.data){fresh.docs=DB.data.docs;fresh.trash=DB.data.trash}DB.data=fresh}}catch(e){}
   if(JSON.stringify(DB.data)!==before)this.apply();},
  apply(){const me=Auth.user();if(!me)return;
   if(!document.getElementById('page-app').classList.contains('on'))return;
@@ -17119,7 +17160,7 @@ function hook(){
   try{if(prev&&DB.data&&DB.data!==prev&&window.SupaSync&&SupaSync.mergeState){
    var m=SupaSync.mergeState(DB.data,prev,false);
    if(m&&JSON.stringify(m.recipes||null)!==JSON.stringify(DB.data.recipes||null)||JSON.stringify(m)!==JSON.stringify(DB.data)){
-    DB.data=m;try{localStorage.setItem('yum_portal_v1',JSON.stringify(m))}catch(e){}
+    DB.data=m;try{yumCachePut(m)}catch(e){}
     try{if(window.SupaSync&&SupaSync.on&&SupaSync.on())SupaSync.queuePush()}catch(e){}
    }}}catch(e){console.warn('[창 간 병합]',e)}
   return r};
@@ -20992,7 +21033,7 @@ function local(){var d=D()||{},out={};
  (d.purged||[]).forEach(function(id){out[id]={p:true}});return out}
 function sigOf(x){return x.p?'P':(x.t?'T':'D')+hash(canon(x.d))}
 function rowSig(r){var b=r.body||{};return b._purged?'P':(r.deleted?'T':'D')+hash(canon(b))}
-function ready(){return !!(S.on&&S.on()&&user()&&D())}
+function ready(){return !!(S.on&&S.on()&&user()&&D()&&window.__yumIdbOK)}
 async function session(){try{var g=await S.c().auth.getSession();return !!(g&&g.data&&g.data.session)}catch(e){return false}}
 var stats={up:0,down:0,lastUp:'',lastDown:'',err:''};window.yumDocSync={stats:stats,st:function(){return st},pull:function(){return pull(true)},upload:function(){return upload()},V2:V2};
 
@@ -21002,7 +21043,7 @@ function apply(rows){if(!rows||!rows.length)return false;var d=D();if(!d)return 
  var before=canon([d.docs||[],d.trash||[],d.purged||[]]),m;
  try{m=S.mergeState(Object.assign({},d,ps),d,false)}catch(e){console.warn('[일지 동기화] 합치기 실패',e);return false}
  var ch=canon([m.docs||[],m.trash||[],m.purged||[]])!==before;
- if(ch){d.docs=m.docs||[];d.trash=m.trash||[];d.purged=m.purged||[];try{localStorage.setItem('yum_portal_v1',JSON.stringify(d))}catch(e){}}
+ if(ch){d.docs=m.docs||[];d.trash=m.trash||[];d.purged=m.purged||[];try{yumCachePut(d)}catch(e){}}
  /* 서버와 같아진 일지는 「올린 것」으로 표시 */
  var L=local();rows.forEach(function(r){var x=L[r.id],rs=rowSig(r);if(rs==='P'){if(x&&x.p)st.sent[r.id]='P';return}if(x&&!x.p&&sigOf(x)===rs)st.sent[r.id]=rs});
  return ch}
@@ -21020,7 +21061,7 @@ async function reconcile(){if(RC.busy||!ready())return false;RC.busy=true;var ch
    if(x.p){if(!(l&&l.p))need.push(x.id);return}
    if(!l||l.p){if(!l)need.push(x.id);return}
    var lu=String(l.d.updatedAt||''),su=String(x.u||'');if(su>lu||(su===lu&&(+x.v||1)>(+l.d.version||1))||(!!x.deleted!==!!l.t&&su>=lu))need.push(x.id)});
-  for(var i=0;i<need.length;i+=100){var r2=await c.from('docs').select('id,body,deleted,srv_at').in('id',need.slice(i,i+100));if(r2.error)throw r2.error;if(apply(r2.data||[]))ch=true}
+  var got=[];for(var i=0;i<need.length;i+=100){var r2=await c.from('docs').select('id,body,deleted,srv_at').in('id',need.slice(i,i+100));if(r2.error)throw r2.error;got=got.concat(r2.data||[])}if(got.length&&apply(got))ch=true;
   st.full=true;if(mx)st.lastd=mx;persist();RC.at=Date.now();if(need.length)console.log('[일지 동기화] 서버와 맞춤: '+need.length+'건 다시 받음 (전체 '+idx.length+'건)');
   if(ch){rerender();try{window.dispatchEvent(new CustomEvent('yum-docs-synced',{detail:{n:need.length}}))}catch(e){}}
   return true}catch(e){console.warn('[일지 동기화] 맞추기 실패',e&&e.message||e);return false}finally{RC.busy=false}}
@@ -21100,6 +21141,7 @@ var _ms=S.mergeState;S.mergeState=function(r,l,lw){var o=_ms.apply(this,argument
  return o};
 /* 처음 · 다시 보일 때 · 20초마다 */
 setTimeout(function(){pull(true)},4000);
+window.addEventListener('yum-idb-ready',function(){setTimeout(function(){pull(true)},500)});
 setInterval(function(){pull(false)},20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(function(){pull(true)},400)});
 window.addEventListener('online',function(){pull(true)});
@@ -24711,7 +24753,7 @@ function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().f
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
 /* 2026-12-04 결재 바로 됐는지 판정 (결재 점검 · 자동 정리 공통)
    팀장 결재 = 팀장 본인 또는 그 팀 대리가 「결재」를 누른 기록 · 부문장 결재 = 이국진 부문장이 누른 기록 (최고관리자 · 시스템이 대신 누른 것은 결재 아님) */
-function supNames(){return users().filter(function(x){return x&&(x.role==='superadmin'||x.super)}).map(function(x){return K(x.name)})}
+var SUPC={t:0,v:[]};function supNames(){if(Date.now()-SUPC.t<30000)return SUPC.v;SUPC.t=Date.now();return SUPC.v=users().filter(function(x){return x&&(x.role==='superadmin'||x.super)}).map(function(x){return K(x.name)})}
 function stripD(b){return String(b||'').replace(/\s*\(대리\)\s*$/,'').trim()}
 function selfLead(d){var A=d.ap2||{},ln=LEADS[teamOfDoc(d)||A.team];if(!ln)return false;var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln);return !!(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))}
 function selfHead(d){var H0=headUser();return !!(H0&&d.authorId===H0.id)}
@@ -25278,8 +25320,8 @@ var st=document.createElement('style');st.textContent=
 '.ap-nb{display:inline-flex;align-items:center;gap:4px;margin-right:10px;padding:6px 11px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13px;text-decoration:none}.ap-nb b{background:#EF4444;color:#fff;border-radius:999px;padding:0 7px;font-size:11.5px}';
 document.head.appendChild(st);
 window.yumAP2={route:route,act:act,lists:lists,missFor:function(ds){return missFor(habit(),ds)},batchPrint:batchPrint,teamOfDoc:teamOfDoc};
-setInterval(function(){try{if(typeof DB==='undefined'||!DB.data||!me())return;route();badge();remind();wrapSigns()}catch(e){console.warn('[결재함]',e)}},15000);
-setTimeout(function(){try{if(DB.data&&me()){route();badge();wrapSigns()}}catch(e){}},6000);
+setInterval(function(){try{if(typeof DB==='undefined'||!DB.data||!me()||!window.__yumIdbOK)return;route();badge();remind();wrapSigns()}catch(e){console.warn('[결재함]',e)}},15000);
+setTimeout(function(){try{if(DB.data&&me()&&window.__yumIdbOK){route();badge();wrapSigns()}}catch(e){}},6000);
 })();
 </script>
 <script>
