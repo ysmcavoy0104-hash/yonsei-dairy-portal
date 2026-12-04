@@ -9017,7 +9017,7 @@ Doc.persist=function(mode){
 Doc.saveDraft=function(mode){Doc.persist(mode==='temp'?'temp':'saved')};
 Doc.saveEdit=function(id,mode){window.__yumDocId=id;Doc.persist(mode==='temp'?'temp':'saved')};
 /* 2026-12-02 예전 「재상신」도 새 결재함으로 (팀장 → 부문장) */
-Doc.submit=function(id){var d=(DB.data.docs||[]).find(function(x){return x.id===id});if(!d)return;delete d.ap2;d.status='saved';d.apSub=new Date().toISOString();d.apSubBy=(Auth.user()||{}).name||'';d.updatedAt=new Date().toISOString();d.version=(+d.version||1)+1;DB.save();try{U.toast('결재함으로 다시 올렸습니다 (팀장 → 부문장).','ok')}catch(e){}App.render()};
+Doc.submit=function(id){var d=(DB.data.docs||[]).find(function(x){return x.id===id});if(!d)return;delete d.ap2;d.ap2Del=new Date().toISOString();d.status='saved';d.apSub=new Date().toISOString();d.apSubBy=(Auth.user()||{}).name||'';d.updatedAt=new Date().toISOString();d.version=(+d.version||1)+1;DB.save();try{U.toast('결재함으로 다시 올렸습니다 (팀장 → 부문장).','ok')}catch(e){}App.render()};
 
 /* ---------- 5. 버튼 정리: 임시저장 / 첨부 / 저장하기 / 인쇄 (결재요청 제거) ---------- */
 function fixButtons(){
@@ -24740,7 +24740,7 @@ function notify(to,title,body,url,tag){try{if(window.yumNotify&&to&&to.length)yu
 /* ───── 올리기: 저장된 일지 → 팀장 결재 대기 ───── */
 /* 2026-11-30 바뀜: 「저장」은 결재 전 저장(계속 고칠 수 있음) · 「결재하기」를 눌러야(d.apSub) 결재함으로 올라감 */
 function unroute(){var c=cfg();if(!DB.data.docs)return;var n=0;   /* 매번 확인: 예전 버전 화면이 저장만 된 일지를 올려도 바로 되돌림 */
- DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!A||d.apSub)return;if(A.stage!=='lead'&&A.stage!=='head')return;if((A.hist||[]).some(function(h){return /^결재|^반려/.test(h.a||'')}))return;delete d.ap2;d.updatedAt=nowIso();n++});
+ DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!A||d.apSub)return;if(A.stage!=='lead'&&A.stage!=='head')return;if((A.hist||[]).some(function(h){return /^결재|^반려/.test(h.a||'')}))return;delete d.ap2;d.ap2Del=nowIso();d.updatedAt=nowIso();n++});   /* 2026-12-04 지운 시각(ap2Del)을 남김 — 없으면 다른 기기 사본의 결재 정보가 합칠 때 되살아나 지우기 ↔ 되살리기를 끝없이 반복 (일지 · 결재 상태가 보였다 안 보였다) */
  if(!n)return;save();if(n)console.log('[결재함] 저장만 하고 자동으로 올라갔던 일지 '+n+'건 → 결재 전 상태로')}
 /* 2026-11-30 결재하기 = 결재란에 내 서명이 있어야 (서명 전엔 버튼이 회색 · 누르면 「서명하세요」) */
 function signedBy(sg,u){u=u||me();if(!u||!sg)return false;return Object.keys(sg).some(function(r){var x=sg[r];return x&&x.name&&(x.id===u.id||K(x.name)===K(u.name))})}
@@ -24754,7 +24754,7 @@ function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return fals
 function curForm(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null;if(d)return formOf(d);var sel=document.getElementById('nf-form'),fid=(sel&&sel.value)||window.__yumFormId||window.__PICKFORM;return forms().filter(function(x){return x.id===fid})[0]||null}
 function needSign(){try{U.toast('결재란 「작성」 칸에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란 「작성」 칸에 서명하세요.')}}
 function canSub(d){return !!(d&&live(d)&&d.status==='saved'&&(!d.ap2||(d.ap2.stage==='reject'&&!(d.apSub&&String(d.apSub)>String(d.ap2.rejAt||'')))))}
-function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}d.apSub=nowIso();d.apSubBy=(u||{}).name||'';d.updatedAt=nowIso();d.version=(+d.version||1)+1;n++});   /* 2026-12-02 수정 시각 · 판 올림 — 안 올리면 서버와 맞출 때 예전 사본이 이겨 「올렸습니다」가 떠도 결재로 안 넘어갔음 */
+function submit(ids){var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}d.apSub=new Date(Math.max(Date.now(),(Date.parse(d.ap2&&d.ap2.rejAt||'')||0)+1,(Date.parse(d.updatedAt||'')||0)+1)).toISOString();d.apSubBy=(u||{}).name||'';d.updatedAt=d.apSub;d.version=(+d.version||1)+1;n++});   /* 2026-12-02 수정 시각 · 판 올림 — 안 올리면 서버와 맞출 때 예전 사본이 이겨 「올렸습니다」가 떠도 결재로 안 넘어갔음 */
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
 /* 2026-12-04 결재 바로 됐는지 판정 (결재 점검 · 자동 정리 공통)
    팀장 결재 = 팀장 본인 또는 그 팀 대리가 「결재」를 누른 기록 · 부문장 결재 = 이국진 부문장이 누른 기록 (최고관리자 · 시스템이 대신 누른 것은 결재 아님) */
@@ -24803,18 +24803,20 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
  DB.data.docs.forEach(function(d){if(!live(d)||d.status!=='saved'||!d.apSub)return;var A=d.ap2;
   if(A){if(!(A.stage==='reject'&&String(d.apSub)>String(A.rejAt||'')))return}   /* 반려 뒤 고쳐서 다시 「결재하기」 하면 다시 올림 */
   var team=teamOfDoc(d),ln=LEADS[team],L=ln?userByName(ln):null,H=headUser(),au=users().filter(function(x){return x.id===d.authorId})[0];
-  A=d.ap2={team:team||'',at:nowIso(),lead:{uid:L?L.id:'',name:ln||'',st:'wait'},head:{uid:H?H.id:'',name:H?H.name:HEAD,st:'wait'},stage:'lead',hist:(A&&A.hist||[]).concat([{t:nowIso(),a:'올림',by:(au||{}).name||''}])};
+  var TU=new Date(Math.max(Date.now(),(Date.parse(d.updatedAt||'')||0)+1,(A&&A.hist||[]).reduce(function(m,h){return Math.max(m,Date.parse(h&&h.t||'')||0)},0)+1)).toISOString();
+  A=d.ap2={team:team||'',at:TU,lead:{uid:L?L.id:'',name:ln||'',st:'wait'},head:{uid:H?H.id:'',name:H?H.name:HEAD,st:'wait'},stage:'lead',hist:(A&&A.hist||[]).concat([{t:TU,a:'올림',by:(au||{}).name||''}])};
   if(au&&ln&&(L?au.id===L.id:K(au.name)===K(ln))){A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.stage='head'}   /* 2026-12-01 팀장이 직접 쓴 일지만 바로 부문장 · 그 밖에는 반드시 팀장 → 부문장 (팀장 계정을 못 찾아도 이름으로 기다림) */
   if(au&&H&&au.id===H.id){A.head.st='ok';A.head.at=nowIso();A.stage='done'}
   /* 팀장을 알 수 없는 일지(팀 미지정)는 기다릴 사람이 없어 멈춰 있었음 → 바로 부문장 */if(A.stage==='lead'&&!ln){A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.lead.name='(팀 미지정)';A.stage='head'}
-  d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++;if(A.stage==='lead'&&L)(toLead[L.id]=toLead[L.id]||[]).push(d)});
+  d.updatedAt=TU;d.version=(+d.version||1)+1;ch++;if(A.stage==='lead'&&L)(toLead[L.id]=toLead[L.id]||[]).push(d)});
  if(ch){save();if(HB){var H1=headUser();if(H1)notify([H1.id],'결재 요청 '+HB+'건','부문장 결재 없이 완료로 넘어갔던 일지 — 다시 결재해 주세요',ROUTE,'ap2-head')}Object.keys(toLead).forEach(function(id){var L=toLead[id];notify([id],'결재 요청 '+L.length+'건',L.map(function(d){return formOf(d).name||d.title||''}).slice(0,3).join(' · '),ROUTE,'ap2-lead');try{var dp=depOf((L[0].ap2||{}).team),du=dp&&(dp.uid?users().filter(function(x){return x.id===dp.uid})[0]:userByName(dp.name));if(du&&du.id!==id)notify([du.id],'(팀장 대리) 결재 요청 '+L.length+'건',L.map(function(d){return formOf(d).name||d.title||''}).slice(0,3).join(' · '),ROUTE,'ap2-lead')}catch(e){}})}}
 /* ───── 결재 · 반려 ───── */
 function act(ids,ok,why){var u=me();if(!u)return;var n=0,toHead=0,toLead={},toW={};
  ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!d||!d.ap2)return;var A=d.ap2,step=A.stage==='lead'?A.lead:A.stage==='head'?A.head:null;if(!step)return;
-  if(!can(d,u))return;step.st=ok?'ok':'reject';step.at=nowIso();step.by=u.name+(step.uid&&step.uid!==u.id?' (대리)':'');if(A.stage==='lead'&&!(K(A.lead.name)===K(u.name)||A.lead.uid===u.id)&&isDep(u,A.team))step.dep=u.name;else delete step.dep;if(!ok){step.why=why||'';A.stage='reject';A.rejAt=nowIso();(toW[d.authorId]=toW[d.authorId]||[]).push(d)}
-  else if(A.stage==='lead'){A.stage='head';toHead++}else{A.stage='done';A.doneAt=nowIso();if(A.lead.uid)(toLead[A.lead.uid]=toLead[A.lead.uid]||[]).push(d)}
-  A.hist=(A.hist||[]).concat([{t:nowIso(),a:ok?'결재':'반려'+(why?' · '+why:''),by:u.name}]);d.updatedAt=nowIso();n++});
+  if(!can(d,u))return;var T0=Math.max(Date.parse(d.updatedAt||'')||0,(A.hist||[]).reduce(function(m,h){return Math.max(m,Date.parse(h&&h.t||'')||0)},0)),TT=new Date(Math.max(Date.now(),T0+1)).toISOString();   /* 2026-12-04 이 기기 시계가 늦어도 결재 · 반려가 앞선 기록보다 뒤 시각이 되게 (아니면 서버와 합칠 때 예전 것으로 보고 반려가 사라짐) */
+  step.st=ok?'ok':'reject';step.at=TT;step.by=u.name+(step.uid&&step.uid!==u.id?' (대리)':'');if(A.stage==='lead'&&!(K(A.lead.name)===K(u.name)||A.lead.uid===u.id)&&isDep(u,A.team))step.dep=u.name;else delete step.dep;if(!ok){step.why=why||'';A.stage='reject';A.rejAt=TT;(toW[d.authorId]=toW[d.authorId]||[]).push(d)}
+  else if(A.stage==='lead'){A.stage='head';toHead++}else{A.stage='done';A.doneAt=TT;if(A.lead.uid)(toLead[A.lead.uid]=toLead[A.lead.uid]||[]).push(d)}
+  A.hist=(A.hist||[]).concat([{t:TT,a:ok?'결재':'반려'+(why?' · '+why:''),by:u.name}]);d.updatedAt=TT;d.version=(+d.version||1)+1;n++});
  if(!n){try{U.toast('결재할 일지가 없습니다.','bad')}catch(e){}return}
  save();var H=headUser();if(toHead&&H)notify([H.id],'최종 결재 요청 '+toHead+'건',u.name+' 팀장 결재 완료',ROUTE,'ap2-head');
  Object.keys(toLead).forEach(function(id){notify([id],'결재 완료 — 인쇄해서 보관하세요',toLead[id].length+'건 · '+HEAD+' 부문장 최종 결재',ROUTE+'?t=print','ap2-print')});
@@ -24978,7 +24980,9 @@ function apMergeWrap(){if(!window.SupaSync||!SupaSync.mergeState||SupaSync.merge
  SupaSync.mergeState=function(remote,local,lw){var out=_m(remote,local,lw);try{if(!out||!out.docs||!remote||!local)return out;var M={};(remote.docs||[]).concat(local.docs||[]).forEach(function(x){if(!x||!x.id)return;(M[x.id]=M[x.id]||[]).push(x)});
   out.docs=out.docs.map(function(d){var C=M[d&&d.id];if(!C||C.length<2)return d;var o=C.filter(function(x){return x!==d})[0];if(!o)return d;var nd=null;function W(){if(!nd)nd=Object.assign({},d);return nd}
    if(o.apSub&&String(o.apSub)>String(d.apSub||'')){W().apSub=o.apSub;nd.apSubBy=o.apSubBy;if(nd.status==='temp'||nd.status==='draft')nd.status='saved'}
-   if(o.ap2&&(!d.ap2||lastT(o.ap2)>lastT(d.ap2))){W().ap2=o.ap2}
+   var del=[String(d.ap2Del||''),String(o.ap2Del||'')].sort().pop();if(del&&del!==String(d.ap2Del||'')){W().ap2Del=del}
+   if(o.ap2&&lastT(o.ap2)>del&&(!d.ap2||lastT(o.ap2)>lastT(d.ap2))){W().ap2=o.ap2}
+   else if(d.ap2&&del&&lastT(d.ap2)<del){W();delete nd.ap2}   /* 지운 뒤의 예전 결재 정보는 살리지 않음 */
    return nd||d});}catch(e){}return out};SupaSync.mergeState.__ap2m=1})()}
 try{apMergeWrap();setTimeout(apMergeWrap,0);setTimeout(apMergeWrap,4000)}catch(e){}
 
