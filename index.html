@@ -4374,14 +4374,23 @@ window.addEventListener('load',function(){setTimeout(attach,200);setTimeout(atta
 
 /* ---------- 결재란 서명 ---------- */
 var ROLE_LABEL={writer:'서명하기',review:'검토하기',approve:'승인하기'};
-function signState(){var d=window.__CURDOC;return (d&&d.signs)?d.signs:(window.__SIGN||{})}
+function signState(){var d=window.__CURDOC,b=(d&&d.signs)?d.signs:(window.__SIGN||{});
+ /* 2026-12-04 결재함에서 팀장 · 부문장이 결재한 것(검토 · 승인)도 화면 결재란에 보이게 (예전: 인쇄에만 나오고 화면은 공란) */
+ var id2=window.__yumDocId||((/[?&]edit=([^&]+)/.exec(location.hash||''))||[])[1],d2=d;if(!d2||!d2.ap2){var _i=(d&&d.id)||(id2&&decodeURIComponent(id2)),_o=(_i&&typeof DB!=='undefined'&&DB.data)?(DB.data.docs||[]).filter(function(x){return x&&x.id===_i})[0]:null;if(_o)d2=_o}   /* 수정 화면(작성창)에서도 */
+ if(d2&&window.yumWordSigns){try{var w=window.yumWordSigns(d2)||{},o=Object.assign({},w,b);['review','approve'].forEach(function(r){if(w[r]&&w[r].name&&!(b[r]&&b[r].name))o[r]=Object.assign({},w[r],{ap:1})});return o}catch(e){}}
+ return b}
 function sgCell(role){
  var s=signState()[role];
+ if(s&&s.name&&s.ap)return '<div class="sgn">'+esc(s.name)+'</div><div class="sgd">'+esc(String(s.at||'').slice(0,10))+'</div><div class="sgi">인</div>';   /* 결재함 결재(검토 · 승인) — 여기서 바꾸지 않음 */
  if(s&&s.name){var _me=(typeof Auth!=='undefined'&&Auth.user&&Auth.user())||{},_mine=(s.id&&s.id===_me.id)||(!s.id&&s.name===_me.name);return '<div class="sgn">'+esc(s.name)+'</div><div class="sgd">'+esc(String(s.at||'').slice(0,10))+'</div><div class="sgi">인</div>'+(window.__PAPER_ED===false?'':'<a href="javascript:void(0)" class="sgx" onclick="window.yumSign(\''+role+'\''+(_mine?',1':'')+')" style="font-size:10px;color:#888;text-decoration:underline">'+(_mine?'서명 취소':'내 이름으로 서명')+'</a>')}
  if(window.__PAPER_ED===false)return '<div class="sgn">&nbsp;</div><div class="sgd">&nbsp;</div>';
   return '<button class="btn btn-ghost btn-sm sgbtn" onclick="window.yumSign(\''+role+'\')">'+(ROLE_LABEL[role]||'서명')+'</button>';
 }
+window.yumSgState=signState;window.yumSgCell=sgCell;
 window.yumRefreshSg=function(){var el=document.querySelectorAll('[data-sg]');for(var i=0;i<el.length;i++)el[i].innerHTML=sgCell(el[i].getAttribute('data-sg'))};
+/* 2026-12-04 작성창(수정 화면)을 연 뒤 결재란을 한 번 더 채움 — 결재함 결재(검토 · 승인)가 처음 그릴 때 빠지던 것 */
+window.addEventListener('hashchange',function(){if(/^#\/doc-new\?edit=/.test(location.hash||''))[300,1200].forEach(function(t){setTimeout(function(){try{window.yumRefreshSg()}catch(e){}},t)})});
+setTimeout(function(){if(/^#\/doc-new\?edit=/.test(location.hash||''))try{window.yumRefreshSg()}catch(e){}},2500);
 var _ra=window.yumRefreshAppr;
 window.yumRefreshAppr=function(){try{if(_ra)_ra()}catch(e){}window.yumRefreshSg()};
 
@@ -4423,7 +4432,7 @@ window.yumTplHTML=function(c,grid,ed){
  }
  return out+lit(txt.slice(last))+(opened?'</div>':'')};
 window.yumOverlay=function(c,mode,sgs){
- var h='';
+ var h='';if(!sgs&&mode!=='edit'){try{sgs=signState()}catch(e){}}   /* 2026-12-04 따로 그리는 결재란(Aseptic · CIP 일보 등): 화면에서도 작성 · 검토 · 승인 서명 보이게 (예전: 화면에서는 늘 공란) */
  (c.img||[]).forEach(function(m){h+='<img src="'+(m.src.charAt(0)==='@'?((window.__YUM_IMG||{})[m.src.slice(1)]||''):m.src)+'" style="position:absolute;left:'+m.x+'pt;top:'+m.y+'pt;width:'+m.w+'pt;height:'+m.h+'pt;max-width:none;z-index:2;pointer-events:none">'});
  if(c.sgb){var s=c.sgb,role=['writer','review','approve'],hd=['작  성','검  토','승  인'];
   var bx=function(r){if(mode==='edit')return '<span class="sgbox" data-sg="'+r+'">'+sgCell(r)+'</span>';var q=(sgs||{})[r]||{};return q.name?('<b>'+esc(q.name)+'</b><br><span style="font-size:7pt">'+esc(String(q.at||'').slice(0,10))+'</span><br><span class="sgi">인</span>'):'&nbsp;'};
@@ -5940,7 +5949,7 @@ function fix(tb){ if(!isAppr(tb))return 0;
     if(!role)continue;
     var tgt=null; for(var n=0;n<lc.length;n++)if(lc[n].s===hr[k2].s)tgt=lc[n].c;
     if(!tgt)continue;
-    var b=tgt.querySelector('.sgbtn');
+    var _ap=null;try{_ap=(window.yumSgState&&window.yumSgState()||{})[role]}catch(e){}if(_ap&&_ap.ap&&_ap.name){if(!tgt.querySelector('.sgn'))tgt.innerHTML=window.yumSgCell(role);n2++;continue}var b=tgt.querySelector('.sgbtn');
     if(!b){b=mkbtn(role,lab);tgt.textContent='';tgt.appendChild(b);}
     else{b.setAttribute('data-sg',role);b.onclick=function(){return window.yumSignName(this,this.getAttribute('data-sg'))};}
     if(!b.classList.contains('signed'))b.textContent=lab;
@@ -6026,7 +6035,7 @@ function fixTbl(tb){if(!isAppr(tb))return 0;
   for(var key in M){if(t2.indexOf(key)>=0&&t2.length<=4){role=M[key][0];lab=M[key][1];}}
   if(!role)continue;
   var tgt=null;for(var n=0;n<lc.length;n++)if(lc[n].s===hr[k2].s)tgt=lc[n].c; if(!tgt)continue;
-  var b=tgt.querySelector('.sgbtn');
+  var _ap=null;try{_ap=(window.yumSgState&&window.yumSgState()||{})[role]}catch(e){}if(_ap&&_ap.ap&&_ap.name){if(!tgt.querySelector('.sgn'))tgt.innerHTML=window.yumSgCell(role);n2++;continue}var b=tgt.querySelector('.sgbtn');
   if(!b){b=mkbtn(role,lab);tgt.textContent='';tgt.appendChild(b);}
   else{b.setAttribute('data-sg',role);b.onclick=function(){return window.yumSignName(this,this.getAttribute('data-sg'))};
     imp(b,'padding','5px 8px');imp(b,'font-size','12.5px');imp(b,'min-height','28px');}
@@ -25309,6 +25318,8 @@ setInterval(function(){try{edBtn()}catch(e){}},800);
 try{var _g=App.go;App.go=function(h){var cur=location.hash||'';if(/^#\/approval\?tab=saved/.test(String(h||''))&&/^#\/doc\//.test(cur)&&window.__yumDocId){var id=window.__yumDocId;window.__yumInline=cur;try{U.toast('저장했습니다 — 결재 전입니다. 다 쓰고 서명한 뒤 「결재하기」를 누르세요.','ok')}catch(e){}return}return _g.apply(this,arguments)}}catch(e){}
 /* 인쇄 칸 결재란: 팀장 = 검토, 부문장 = 승인 */
 function wrapSigns(){var w=window.yumWordSigns;if(w&&w.__ap2)return;var g=function(d){var s={};try{if(w)s=w.apply(this,arguments)||{}}catch(e){}if(d&&d.ap2){var A=d.ap2;s=Object.assign({},s);if(A.lead&&A.lead.st==='ok'&&!A.lead.auto)s.review={name:(window.yumAp2LeadName?yumAp2LeadName(A):A.lead.name),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return s};g.__ap2=1;window.yumWordSigns=g}
+/* 2026-12-04 결재함 결재(검토 · 승인)를 결재란에 바로 붙임 — 예전엔 6초 뒤에야 붙어서 그 전에 연 작성창 결재란이 공란 */
+try{wrapSigns()}catch(e){}setTimeout(function(){try{wrapSigns();window.yumRefreshSg&&window.yumRefreshSg()}catch(e){}},800);
 var st=document.createElement('style');st.textContent=
 '.ap{max-width:1180px}.ap-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}.ap-hd h1{margin:0;font-size:24px}.ap-hd span{color:#64748B;font-size:13px}'+
 '.ap-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}.ap-flow span{background:#fff;border:1px solid #E2E8F0;border-radius:9px;padding:5px 10px;font-weight:700}.ap-flow small{display:block;font-weight:500;color:#64748B;font-size:11px}.ap-flow i{font-style:normal;color:#94A3B8}'+
