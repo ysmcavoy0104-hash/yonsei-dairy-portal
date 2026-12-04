@@ -1152,9 +1152,15 @@ const Seed={
 /* ============ AUTH ============ */
 const Auth={
  sessKey:'yum_sess',
- user(){let s=null;try{s=JSON.parse(sessionStorage.getItem(this.sessKey)||localStorage.getItem(this.sessKey)||'null')}catch(e){}
-  if(!s)return null;if(s.exp&&Date.now()>s.exp){this.logout(true);return null}
-  const u=DB.data.users.find(x=>x.id===s.uid);return (u&&u.status==='active')?u:null},
+ user(){let s=null,inLS=false;try{const a=sessionStorage.getItem(this.sessKey);if(a)s=JSON.parse(a);else{s=JSON.parse(localStorage.getItem(this.sessKey)||'null');inLS=!!s}}catch(e){}
+  if(!s)return null;
+  /* 2026-12-04 로그인 유지: 포털을 켜 두고 쓰는 동안에는 만료 시각을 1분마다 뒤로 미룸 (12시간 근무 중 만료돼 로그아웃 → 자동 로그인되며 쓰던 일지가 사라졌음) */
+  if(s.exp){const now=Date.now(),span=s.span||Math.max(12*3600e3,s.exp-(s.at||now));if(now>s.exp&&!(window.yumFormBusy&&yumFormBusy())){this.logout(true);return null}
+   if(now-(s.ref||0)>60000){s.span=span;s.ref=now;s.exp=now+span;try{(inLS?localStorage:sessionStorage).setItem(this.sessKey,JSON.stringify(s))}catch(e){}}}
+  const u=(DB.data.users||[]).find(x=>x.id===s.uid);
+  if(u){if(u.status==='active'){this._last=u;return u}return null}
+  /* 서버 데이터를 바꿔 끼우는 순간 등 명단에서 잠깐 못 찾으면 직전 로그인 정보로 유지 */
+  if(this._last&&this._last.id===s.uid)return this._last;return null},
  tab(t){['login','signup','reset'].forEach(k=>{$('#f-'+k).style.display=k===t?'block':'none';$('#tab-'+k).classList.toggle('on',k===t)});
   $('#su-ok').classList.remove('on');$('#rs-ok').classList.remove('on')},
  err(id,msg){const e=$('#'+id);e.textContent=msg;e.classList.add('on')},
@@ -1465,7 +1471,7 @@ const App={
 
  baseRoute:'',
  render(){
-  const me=Auth.user();if(!me){this.goAuth('login');return}
+  const me=Auth.user();if(!me){var hasS=false;try{hasS=!!(sessionStorage.getItem(Auth.sessKey)||localStorage.getItem(Auth.sessKey))}catch(e){}if(hasS&&(this._rt=(this._rt||0)+1)<=10){var self=this;setTimeout(function(){self.render()},800);return}this._rt=0;this.goAuth('login');return}this._rt=0;
   const h=location.hash||'#/dash';
   const [path,qs]=h.split('?');const q={};if(qs)qs.split('&').forEach(kv=>{const [k,v]=kv.split('=');q[k]=decodeURIComponent(v||'')});
   this.baseRoute=path.split('/').slice(0,2).join('/');
@@ -18384,6 +18390,7 @@ function verOf(r){return r.headers.get('etag')||r.headers.get('last-modified')||
 function verCheck(){if(UPD||!/^https?:/.test(location.protocol))return;
  fetch(location.href.split('#')[0],{method:'HEAD',cache:'no-store'}).then(function(r){var v=verOf(r);if(!v||!r.ok)return;if(!BASE){BASE=v;return}if(v!==BASE)apply()}).catch(function(){})}
 function apply(){
+ if(onForm())return;   /* 2026-12-04 일지 쓰는 중에는 새로고침 안 함 — 쓰던 내용이 사라지고 로그아웃 · 자동 로그인처럼 보였음 · 작성 화면을 나가면 다음 확인(5분) 때 적용 */
  if(onForm()){var d=curDoc();
   if(d&&['temp','saved','draft'].indexOf(d.status)<0)return;   /* 결재 중인 문서 수정 중 → 다음 확인 때 다시 */
   if(dirty||!d){var hasVal=false;try{document.querySelectorAll('#docpaper input,#docpaper textarea').forEach(function(e){if(e.value&&e.type!=='hidden')hasVal=true})}catch(e){}
@@ -24906,7 +24913,7 @@ function apMergeWrap(){if(!window.SupaSync||!SupaSync.mergeState||SupaSync.merge
 try{apMergeWrap();setTimeout(apMergeWrap,0);setTimeout(apMergeWrap,4000)}catch(e){}
 
 function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u),Lx=lists(),t=tabQ()||S.t;
- var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd})/* 최고관리자는 결재 안 함 → 보기 전용 탭 */.concat(sp||hd?[['lw','팀장 결재 대기',Lx.lw.length]]:[]).concat(sp||hd?[['chk','결재 점검',chkList().filter(function(d){return probOf(d).length}).length]]:[]).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
+ var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd})/* 최고관리자는 결재 안 함 → 보기 전용 탭 */.concat(sp||hd?[['lw','팀장 결재 대기',Lx.lw.length]]:[]).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 (내 일지)',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
  if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
  var who=sp?'최고관리자 (모든 팀 보기 · 결재는 팀장 · 부문장만)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
  /* 2026-11-30 팀별로 나눠 보기 */
