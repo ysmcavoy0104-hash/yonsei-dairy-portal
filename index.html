@@ -14421,8 +14421,9 @@ Views.docs=function(tab){
  h+='<div class="tabs">'+tabs.map(function(t){return '<button class="'+(t[0]===tab?'on':'')+'" onclick="'+href(t[0],cat)+'">'+t[1]+' <span style="font-size:11px;color:var(--faint)">'+src(t[0]).length+'</span></button>'}).join('')+'</div>';
  h+='<div class="ds-cats">'+CATS.map(function(c){var n=c[0]==='all'?list.length:(cnt[c[0]]||0);if(c[0]==='공통'&&!n)return '';
   return '<button class="ds-cat'+(c[0]===cat?' on':'')+'" style="--c:'+c[3]+'" onclick="'+href(tab,c[0])+'"><span class="ic">'+c[2]+'</span>'+c[1]+' <b>'+n+'</b></button>'}).join('')+'</div>';
- if(!shown.length)return h+'<div class="panel"><div class="empty"><b>문서가 없습니다</b>'+(cat!=='all'?'다른 팀을 고르거나 ':'')+'상단 탭을 변경하거나 새 문서를 작성해 보세요</div></div>';
- h+=(window.yumDS&&yumDS.bar?yumDS.bar():'');var head='<thead><tr><th>문서번호</th><th class="ds-sh" onclick="yumDS.sort(\'name\')">문서명'+(window.yumDS&&yumDS.ar?yumDS.ar('name'):'')+'</th><th class="ds-sh" onclick="yumDS.sort(\'kind\')">종류'+(window.yumDS&&yumDS.ar?yumDS.ar('kind'):'')+'</th><th>작성자</th><th>부서</th><th>작성일</th><th class="c">상태</th><th class="c">버전</th><th class="c"></th></tr></thead>';
+ h+=(window.yumDS&&yumDS.bar?yumDS.bar():'');   /* 2026-12-04 빈 목록일 때도 호기 버튼이 보이게 (예전: 기억된 호기 필터가 숨어서 「포장 0건」) */
+ if(!shown.length){var cond=[];try{var Q0=q();var pn={today:'오늘',week:'이번 주',month:'이번 달',last:'지난달',date:'날짜 지정'}[Q0.get('per')||''];if(pn)cond.push('기간 「'+pn+'」');if(Q0.get('q'))cond.push('검색어');var ho=cat==='포장팀'&&sessionStorage.getItem('yum_dsho');if(ho)cond.push('호기 「'+(ho==='-'?'호기 미선택':ho+'호기')+'」')}catch(e){}
+  return h+'<div class="panel"><div class="empty"><b>'+(cond.length?cond.join(' · ')+' 조건에 맞는 문서가 없습니다':'문서가 없습니다')+'</b>'+(cond.length?'<a href="javascript:void 0" onclick="try{sessionStorage.removeItem(\'yum_dsho\')}catch(e){}yumDF.set({q:\'\',per:\'\',d:\'\'})" style="font-weight:800">조건 지우고 전체 보기</a>':(cat!=='all'?'다른 팀을 고르거나 ':'')+'상단 탭을 변경하거나 새 문서를 작성해 보세요')+'</div></div>'}var head='<thead><tr><th>문서번호</th><th class="ds-sh" onclick="yumDS.sort(\'name\')">문서명'+(window.yumDS&&yumDS.ar?yumDS.ar('name'):'')+'</th><th class="ds-sh" onclick="yumDS.sort(\'kind\')">종류'+(window.yumDS&&yumDS.ar?yumDS.ar('kind'):'')+'</th><th>작성자</th><th>부서</th><th>작성일</th><th class="c">상태</th><th class="c">버전</th><th class="c"></th></tr></thead>';
  var row=function(d){var f=formMap()[d.formId]||{};return '<tr class="ds-r"><td style="white-space:nowrap">'+esc2(d.docNo)+'</td><td><a href="#/doc/'+d.id+'" class="link" style="font-weight:600">'+esc2(window.yumDocTitleClean?yumDocTitleClean(d.title):d.title)+'</a></td>'+
   '<td>'+esc2(f.name||'-')+(window.yumDocKindTag?yumDocKindTag(d,f):'')+'</td><td>'+userName(d.authorId)+'</td><td>'+deptName(d.dept)+'</td><td style="white-space:nowrap">'+fmtD(String(d.createdAt||'').slice(0,10))+'</td>'+
   '<td class="c">'+statusBadge(d.status)+'</td><td class="c">v'+(d.version||1)+'</td><td class="c" style="white-space:nowrap">'+window.yumRowAct(d,tab)+'</td></tr>'};
@@ -19157,7 +19158,7 @@ function pad(n){return String(n).padStart(2,'0')}
 function ymd(t){return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())}
 function q(){var m=/\?(.*)$/.exec(location.hash||''),Q=new URLSearchParams(m?m[1]:'');
  /* 2026-11-23 기간 필터 기억: 주소에 기간이 없으면(다른 화면 갔다 온 경우) 마지막에 고른 기간으로 */
- if(!Q.has('per')&&!Q.has('d')){try{var sv=JSON.parse(localStorage.getItem('yum_df_per')||'null');if(sv&&sv.per&&sv.per!=='all'){Q.set('per',sv.per);if(sv.d)Q.set('d',sv.d)}}catch(e){}}
+ if(!Q.has('per')&&!Q.has('d')){try{localStorage.removeItem('yum_df_per');var sv=JSON.parse(sessionStorage.getItem('yum_df_per')||'null');if(sv&&sv.per&&sv.per!=='all'){Q.set('per',sv.per);if(sv.d)Q.set('d',sv.d)}}catch(e){}}
  return Q}
 function dayOf(d){var g=(d.data&&d.data.grid)||{};var p=d.data&&d.data.pdate;if(p)return String(p).slice(0,10);if(g.dY&&g.dM&&g.dD)return g.dY+'-'+pad(+g.dM)+'-'+pad(+g.dD);
  var t=Date.parse(d.createdAt||'');return isNaN(t)?'':ymd(new Date(t))}
@@ -19182,7 +19183,7 @@ function bar(kw,per,dd,n,tot){
   (per==='date'?'<input type="date" id="df-d" value="'+(dd||ymd(new Date()))+'" onchange="yumDF.set({d:this.value})">':'')+'</div>'+
   ((kw||per!=='all')?'<div class="df-n">'+n+'건 / 전체 '+tot+'건 <a href="javascript:void 0" onclick="yumDF.set({q:\'\',per:\'all\',d:\'\'})">조건 지우기</a></div>':'')+'</div>'}
 function go(p){var Q=q();Object.keys(p).forEach(function(k){if(p[k])Q.set(k,p[k]);else Q.delete(k)});
- try{if('per' in p||'d' in p)localStorage.setItem('yum_df_per',JSON.stringify({per:Q.get('per')||'all',d:Q.get('d')||''}))}catch(e){}var h='#/docs?'+Q.toString();
+ try{if('per' in p||'d' in p)sessionStorage.setItem('yum_df_per',JSON.stringify({per:Q.get('per')||'all',d:Q.get('d')||''}))}catch(e){}var h='#/docs?'+Q.toString();
  /* 주소만 바꾸고 목록만 다시 그림 (검색칸 입력 중에도 바로 반영) */
  try{history.replaceState(null,'',location.pathname+location.search+h);var M=document.getElementById('main');if(M){M.innerHTML=Views.docs(Q.get('tab')||'all');return}}catch(e){}
  location.hash=h}
@@ -19254,7 +19255,7 @@ function legacy(d){var t=Date.parse(d.createdAt||d.savedAt||d.updatedAt||'');ret
 function writing(d){if(!d)return false;if(d.closedAt&&d.status==='saved')return false;if(d.status==='temp'||d.status==='draft')return true;
  return d.status==='saved'&&!legacy(d)&&!signed(d)&&!d.printedAt}
 /* 2026-11-30 정리: 그저께 이전(어제 · 오늘 일지는 그대로) 「작성중」 · 최종 저장 안 된 일지 → 저장완료 (최고관리자 계정으로 한 번) */
-function closeOld(){try{var u=Auth.user();if(!u||u.role!=='superadmin'||!DB.data||!DB.data.docs)return false;DB.data._fixes=DB.data._fixes||{};if(DB.data._fixes.close1130)return true;
+function closeOld(){return true;/* 2026-12-04 끝난 일회성 정리 — 다시 돌면 그저께 이전 작성중 일지가 모두 저장완료로 바뀌어 「작성중이 사라짐」 */try{var u=Auth.user();if(!u||u.role!=='superadmin'||!DB.data||!DB.data.docs)return false;DB.data._fixes=DB.data._fixes||{};if(DB.data._fixes.close1130)return true;
  var t=new Date(Date.now()+9*3600e3-2*864e5).toISOString().slice(0,10),now=new Date().toISOString(),n=0;
  var P2=function(n){return String(n).padStart(2,'0')},dayOf=function(d){var g=(d.data&&d.data.grid)||{},p=d.data&&d.data.pdate;if(p)return String(p).slice(0,10);if(g.dY&&g.dM&&g.dD)return g.dY+'-'+P2(+g.dM)+'-'+P2(+g.dD);var x=Date.parse(d.createdAt||'');return isNaN(x)?'':new Date(x+9*3600e3).toISOString().slice(0,10)};
  DB.data.docs.forEach(function(d){if(!d||d.status==='deleted'||d.deleted)return;var day=dayOf(d);if(!day||day>t)return;if(!writing(d))return;d.status='saved';d.savedAt=d.savedAt||d.updatedAt||now;d.closedAt=now;d.updatedAt=now;n++});
@@ -21055,7 +21056,7 @@ function rerender(){try{var app=document.getElementById('page-app');if(app&&app.
 var RC={at:0,busy:false};
 async function reconcile(){if(RC.busy||!ready())return false;RC.busy=true;var ch=false;
  try{if(!(await session()))return false;var c=S.c(),idx=[],from=0,mx=st.lastd||'';
-  for(var g=0;g<200;g++){var r=await c.from('docs').select('id,deleted,srv_at,u:body->>updatedAt,v:body->>version,p:body->>_purged').order('id',{ascending:true}).range(from,from+999);if(r.error)throw r.error;var a=r.data||[];idx=idx.concat(a);if(a.length<1000)break;from+=1000}
+  for(var g=0;g<200;g++){var r=await c.from('docs').select('id,deleted,srv_at,u:body->>updatedAt,v:body->>version,p:body->>_purged').order('id',{ascending:true}).range(from,from+999);if(r.error)throw r.error;var a=r.data||[];idx=idx.concat(a);if(!a.length)break;from+=a.length}
   var L=local(),need=[];
   idx.forEach(function(x){if(String(x.srv_at)>mx)mx=String(x.srv_at);var l=L[x.id];
    if(x.p){if(!(l&&l.p))need.push(x.id);return}
@@ -21075,7 +21076,7 @@ async function pull(force){if(pBusy||!ready())return;if(!force&&document.hidden)
  try{if(!(await session()))return;
   var c=S.c();
   if(!st.full){/* 이 기기 첫 연결: 전체를 한 번 받음 (200줄씩) */
-   var all=[],from=0,mx='';for(var g=0;g<100;g++){var r=await c.from('docs').select('id,body,deleted,srv_at').order('id',{ascending:true}).range(from,from+199);if(r.error)throw r.error;var a=r.data||[];all=all.concat(a);a.forEach(function(x){if(String(x.srv_at)>mx)mx=String(x.srv_at)});if(a.length<200)break;from+=200}
+   var all=[],from=0,mx='';for(var g=0;g<100;g++){var r=await c.from('docs').select('id,body,deleted,srv_at').order('id',{ascending:true}).range(from,from+199);if(r.error)throw r.error;var a=r.data||[];all=all.concat(a);a.forEach(function(x){if(String(x.srv_at)>mx)mx=String(x.srv_at)});if(!a.length)break;from+=a.length}
    var nLocal=((D()||{}).docs||[]).length;if(!all.length&&nLocal>20){console.warn('[일지 동기화] 서버 일지 표가 비어 있어 첫 연결을 미룹니다');return}
    ch=apply(all);got=all.length;st.full=true;st.lastd=mx||new Date().toISOString();
   }else{/* 바뀐 것만: 마지막 받은 시각 2분 전부터 (동시에 저장된 것 놓치지 않게) */
@@ -24402,8 +24403,8 @@ var st=document.createElement('style');st.textContent=CSS;document.head.appendCh
  var D=window.yumDS=window.yumDS||{},HOS=['A','B','C','D','E','F'];
  function catNow(){var m=/[?&]cat=([^&]*)/.exec(location.hash||'');if(m)return decodeURIComponent(m[1]);try{return sessionStorage.getItem('yum_dscat')||'all'}catch(e){return 'all'}}
  function onDocs(){return /^#\/docs/.test(location.hash||'')}
- function hf(){try{return localStorage.getItem('yum_dsho')||''}catch(e){return ''}}
- function setHf(v){try{localStorage.setItem('yum_dsho',v||'')}catch(e){}}
+ function hf(){try{localStorage.removeItem('yum_dsho');return sessionStorage.getItem('yum_dsho')||''}catch(e){return ''}}   /* 2026-12-04 다음 방문까지 남아 포장팀 일지가 안 보였음 → 이 창에서만 */
+ function setHf(v){try{sessionStorage.setItem('yum_dsho',v||'')}catch(e){}}
  function fm(){var M={};(DB.data.forms||[]).forEach(function(f){M[f.id]=f});return M}
  /* 문서의 호기 하나: 고른 호기가 하나일 때만 */
  /* 호기 정하기 (2026-11-25 고침): ① 일지 안에서 고른 호기 칸(…_ho · hogi) → ② 일지 표시 꼬리표 → ③ 양식 이름에 호기가 「하나만」 있을 때
