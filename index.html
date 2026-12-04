@@ -1450,7 +1450,7 @@ const App={
  goAuth(t){this.show('auth');Auth.tab(t||'login');if(t==='signup'){$('#su-dept').innerHTML=DB.data.departments.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}},
  goLanding(){this.show('landing');renderHomeGlance()},
  show(p){['landing','auth','app'].forEach(x=>$('#page-'+x).classList.toggle('on',x===p));if(p==='landing')try{syncLnavAuth()}catch(e){}},
- openPortal(){this.show('app');this.buildSidebar();if(!location.hash.startsWith('#/')){try{if(window.yumGoHome){yumGoHome();return}}catch(e){}this.go('#/dash')}else this.render()},
+ openPortal(){this.show('app');this.buildSidebar();if(!location.hash.startsWith('#/')){try{if(window.yumGoHome){yumGoHome();return}}catch(e){}this.go('#/juice')}else this.render()},
 
  navItems(){
   const me=Auth.user();const pend=myTodoApprovals().length;
@@ -14318,7 +14318,7 @@ function view(){
  var mT=days.map(function(d){return mx[d]&&PD?PD.day('mix',d).nb:null}),jT=days.map(function(d){return jx[d]&&PD?PD.day('juice',d).use:null}),sT=days.map(function(d){var v=sx[d]?sterDay(d):null;return v?v.q:null});
  var h='<div class="ov">';
  h+='<div class="ov-hd"><div><div class="ov-en">DASHBOARD OVERVIEW</div><h2>대시보드 전체보기</h2><div class="ov-sub">'+md(D)+'('+dw(D)+') 기준 · 최근 7일('+md(D0)+'~'+md(D)+') 흐름 · 저장된 일지와 지연·정비 기록으로 자동 집계</div></div>'+
-  '<div class="ov-act"><select onchange="yumOverview.pick(this.value)">'+dates.map(function(d){return '<option value="'+d+'"'+(d===D?' selected':'')+'>'+d+' ('+dw(d)+')</option>'}).join('')+'</select><a class="btn btn-o btn-sm" href="#/dash">팀별 현황 →</a></div></div>';
+  '<div class="ov-act"><select onchange="yumOverview.pick(this.value)">'+dates.map(function(d){return '<option value="'+d+'"'+(d===D?' selected':'')+'>'+d+' ('+dw(d)+')</option>'}).join('')+'</select><a class="btn btn-o btn-sm" href="#/juice">팀별 현황 →</a></div></div>';
  /* 한 줄 요약 */
  h+='<div class="ov-ks6">'+
   kpi('⏱','생산 지연',dDay.length+'<small>건</small>',hrs(sum(dDay))+' · 7일 '+dWk.length+'건',C.delay)+
@@ -25407,6 +25407,19 @@ document.head.appendChild(st);
 (function(){if(window.__YUM_NORR__||typeof App==='undefined'||!App.render)return;window.__YUM_NORR__=1;var H=document.documentElement,last='',T=null,navAt=0;
  var st=document.createElement('style');st.textContent='html.yum-rr #main *,html.yum-rr #main *::before,html.yum-rr #main *::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important}';document.head.appendChild(st);
  var _r=App.render;App.render=function(){var h=(location.hash||'').split('?')[0];if(h&&h===last&&Date.now()-navAt>1500){H.classList.add('yum-rr');clearTimeout(T);T=setTimeout(function(){H.classList.remove('yum-rr')},1200)}else if(h!==last){H.classList.remove('yum-rr');last=h;navAt=Date.now()}return _r.apply(this,arguments)}})();
+</script>
+<script>
+/* 2026-12-04 옛 대시보드(#/dash · 「팀별 대시보드」 카드 화면)는 어떤 길로도 보이지 않게 — 뒤로 가기 등에서 간혹 보였음
+   ① 화면 함수 자체를 빈 화면 + 착즙 화면 이동으로 바꿈 (다른 모듈이 덧씌운 뒤에도 마지막에 다시)
+   ② 그래도 그려지면 바로 지우고 착즙 화면으로 */
+(function(){if(window.__YUM_NODASH__)return;window.__YUM_NODASH__=1;
+function go(){try{var p=(location.hash||'').split('?')[0];if(p==='#/juice'){App.render()}else location.replace('#/juice')}catch(e){}}
+function wrap(){try{if(window.Views&&Views.dashboard&&!Views.dashboard.__nd){var f=function(){setTimeout(go,0);return '<div id="yum-nodash"></div>'};f.__nd=1;Views.dashboard=f}}catch(e){}}
+wrap();window.addEventListener('DOMContentLoaded',wrap);setTimeout(wrap,1500);setTimeout(wrap,5000);
+function chk(){var M=document.getElementById('main');if(!M)return;if(M.querySelector('.td-wrap,#yum-nodash')){M.innerHTML='';go()}}
+function obs(){var M=document.getElementById('main');if(!M){setTimeout(obs,300);return}new MutationObserver(chk).observe(M,{childList:true});chk()}
+obs();
+})();
 </script>
 </body>
 </html>
