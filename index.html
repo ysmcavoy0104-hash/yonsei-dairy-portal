@@ -25007,7 +25007,7 @@ function subBar(d){var f=formOf(d),sg=docSigned(d)||!hasSignBox(f),G=dupGroups()
  return '<div class="fv-sb">'+tags+'<span class="fv-sb-sp"></span><a class="fv-sb-b" href="#/doc/'+E(d.id)+'" data-fvx="1">✍ 열어서 고치기 · 서명</a>'+(oth.length&&canDup(d)?'<button type="button" class="fv-sb-del" data-fvdel="'+E(d.id)+'">🗑 이 일지 지우기</button>':'')+'</div>'}
 (function(){var st=document.createElement('style');st.textContent='.fv-sbw{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}.fv-sbw>.fv-paper,.fv-sbw>.fv-sum{flex:1;min-height:0}.fv-sb{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#F8FAFC;border-bottom:1px solid #E3E7EF;font-size:12.5px}.fv-sb-sp{flex:1}.fv-sb-ok{color:#047857;font-weight:800}.fv-sb-bad{color:#B42318;font-weight:800;background:#FEF2F2;border-radius:8px;padding:3px 8px}.fv-sb-b{border:1px solid #1D4ED8;color:#1D4ED8!important;background:#fff;border-radius:8px;padding:4px 10px;font-weight:800;text-decoration:none;white-space:nowrap}.fv-sb-del{border:1px solid #FCA5A5;background:#FEF2F2;color:#B42318;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;white-space:nowrap}.fv-sum li .fv-sb-b,.fv-sum li .fv-sb-del{margin-right:6px}';document.head.appendChild(st)})();
 function dupMap(){var m={};dupGroups().forEach(function(g){g.forEach(function(d){m[d.id]=g.length})});return m}
-function stOf2(d){return d.ap2?stTxt(d.ap2):d.status==='temp'?'작성 중 (임시)':'저장됨 · 결재 전'}
+function stOf2(d){return d.ap2?stTxt(d.ap2):d.apSub?'결재 올림':d.status==='temp'?'작성 중 (임시)':'저장됨 · 결재 전'}
 function canDup(d){var u=me();if(!u||d.ap2||d.apSub)return false;return d.authorId===u.id||boss(u)||(!!myTeam(u)&&teamOfDoc(d)===myTeam(u))}
 function dupHtml(){var G=dupGroups();if(!G.length)return '';
  return '<div class="ap-dup"><div class="ap-dup-h"><b>⚠ 중복 의심 일지 '+G.length+'묶음</b><span>같은 날 · 같은 양식 · 같은 호기 일지가 여러 건 있습니다. 내용을 확인하고 하나만 남긴 뒤 나머지는 지워 주세요. (이미 결재 올라간 일지는 팀장에게 반려를 요청하세요)</span></div>'+
@@ -25019,7 +25019,51 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 /* 올리기 전: 같은 일지가 이미 결재 올라가 있거나 같이 올리려는 것 중에 겹치면 한 번 묻기 */
 function dupOk(ids){var m={},msg=[];ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!d)return;var k=dupKey(d);(m[k]=m[k]||[]).push(d)});
  Object.keys(m).forEach(function(k){var d=m[k][0],f=formOf(d),up=docs().filter(function(x){return x.ap2&&x.ap2.stage!=='reject'&&dupKey(x)===k});if(m[k].length>1||up.length)msg.push('· '+md(dayOf(d))+' '+(f.name||d.title||'')+(hoOfDoc(d)?' '+hoOfDoc(d):'')+(up.length?' — 이미 결재 올라간 같은 일지 있음':' — 같은 일지 '+m[k].length+'건을 함께 올림'))});
- if(!msg.length)return true;return confirm('⚠ 중복 의심 일지가 있습니다.\n\n'+msg.join('\n')+'\n\n그래도 올릴까요? (취소하고 「결재 전 일지」 탭 위쪽에서 하나만 남기고 지울 수 있습니다)')}
+ if(!msg.length)return true;if(msg.some(function(x){return /이미 결재 올라간/.test(x)})){alert('⚠ 이미 결재에 올라간 같은 일지가 있어 올릴 수 없습니다.\n\n'+msg.join('\n')+'\n\n같은 날 · 같은 양식'+' 일지는 하나만 결재합니다. 올라간 일지를 고쳐야 하면 팀장에게 반려를 요청하고, 이 일지는 지워 주세요.');return false}   /* 2026-12-06 중복 결재 막기 */
+ return confirm('⚠ 중복 의심 일지가 있습니다.\n\n'+msg.join('\n')+'\n\n그래도 올릴까요? (취소하고 「결재 전 일지」 탭 위쪽에서 하나만 남기고 지울 수 있습니다)')}
+/* 2026-12-06 중복 일지 확인 (작성 화면 · 결재하기 공통): 같은 양식 · 같은 날 · 같은 호기 · 같은 제목의 다른 일지 */
+function dupsOf(d){if(!d)return [];var k=dupKey(d);return docs().filter(function(x){return x.id!==d.id&&x.status!=='rejected'&&!(x.ap2&&x.ap2.stage==='reject')&&dupKey(x)===k})}
+function dupLine(x){var au=(users().filter(function(u){return u.id===x.authorId})[0]||{}).name||'';return '· '+au+' · '+kt(x.updatedAt)+' 저장 · '+stOf2(x)}
+/* 결재하기 전에: 같은 일지가 이미 결재에 올라가 있으면 막고, 결재 전 같은 일지가 있으면 한 번 묻기 */
+function dupGate(d){var L=dupsOf(d);if(!L.length)return true;var up=L.filter(function(x){return x.ap2||x.apSub}),f=formOf(d),nm=md(dayOf(d))+' '+(f.name||d.title||'')+(hoOfDoc(d)?' '+hoOfDoc(d):'');
+ if(up.length){alert('⚠ 중복 일지 — 결재할 수 없습니다.\n\n'+nm+' 일지가 이미 결재에 올라가 있습니다.\n'+up.map(dupLine).join('\n')+'\n\n이어서 쓸 내용이 있으면 올라간 일지를 팀장에게 반려받아 그 일지에 이어서 쓰고, 이 일지는 지워 주세요.');return false}
+ return confirm('⚠ 중복 일지가 있습니다.\n\n'+nm+' 일지가 이미 '+L.length+'건 있습니다.\n'+L.map(dupLine).join('\n')+'\n\n같은 일지는 하나만 결재합니다. 기존 일지에 이어서 쓰는 것이 맞으면 「취소」를 누르세요.\n그래도 이 일지를 결재에 올릴까요?')}
+window.yumAp2DupGate=function(id){var d=docs().filter(function(x){return x.id===id})[0];return dupGate(d)};
+/* 작성 화면 위쪽 안내: 같은 날 같은 일지가 이미 있으면 띠로 알림 (기존 일지 열기) */
+function dupBand(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null,old=document.getElementById('yum-dupband');
+ if(!/^#\/doc-new/.test(location.hash||'')||!d){if(old)old.remove();return}var L=dupsOf(d);if(!L.length){if(old)old.remove();return}
+ var sig=L.map(function(x){return x.id+x.updatedAt}).join(',');if(old&&old.getAttribute('data-s')===sig)return;
+ var sv=document.getElementById('yum-btn-save')||document.getElementById('yum-inl-save'),host=document.getElementById('docpaper');if(!host)return;
+ var b=old||document.createElement('div');b.id='yum-dupband';b.setAttribute('data-s',sig);b.style.cssText='margin:0 0 10px;padding:10px 14px;border:1.5px solid #F5C26B;background:#FFF8E6;border-radius:10px;font-size:13px;color:#7A4A00;line-height:1.6';
+ b.innerHTML='<b>⚠ 같은 날 같은 일지가 이미 '+L.length+'건 있습니다.</b> 새로 쓰지 말고 기존 일지에 이어서 써 주세요. (중복 일지는 결재에 올릴 수 없습니다)<br>'+L.map(function(x){return E(dupLine(x).slice(2))+' <a href="#/doc/'+E(x.id)+'" style="color:#1D4ED8;font-weight:700">기존 일지 열기</a>'}).join('<br>');
+ if(!old)host.parentNode.insertBefore(b,host);
+ var k='yumdup:'+d.id+':'+sig;try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');U.toast('⚠ 같은 날 같은 일지가 이미 있습니다 — 기존 일지에 이어서 써 주세요.','bad')}}catch(e){}}
+setInterval(function(){try{dupBand()}catch(e){}},1500);
+/* 2026-12-06 이미 결재에 올라온 중복 일지 정리: 같은 양식 · 같은 날 · 같은 호기 일지 중 내용이 적은 쪽을 휴지통으로
+   · 이어서 쓴 일지(서로 다른 내용을 나눠 쓴 것)는 그대로 둠 — 적은 쪽 내용이 많은 쪽과 80% 이상 같을 때만 「중복」으로 봄
+   · 지금 쓰는 중인 일지(임시 저장 · 30분 안에 고친 것) · 오늘 일지는 건드리지 않음 · 휴지통에서 되살릴 수 있음 */
+function flat(o,pre,out){out=out||{};if(o==null)return out;if(typeof o!=='object'){var v=String(o).trim();if(v&&v!=='-'&&v!=='0'&&v!=='false')out[pre]=v;return out}
+ Object.keys(o).forEach(function(k){if(/^(pdate|dY|dM|dD|_.*|signs|ver|v)$/.test(k))return;flat(o[k],pre?pre+'.'+k:k,out)});return out}
+function rankAp(d){var A=d.ap2;if(!A)return d.apSub?1:0;return {lead:2,head:3,done:4}[A.stage]||1}
+function dedupPlan(){var now=Date.now(),t=kst(0),lim=kst(-45),G={},plan=[],skip=[];
+ docs().forEach(function(d){var ds=dayOf(d);if(!ds||ds<lim||ds>=t||d.status==='rejected'||(d.ap2&&d.ap2.stage==='reject'))return;var k=dupKey(d);(G[k]=G[k]||[]).push(d)});
+ Object.keys(G).forEach(function(k){var g=G[k];if(g.length<2)return;
+  if(!g.some(function(d){return d.ap2||d.apSub}))return;   /* 결재에 올라온 것이 있는 묶음만 */
+  if(g.some(function(d){return d.status==='temp'||now-(Date.parse(d.updatedAt||'')||0)<30*60e3||d.id===window.__yumDocId}))return;   /* 쓰는 중 */
+  var F=g.map(function(d){var m=flat(d.data||{},'');return {d:d,m:m,n:Object.keys(m).length}}).sort(function(a,b){return b.n-a.n||rankAp(b.d)-rankAp(a.d)||String(b.d.updatedAt||'').localeCompare(String(a.d.updatedAt||''))});
+  var keep=F[0];F.slice(1).forEach(function(x){var same=0;Object.keys(x.m).forEach(function(q){if(keep.m[q]===x.m[q])same++});var r=x.n?same/x.n:1;
+   if(r<0.8){skip.push({d:x.d,keep:keep.d,why:'이어서 쓴 일지로 보임 (겹치는 내용 '+Math.round(r*100)+'%)'});return}
+   if(rankAp(x.d)>=3&&rankAp(keep.d)<2){skip.push({d:x.d,keep:keep.d,why:'적은 쪽만 결재가 진행됨'});return}
+   plan.push({d:x.d,keep:keep.d,n:x.n,kn:keep.n})})});
+ return {del:plan,skip:skip}}
+function dedupRun(){var u=me();if(!u||!(isSup(u)||isHead(u)||myLeadTeam(u)))return 0;var P=dedupPlan();if(!P.del.length)return 0;var now=new Date().toISOString(),c=cfg();c.dedup=c.dedup||[];
+ P.del.forEach(function(x){var d=x.d,f=formOf(d);DB.data.docs=DB.data.docs.filter(function(y){return y.id!==d.id});d.deletedAt=now;d.deletedBy=(u.name||'')+' (중복 일지 자동 정리)';d.updatedAt=now;d.version=(+d.version||1)+1;
+  try{(d.audit=d.audit||[]).push({at:now,actor:u.name||'',action:'삭제',detail:'중복 일지 정리 — 같은 날 같은 일지('+x.keep.id+') 중 내용이 적은 쪽 ('+x.n+'칸 / '+x.kn+'칸)'})}catch(e){}
+  DB.data.trash=DB.data.trash||[];DB.data.trash.unshift(d);c.dedup.unshift({at:now,by:u.name||'',del:d.id,keep:x.keep.id,day:dayOf(d),form:f.name||d.title||'',ho:hoOfDoc(d)||'',n:x.n,kn:x.kn})});
+ c.dedup=c.dedup.slice(0,300);save();try{console.log('[결재함] 중복 일지 정리',P.del.map(function(x){return dayOf(x.d)+' '+(formOf(x.d).name||'')+' '+x.d.id+' → 남김 '+x.keep.id}),'그대로 둔 것',P.skip.map(function(x){return x.d.id+' '+x.why}))}catch(e){}
+ try{U.toast('중복 일지 '+P.del.length+'건을 정리했습니다 (내용이 적은 쪽 → 휴지통).','ok')}catch(e){}try{if(/^#\/ap2/.test(location.hash))paint()}catch(e){}return P.del.length}
+window.yumAp2Dedup={plan:dedupPlan,run:dedupRun};
+setTimeout(function(){try{if(DB.data&&me()&&window.__yumIdbOK)dedupRun()}catch(e){console.warn('[중복 정리]',e)}},12000);setInterval(function(){try{if(DB.data&&me()&&window.__yumIdbOK)dedupRun()}catch(e){}},10*60e3);
 /* 결재함을 열 때 우리 팀 중복 일지가 있으면 한 번 알림 */
 var DUPSAID='';function dupNotice(){try{var G=dupGroups(),sig=G.map(function(g){return g.map(function(d){return d.id}).join('+')}).join(',');if(!G.length||sig===DUPSAID)return;DUPSAID=sig;U.toast('⚠ 중복 의심 일지 '+G.length+'묶음 — 「결재 전 일지」 탭 위쪽에서 확인하고 하나만 남겨 주세요.','bad')}catch(e){}}
 (function(){var st=document.createElement('style');st.textContent='.ap-dup{border:1.5px solid #F5C26B;background:#FFF8E6;border-radius:12px;padding:12px 14px;margin:0 0 12px}.ap-dup-h b{color:#8A5200;font-size:14px}.ap-dup-h span{display:block;font-size:12px;color:#8A6A2E;margin:2px 0 8px}.ap-dup-g{background:#fff;border:1px solid #F1E2BF;border-radius:10px;padding:8px 10px;margin-top:6px}.ap-dup-g>b{font-size:13px;color:#0F172A}.ap-dup-r{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#334155;padding:3px 0}.ap-dup-r span{flex:1}.ap-dup-r a{color:#1D4ED8;font-weight:700}.ap-dup-r button{border:1px solid #FCA5A5;background:#FEF2F2;color:#B42318;border-radius:8px;padding:3px 10px;font-weight:700;cursor:pointer}.ap-t td small{display:block;color:#94A3B8;font-size:11px}';document.head.appendChild(st)})();
@@ -25307,6 +25351,7 @@ function edBtn(){var sv=document.getElementById('yum-btn-save')||document.getEle
   x.onclick=function(){if(!curSigned()&&hasSignBox(curForm())){needSign();return}
    if(!confirm('결재하기 — 이 일지를 결재함으로 올릴까요?\n\n올리면 더 이상 고칠 수 없습니다 (팀장 이상만 수정 가능).\n아직 작성 중이면 「저장」만 누르세요.'))return;
    try{Doc.persist('saved')}catch(e){}var d2=window.__yumDocId?docs().filter(function(y){return y.id===window.__yumDocId})[0]:null;
+   if(d2&&d2.status==='saved'&&window.yumAp2DupGate&&!window.yumAp2DupGate(d2.id))return;   /* 2026-12-06 중복 일지 결재 막기 */
    if(d2&&d2.status==='saved'){if(!docSigned(d2)&&hasSignBox(formOf(d2))){var sg=window.__SIGN||{};d2.signs=Object.assign({},d2.signs||{},sg)}d2.apSub=null;if(submit([d2.id])){var gid=d2.id;setTimeout(function(){var o=document.getElementById('yas');if(o)o.remove();window.__yumDocId=null;window.__EDITING=0;window.__yumInline='';location.hash='#/doc/'+gid},150)}}
    else{try{U.toast('저장하지 못해 결재함으로 올리지 못했습니다. 다시 눌러 주세요.','bad')}catch(e){}}};
   sv.insertAdjacentElement('afterend',x)}
