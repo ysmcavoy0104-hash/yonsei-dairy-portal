@@ -24741,6 +24741,7 @@ function isSup(u){u=u||me();return !!(u&&(u.role==='superadmin'||u.super))}
 function depOf(team){var c=(cfg().dep||{})[team];if(!c||c._del||!c.name)return null;var t=kst(0);if(c.from&&t<c.from)return null;if(c.to&&t>c.to)return null;return c}
 function isDep(u,team){u=u||me();var c=team&&depOf(team);return !!(u&&c&&(c.uid===u.id||K(c.name)===K(u.name)))}
 function depTeam(u){u=u||me();for(var i=0;i<TEAMS.length;i++)if(isDep(u,TEAMS[i]))return TEAMS[i];return ''}
+window.yumAp2HeadName=function(A){return A&&A.head?(A.head.dep?'代 '+A.head.dep:A.head.name):''};
 window.yumAp2LeadName=function(A){return A&&A.lead?(A.lead.dep?'代 '+A.lead.dep:A.lead.name):''};
 function live(d){return d&&d.status!=='deleted'&&!d.deleted}
 function docs(){return ((DB.data&&DB.data.docs)||[]).filter(live)}
@@ -24771,10 +24772,10 @@ var SUPC={t:0,v:[]};function supNames(){if(Date.now()-SUPC.t<30000)return SUPC.v
 function stripD(b){return String(b||'').replace(/\s*\(대리\)\s*$/,'').trim()}
 function selfLead(d){var A=d.ap2||{},ln=LEADS[teamOfDoc(d)||A.team];if(!ln)return false;var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln);return !!(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))}
 function selfHead(d){var H0=headUser();return !!(H0&&d.authorId===H0.id)}
-function leadVal(d){var A=d.ap2;if(!A||!A.lead)return false;if(selfLead(d))return true;if(A.lead.st!=='ok'||A.lead.auto)return false;var ln=LEADS[teamOfDoc(d)||A.team]||A.lead.name||'',S=supNames(),by=stripD(A.lead.by),dp=String(A.lead.dep||'').trim();
+function leadVal(d){var A=d.ap2;if(!A||!A.lead)return false;if(selfLead(d))return true;if(A.lead.st!=='ok'||A.lead.auto)return false;if(A.lead.sup&&A.lead.dep&&supNames().indexOf(K(A.lead.dep))>=0)return true;var ln=LEADS[teamOfDoc(d)||A.team]||A.lead.name||'',S=supNames(),by=stripD(A.lead.by),dp=String(A.lead.dep||'').trim();
  if(by)return K(by)!==K(HEAD)&&S.indexOf(K(by))<0&&(K(by)===K(ln)||(!!dp&&K(dp)===K(by)));
  return (A.hist||[]).some(function(h){var b=K(stripD(h&&h.by));return h&&h.a==='결재'&&b&&b!==K(HEAD)&&b!==K('시스템')&&S.indexOf(b)<0})}
-function headVal(d){var A=d.ap2;if(!A||!A.head)return false;if(selfHead(d))return true;if(A.head.st!=='ok')return false;var by=stripD(A.head.by);if(by)return K(by)===K(HEAD);return (A.hist||[]).some(function(h){return h&&h.a==='결재'&&K(stripD(h.by))===K(HEAD)})}
+function headVal(d){var A=d.ap2;if(!A||!A.head)return false;if(selfHead(d))return true;if(A.head.st!=='ok')return false;if(A.head.sup&&A.head.dep&&supNames().indexOf(K(A.head.dep))>=0)return true;var by=stripD(A.head.by);if(by)return K(by)===K(HEAD);return (A.hist||[]).some(function(h){return h&&h.a==='결재'&&K(stripD(h.by))===K(HEAD)})}
 var APFROM='2026-12-01';
 function probOf(d){var A=d.ap2,ds=dayOf(d),P=[];if(!live(d))return P;
  if(!A){if((d.status==='saved'||d.status==='draft')&&!d.apSub&&ds&&ds>=APFROM&&ds<kst(0))P.push('결재 안 올라감');return P}
@@ -24823,9 +24824,10 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
 function act(ids,ok,why){var u=me();if(!u)return;var n=0,toHead=0,toLead={},toW={};
  ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!d||!d.ap2)return;var A=d.ap2,step=A.stage==='lead'?A.lead:A.stage==='head'?A.head:null;if(!step)return;
   if(!can(d,u))return;var T0=Math.max(Date.parse(d.updatedAt||'')||0,(A.hist||[]).reduce(function(m,h){return Math.max(m,Date.parse(h&&h.t||'')||0)},0)),TT=new Date(Math.max(Date.now(),T0+1)).toISOString();   /* 2026-12-04 이 기기 시계가 늦어도 결재 · 반려가 앞선 기록보다 뒤 시각이 되게 (아니면 서버와 합칠 때 예전 것으로 보고 반려가 사라짐) */
-  step.st=ok?'ok':'reject';step.at=TT;step.by=u.name+(step.uid&&step.uid!==u.id?' (대리)':'');if(A.stage==='lead'&&!(K(A.lead.name)===K(u.name)||A.lead.uid===u.id)&&isDep(u,A.team))step.dep=u.name;else delete step.dep;if(!ok){step.why=why||'';A.stage='reject';A.rejAt=TT;(toW[d.authorId]=toW[d.authorId]||[]).push(d)}
+  step.st=ok?'ok':'reject';step.at=TT;step.by=u.name+(step.uid&&step.uid!==u.id?' (대리)':'');if(A.stage==='lead'&&!(K(A.lead.name)===K(u.name)||A.lead.uid===u.id)&&isDep(u,A.team))step.dep=u.name;else delete step.dep;delete step.sup;
+  if(isSup(u)&&!(A.stage==='lead'&&(K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team)))&&!(A.stage==='head'&&isHead(u))){step.dep=u.name;step.sup=1;step.by=u.name+' (대리)'}   /* 2026-12-06 최고관리자 대리 결재 — 결재란에 「代 이름」 */if(!ok){step.why=why||'';A.stage='reject';A.rejAt=TT;(toW[d.authorId]=toW[d.authorId]||[]).push(d)}
   else if(A.stage==='lead'){A.stage='head';toHead++}else{A.stage='done';A.doneAt=TT;if(A.lead.uid)(toLead[A.lead.uid]=toLead[A.lead.uid]||[]).push(d)}
-  A.hist=(A.hist||[]).concat([{t:TT,a:ok?'결재':'반려'+(why?' · '+why:''),by:u.name}]);d.updatedAt=TT;d.version=(+d.version||1)+1;n++});
+  A.hist=(A.hist||[]).concat([{t:TT,a:ok?'결재':'반려'+(why?' · '+why:''),by:u.name+(step.sup?' (대리)':'')}]);d.updatedAt=TT;d.version=(+d.version||1)+1;n++});
  if(!n){try{U.toast('결재할 일지가 없습니다.','bad')}catch(e){}return}
  save();var H=headUser();if(toHead&&H)notify([H.id],'최종 결재 요청 '+toHead+'건',u.name+' 팀장 결재 완료',ROUTE,'ap2-head');
  Object.keys(toLead).forEach(function(id){notify([id],'결재 완료 — 인쇄해서 보관하세요',toLead[id].length+'건 · '+HEAD+' 부문장 최종 결재',ROUTE+'?t=print','ap2-print')});
@@ -24837,9 +24839,9 @@ function locked(d){return !!(d&&d.ap2&&d.ap2.stage!=='reject'&&!boss())}
 function deny(){try{U.toast('결재함으로 넘어간 일지는 팀장 이상만 수정할 수 있습니다. 고칠 곳이 있으면 팀장에게 반려를 요청하세요.','bad')}catch(e){}}
 function wrapEdit(){try{['inlineEdit','edit'].forEach(function(k){var f=Doc[k];if(typeof f!=='function'||f.__ap2)return;var g=function(id){var d=docs().filter(function(x){return x.id===id})[0];if(locked(d)){deny();return}return f.apply(this,arguments)};g.__ap2=1;Doc[k]=g})}catch(e){}}
 wrapEdit();setTimeout(wrapEdit,2000);setTimeout(wrapEdit,8000);
-function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
+function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u)&&(A.stage==='lead'||A.stage==='head'))return true;   /* 2026-12-06 최고관리자도 대리 결재 (代) */if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
-function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
+function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:window.yumAp2HeadName(A),at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
 function batchPrint(ids){var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
  L.forEach(function(d){var f=formOf(d);if(!f.wtpl||!window.yumWordHTMLTpl){skip.push(d);return}var html='';try{html=yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)})}catch(e){skip.push(d);return}pages.push({h:html,land:!(f.wtpl&&f.wtpl.land===0)})});
  if(!pages.length){try{U.toast('인쇄할 수 있는 일지가 없습니다.','bad')}catch(e){}return}
@@ -25068,9 +25070,9 @@ setTimeout(function(){try{if(DB.data&&me()&&window.__yumIdbOK)dedupRun()}catch(e
 var DUPSAID='';function dupNotice(){try{var G=dupGroups(),sig=G.map(function(g){return g.map(function(d){return d.id}).join('+')}).join(',');if(!G.length||sig===DUPSAID)return;DUPSAID=sig;U.toast('⚠ 중복 의심 일지 '+G.length+'묶음 — 「결재 전 일지」 탭 위쪽에서 확인하고 하나만 남겨 주세요.','bad')}catch(e){}}
 (function(){var st=document.createElement('style');st.textContent='.ap-dup{border:1.5px solid #F5C26B;background:#FFF8E6;border-radius:12px;padding:12px 14px;margin:0 0 12px}.ap-dup-h b{color:#8A5200;font-size:14px}.ap-dup-h span{display:block;font-size:12px;color:#8A6A2E;margin:2px 0 8px}.ap-dup-g{background:#fff;border:1px solid #F1E2BF;border-radius:10px;padding:8px 10px;margin-top:6px}.ap-dup-g>b{font-size:13px;color:#0F172A}.ap-dup-r{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#334155;padding:3px 0}.ap-dup-r span{flex:1}.ap-dup-r a{color:#1D4ED8;font-weight:700}.ap-dup-r button{border:1px solid #FCA5A5;background:#FEF2F2;color:#B42318;border-radius:8px;padding:3px 10px;font-weight:700;cursor:pointer}.ap-t td small{display:block;color:#94A3B8;font-size:11px}';document.head.appendChild(st)})();
 function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u),Lx=lists(),t=tabQ()||S.t;
- var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd})/* 최고관리자는 결재 안 함 → 보기 전용 탭 */.concat(sp||hd?[['lw','팀장 결재 대기',Lx.lw.length]]:[]).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 일지',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
+ var tabs=[['wait','결재 대기',Lx.wait.length]].filter(function(){return lt||hd||sp})/* 2026-12-06 최고관리자도 대리 결재 */.concat(sp||hd?[['lw','팀장 결재 대기',Lx.lw.length]]:[]).concat([['sent',lt||hd||sp?'부문장 결재 대기':'결재 진행 중',Lx.sent.length],['done','결재 완료',null]]).concat(lt||hd||sp?[['print','인쇄 대기',Lx.print.length]]:[]).concat([['pre','결재 전 일지',Lx.pre.length],['mine','내가 올린 일지',Lx.mine.filter(function(d){return d.ap2.stage==='reject'}).length],['miss','일지 누락',null]]).concat(lt||hd||sp?[['team','전체 현황',null],['printed','인쇄 완료',null]]:[]);
  if(!tabs.some(function(x){return x[0]===t}))t=tabs[0][0];S.t=t;
- var who=sp?'최고관리자 (모든 팀 보기 · 결재는 팀장 · 부문장만)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
+ var who=sp?'최고관리자 (모든 팀 보기 · 대리 결재 가능 — 결재란에 「代 이름」)':hd?'부문장 · 최종 결재':lt?lt+(myLeadTeam(u)?' 팀장 · 1차 결재':' 팀장 대리 · 1차 결재 (代)'):'작성자';
  /* 2026-11-30 팀별로 나눠 보기 */
  var cur=t==='lw'?Lx.lw:t==='sent'?Lx.sent:t==='done'?Lx.done:t==='pre'?Lx.pre:t==='wait'?Lx.wait:t==='print'?Lx.print:t==='mine'?Lx.mine:t==='printed'?Lx.printed:Lx.team,tc={};cur.forEach(function(d){var k=(d.ap2?d.ap2.team:teamOfDoc(d))||'미지정';tc[k]=(tc[k]||0)+1});
  if(!S.tm)S.tm=lt&&!hd&&!sp?lt:'all';var tms=['all'].concat(TEAMS).concat(tc['미지정']?['미지정']:[]);if(tms.indexOf(S.tm)<0)S.tm='all';
@@ -25121,7 +25123,7 @@ window.addEventListener('resize',function(){var fr=document.querySelector('#ap-f
 /* 결재란: 작성 · 검토(팀장) · 승인(부문장) — 양식에 결재란이 없어도 결재 파일에서는 항상 보임 */
 function fvStamp(d){var sg=signsOf(d)||{},A=d.ap2||{},au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';
  var cell=function(lab,nm,at,wait){return '<td><em>'+lab+'</em>'+(nm?'<b>'+E(nm)+'</b><small>'+E(String(at||'').slice(5,10).replace('-','/'))+'</small><i>인</i>':'<span>'+(wait||'')+'</span>')+'</td>'};
- var w=sg.writer||{},rv=A.lead&&A.lead.st==='ok'&&!A.lead.auto?{name:window.yumAp2LeadName(A),at:A.lead.at}:sg.review||{},ap=A.head&&A.head.st==='ok'?{name:A.head.name,at:A.head.at}:sg.approve||{};
+ var w=sg.writer||{},rv=A.lead&&A.lead.st==='ok'&&!A.lead.auto?{name:window.yumAp2LeadName(A),at:A.lead.at}:sg.review||{},ap=A.head&&A.head.st==='ok'?{name:window.yumAp2HeadName(A),at:A.head.at}:sg.approve||{};
  return '<table class="fv-stamp"><tr><th rowspan="2">결<br>재</th><td class="h">작 성</td><td class="h">검 토</td><td class="h">승 인</td></tr><tr>'+cell('',w.name||au,w.at||d.savedAt||d.createdAt,'')+cell('',rv.name,rv.at,A.stage==='lead'?'대기<br>'+E(A.lead&&A.lead.name||''):'')+cell('',ap.name,ap.at,A.stage==='head'||A.stage==='lead'?'대기<br>'+E(A.head&&A.head.name||''):'')+'</tr></table>'}
 /* 2026-12-02 결재 파일 안에서 순서 바꾸기 — 저장하면 결재함 목록 · 결재 파일 모두 이 순서 (올리는 팀장 · 받는 부문장 모두) */
 function fvSaveOrd(ids){var c=cfg(),u=me();c.ord=c.ord||{};c.ord[ordKey(FV.day,FV.team)]={ids:ids,_at:Date.now(),by:(u||{}).name||''};save()}
@@ -25363,7 +25365,7 @@ setInterval(function(){try{edBtn()}catch(e){}},800);
 /* 2026-11-30 일지 보기 화면에서 「수정하기」 → 「저장」 해도 그 자리에 머묾 (저장 문서함으로 넘어가지 않음 · 결재 전 · 계속 고칠 수 있음) */
 try{var _g=App.go;App.go=function(h){var cur=location.hash||'';if(/^#\/approval\?tab=saved/.test(String(h||''))&&/^#\/doc\//.test(cur)&&window.__yumDocId){var id=window.__yumDocId;window.__yumInline=cur;try{U.toast('저장했습니다 — 결재 전입니다. 다 쓰고 서명한 뒤 「결재하기」를 누르세요.','ok')}catch(e){}return}return _g.apply(this,arguments)}}catch(e){}
 /* 인쇄 칸 결재란: 팀장 = 검토, 부문장 = 승인 */
-function wrapSigns(){var w=window.yumWordSigns;if(w&&w.__ap2)return;var g=function(d){var s={};try{if(w)s=w.apply(this,arguments)||{}}catch(e){}if(d&&d.ap2){var A=d.ap2;s=Object.assign({},s);if(A.lead&&A.lead.st==='ok'&&!A.lead.auto)s.review={name:(window.yumAp2LeadName?yumAp2LeadName(A):A.lead.name),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:A.head.name,at:A.head.at||''}}return s};g.__ap2=1;window.yumWordSigns=g}
+function wrapSigns(){var w=window.yumWordSigns;if(w&&w.__ap2)return;var g=function(d){var s={};try{if(w)s=w.apply(this,arguments)||{}}catch(e){}if(d&&d.ap2){var A=d.ap2;s=Object.assign({},s);if(A.lead&&A.lead.st==='ok'&&!A.lead.auto)s.review={name:(window.yumAp2LeadName?yumAp2LeadName(A):A.lead.name),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:(window.yumAp2HeadName?yumAp2HeadName(A):A.head.name),at:A.head.at||''}}return s};g.__ap2=1;window.yumWordSigns=g}
 /* 2026-12-04 결재함 결재(검토 · 승인)를 결재란에 바로 붙임 — 예전엔 6초 뒤에야 붙어서 그 전에 연 작성창 결재란이 공란 */
 try{wrapSigns()}catch(e){}setTimeout(function(){try{wrapSigns();window.yumRefreshSg&&window.yumRefreshSg()}catch(e){}},800);
 var st=document.createElement('style');st.textContent=
