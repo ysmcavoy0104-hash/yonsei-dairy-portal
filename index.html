@@ -9009,7 +9009,10 @@ Doc.persist=function(mode){
  DB.save();
  try{Auth.log(u,mode==='temp'?'DOC_TEMP':'DOC_SAVE',f.name+' '+(mode==='temp'?'임시저장':'저장')+' ('+d.docNo+')')}catch(e){}
  clearBuf(d.id,f.id);
- window.__yumDocId=d.id;window.__CURDOC=d;window.__EDITING=1;window.__yumTouched=false;if(window.__yumInline){var bt=document.getElementById('yum-inl-temp');if(bt&&mode==='saved')bt.style.display='none'}
+ window.__yumDocId=d.id;window.__CURDOC=d;window.__EDITING=1;window.__yumTouched=false;
+ /* 2026-12-06 새 일지가 처음 저장되면 주소를 「이 일지 이어서 쓰기」(?edit=id)로 바꿈 — 화면이 꺼졌다 켜지며 페이지가 새로 열려도 같은 일지로 돌아옴 (예전: 주소가 「새 일지」라 빈 새 일지가 열리고 그대로 또 저장돼 중복 일지가 생김) */
+ try{if(isNew&&/^#\/doc-new(\?|$)/.test(location.hash||'')&&!/[?&]edit=/.test(location.hash||'')&&history.replaceState)history.replaceState(history.state,'',location.pathname+location.search+'#/doc-new?edit='+encodeURIComponent(d.id))}catch(e){}
+ if(window.__yumInline){var bt=document.getElementById('yum-inl-temp');if(bt&&mode==='saved')bt.style.display='none'}
  try{if(window.FBLOCK)FBLOCK.release()}catch(e){}
  /* 서버(Supabase) 즉시 반영 — 실패해도 이 기기에는 저장됨 */
  try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data).then(function(err){if(err)toast('서버 동기화 실패 ('+err+') — 이 기기에는 저장되었습니다. 잠시 후 자동으로 다시 올립니다.','bad')})}}catch(e){}
