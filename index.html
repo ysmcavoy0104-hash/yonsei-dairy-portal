@@ -744,9 +744,17 @@ window.yumCachePut=function(o){if(!o)return;
  if(!window.__yumIdbOK)return;   /* 보관함을 읽기 전: 아무것도 덮어쓰지 않음 (읽은 뒤 바로 저장) */
  var lite={};for(var k in o)if(Object.prototype.hasOwnProperty.call(o,k)&&k!=='docs'&&k!=='trash')lite[k]=o[k];lite._idbDocs=1;
  try{localStorage.setItem(DBK,JSON.stringify(lite))}catch(e){console.warn('[저장 공간] 포털 설정 사본 저장 실패',e&&e.name)}
+ pendPut(o.docs);
  LAST=o;clearTimeout(T);if(window.__yumUnload){yumCacheFlush();return}   /* 페이지를 닫는 중이면 바로 */
- T=setTimeout(function(){var x=LAST;LAST=null;if(!x)return;put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:Date.now()}).catch(function(e){console.warn('[일지 보관함] 저장 실패',e)})},1000)};
-window.yumCacheFlush=function(){if(!LAST)return;clearTimeout(T);var x=LAST;LAST=null;try{put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:Date.now()})}catch(e){}};
+ T=setTimeout(function(){var x=LAST;LAST=null;if(!x)return;var t0=Date.now();put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:t0}).then(function(){pendDrop(t0)}).catch(function(e){console.warn('[일지 보관함] 저장 실패',e)})},1000)};
+window.yumCacheFlush=function(){if(!LAST)return;clearTimeout(T);var x=LAST;LAST=null;var t0=Date.now();try{put({docs:x.docs||[],trash:x.trash||[],purged:x.purged||[],at:t0}).then(function(){pendDrop(t0)})}catch(e){}};
+/* 2026-12-07 방금 고친 일지는 localStorage에도 바로 한 부 (yum_pend:id)
+   큰 저장소(IndexedDB) 쓰기는 비동기라, 쓰는 도중 새로고침 · 강제 종료 · 업데이트로 페이지가 닫히면 마지막 입력이 사라졌음
+   → 다음에 열 때 이 사본을 합침 (더 새것이 이김) · 큰 저장소에 다 쓰이면 지움 */
+function pendPut(L){try{var now=Date.now();(L||[]).forEach(function(d){if(!d||d.id==null)return;var t=Date.parse(d.updatedAt||d.createdAt||'')||0;if(now-t>180000)return;var k='yum_pend:'+d.id,o=localStorage.getItem(k);if(o){try{var p=JSON.parse(o);if(p&&p.doc&&String(p.doc.updatedAt||'')===String(d.updatedAt||'')&&(+p.doc.version||1)===(+d.version||1)&&JSON.stringify(p.doc.data)===JSON.stringify(d.data))return}catch(e){}}
+ localStorage.setItem(k,JSON.stringify({at:now,doc:d}))})}catch(e){}}
+function pendDrop(t0){try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yum_pend:')===0){try{var p=JSON.parse(localStorage.getItem(k)||'null');if(!p||p.at<=t0||Date.now()-p.at>7*864e5)ks.push(k)}catch(e){ks.push(k)}}}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}}
+function pendAll(){var L=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yum_pend:')===0){try{var p=JSON.parse(localStorage.getItem(k)||'null');if(p&&p.doc)L.push(p.doc)}catch(e){}}}}catch(e){}return L}
 ['pagehide','beforeunload'].forEach(function(ev){window.addEventListener(ev,function(){window.__yumUnload=1;try{yumCacheFlush()}catch(e){}},true)});
 document.addEventListener('visibilitychange',function(){if(document.hidden){try{yumCacheFlush()}catch(e){}}});
 window.addEventListener('pageshow',function(){window.__yumUnload=0});
@@ -761,7 +769,7 @@ function mergeIn(v){var D=window.DB&&DB.data||(typeof DB!=='undefined'?DB.data:n
  if(v.purged&&v.purged.length){var ps={};(D.purged||[]).concat(v.purged).forEach(function(id){ps[id]=1});D.purged=Object.keys(ps)}
  return n}
 window.yumIdbLoad=function(){if(!window.__yumIdb){window.__yumIdbOK=true;return Promise.resolve(0)}
- return get().then(function(v){var n=0;try{if(v)n=mergeIn(v)}catch(e){console.warn('[일지 보관함] 합치기 실패',e)}window.__yumIdbOK=true;
+ return get().then(function(v){var n=0,pd=pendAll();if(pd.length){v=v||{docs:[],trash:[]};v.docs=(v.docs||[]).concat(pd);console.log('[일지 보관함] 닫히기 직전 입력 '+pd.length+'건 되살림')}try{if(v)n=mergeIn(v)}catch(e){console.warn('[일지 보관함] 합치기 실패',e)}window.__yumIdbOK=true;
   console.log('[일지 보관함] 이 PC 일지 사본 '+((v&&v.docs||[]).length)+'건 불러옴');
   try{if(typeof DB!=='undefined'&&DB.data){DB.save()}}catch(e){}   /* 예전 방식(localStorage에 일지) 사본을 옮겨 담고 localStorage를 가볍게 */
   try{window.dispatchEvent(new CustomEvent('yum-idb-ready',{detail:{n:n}}))}catch(e){}
@@ -5833,9 +5841,11 @@ setTimeout(all,600);setTimeout(all,1600);document.addEventListener('click',funct
 function name(){try{var u=(typeof Auth!=='undefined'&&Auth.user&&Auth.user())||{};return u.name||u.empNo||'';}catch(e){return '';}}
 function sign(btn){
   var nm=name(); if(!nm){alert('로그인 후 서명할 수 있습니다.');return;}
-  var role=btn.getAttribute('data-sg')||'';
+  var oc=String(btn.getAttribute('onclick')||''),om=oc.match(/yumSign\(\s*['"](\w+)['"]/);   /* 2026-12-07 이 버튼이 먼저 잡아 진짜 서명(yumSign)이 안 불려 이름만 보이고 서명이 저장 안 됨 → 결재하기가 「서명하세요」로 막힘 */
+  var role=btn.getAttribute('data-sg')||(om&&om[1])||((btn.parentNode&&btn.parentNode.getAttribute&&btn.parentNode.getAttribute('data-sg'))||'');
   var ko={writer:'작성',review:'검토',approve:'승인'}[role]||'결재';
   if(!confirm(ko+'란에 "'+nm+'" 님의 서명을 넣을까요?'))return;
+  if(om&&typeof window.yumSign==='function'){try{window.yumSign(om[1])}catch(e){}try{var b2=document.querySelector('#docpaper .sgbox[data-sg="'+om[1]+'"] .sgbtn');if(b2&&!b2.classList.contains('signed')){b2.textContent=nm;b2.classList.add('signed');b2.parentNode.classList.add('signed')}}catch(e){}return}
   btn.textContent=nm; btn.classList.add('signed');
   var box=btn.parentNode; if(box&&box.classList)box.classList.add('signed');
   try{if(typeof DB!=='undefined'&&DB.save)DB.save();}catch(e){}
@@ -25640,6 +25650,46 @@ function wrap(){var P=(typeof Doc!=='undefined')&&Doc&&Doc.persist;if(!P||P.__m3
   if(merged)try{U.toast('다른 기기에서 그사이 쓴 내용을 지우지 않고 합쳐서 저장했습니다.','ok')}catch(e){}return r};g.__m3=1;Doc.persist=g}
 wrap();setTimeout(wrap,1500);setTimeout(wrap,5000);setInterval(wrap,10000);
 window.yumMerge3={m3:m3,base:BASE};
+})();
+</script>
+<script>
+/* 2026-12-07 같은 일지 다시 열 때 중복 막기
+   전에: 다른 탭 · 다른 기기 · 같은 팀 다른 사람이 양식을 다시 고르면 빈 새 일지가 열려, 그대로 쓰면 같은 일지가 두 개 생김
+   지금: 오늘(야간이면 어제 것도) 같은 팀 · 같은 양식 일지가 있으면 먼저 알려 줌 — 내가 쓰던 것 하나면 바로 그 일지로, 아니면 「이어서 쓰기 / 보기 / 새로 작성」 고르기 */
+(function(){'use strict';if(window.__YUM_REOPEN__)return;window.__YUM_REOPEN__=1;
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function kday(off){return new Date(Date.now()+9*36e5-(off||0)*864e5).toISOString().slice(0,10)}
+function K(x){return String(x||'').replace(/\s+/g,'')}
+function me(){try{return Auth.user()||null}catch(e){return null}}
+function teamOf(d){var t=d.team||d.dept||'';if(!t){var u=(DB.data.users||[]).filter(function(x){return x.id===d.authorId})[0];t=u?(u.team||u.dept||''):''}return K(t)}
+function editable(d){return (d.status==='saved'||d.status==='draft'||d.status==='temp')&&!d.apSub&&(!d.ap2||d.ap2.stage==='reject')}
+function hoOf(d){var g=d.data||{};for(var k in g){if(/^(ho|hogi)$|_(ho|hogi)$/i.test(k)&&String(g[k]||'').trim())return String(g[k]).trim()}return ''}
+function cands(fid){var u=me();if(!u)return [];var T=K(u.team||u.dept||''),d0=kday(0),d1=kday(1),now=Date.now();
+ return (DB.data.docs||[]).filter(function(d){if(!d||d.formId!==fid||d.deletedAt||d.status==='trash')return false;
+  if(d.authorId!==u.id&&(!T||teamOf(d)!==T))return false;var day=(d.data&&d.data.pdate)||String(d.createdAt||'').slice(0,10);
+  if(day===d0)return true;return day===d1&&editable(d)&&now-(Date.parse(d.updatedAt||d.createdAt||'')||0)<18*36e5})
+ .sort(function(a,b){return (editable(b)-editable(a))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))})}
+function stTxt(d){if(editable(d))return d.status==='temp'?'임시저장 · 작성 중':'작성 중 · 결재 전';var A=d.ap2||{};return A.stage==='done'?'결재 완료':A.stage==='head'?'부문장 결재 대기':A.stage==='lead'?'팀장 결재 대기':'결재 올림'}
+function when(d){var t=Date.parse(d.updatedAt||d.createdAt||'');if(!t)return '';var x=new Date(t+9*36e5).toISOString();return x.slice(5,10).replace('-','/')+' '+x.slice(11,16)}
+var SKIP={};window.yumReopenCands=cands;
+window.yumReopenNew=function(fid){SKIP[fid]=Date.now();try{U.closeModal()}catch(e){}location.hash='#/doc-new?form='+encodeURIComponent(fid)+'&new=1'};
+window.yumReopenGo=function(h){try{U.closeModal()}catch(e){}location.hash=h};
+function check(){var h=location.hash||'';var m=h.match(/^#\/doc-new\?(.*)$/);if(!m)return;var q={};m[1].split('&').forEach(function(kv){var a=kv.split('=');q[a[0]]=decodeURIComponent(a[1]||'')});
+ var cd=window.__CURDOC;if(TYPED||!q.form||q.edit||q.new||q.copy||(cd&&cd.id&&cd.formId===q.form)||document.querySelector('#modal-root.on'))return;if(SKIP[q.form]&&Date.now()-SKIP[q.form]<5000)return;
+ var L=cands(q.form);if(!L.length)return;var u=me(),f=(DB.data.forms||[]).filter(function(x){return x.id===q.form})[0]||{};
+ var mine=L.filter(function(d){return editable(d)&&d.authorId===u.id});
+ if(mine.length===1&&L.filter(editable).length===1&&!hoOf(mine[0])){history.replaceState(history.state,'',location.pathname+location.search+'#/doc-new?edit='+encodeURIComponent(mine[0].id));try{App.render()}catch(e){}
+  setTimeout(function(){try{U.toast('쓰던 일지를 이어서 엽니다 ('+when(mine[0])+' 저장) — 새로 만들지 않아 중복이 생기지 않습니다.','ok')}catch(e){}},300);return}
+ var rows=L.map(function(d){var ed=editable(d),au=(DB.data.users||[]).filter(function(x){return x.id===d.authorId})[0],ho=hoOf(d);
+  return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #E5E7EB;border-radius:10px;margin-bottom:8px">'+
+   '<div style="flex:1;min-width:0"><b>'+esc((au&&au.name)||d.authorName||'')+'</b>'+(ho?' · <b>'+esc(ho)+'</b>':'')+' <span style="color:#6B7280;font-size:12.5px">'+esc(when(d))+' · '+esc(stTxt(d))+'</span></div>'+
+   (ed?'<button class="btn btn-p btn-sm" onclick="yumReopenGo(\'#/doc-new?edit='+esc(d.id)+'\')">이어서 쓰기</button>':'<button class="btn btn-o btn-sm" onclick="yumReopenGo(\'#/doc/'+esc(d.id)+'\')">보기</button>')+'</div>'}).join('');
+ setTimeout(function(){try{U.modal('이미 있는 일지 — '+(f.name||''),'<div style="margin-bottom:10px;color:#374151">오늘 같은 팀이 쓴 <b>'+esc(f.name||'')+'</b>가 있습니다. 같은 일지면 <b>이어서 쓰기</b>로 들어가 주세요 — 새로 만들면 같은 일지가 두 개 생깁니다.</div>'+rows,
+  {foot:'<button class="btn btn-ghost" onclick="yumReopenNew(\''+esc(q.form)+'\')">새로 작성 (다른 호기 · 다른 제품)</button>'})}catch(e){}},200)}
+var TYPED=0,LT=null;document.addEventListener('input',function(e){if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest('#docpaper'))TYPED=1},true);
+function later(){clearInterval(LT);var n=0,h0=location.hash;TYPED=0;check();LT=setInterval(function(){if(++n>25||location.hash!==h0||TYPED){clearInterval(LT);return}check()},1000)}   /* 일지 목록 · 로그인이 늦게 준비돼도 25초 동안 1초마다 다시 봄 · 이미 입력을 시작했으면 그만 */
+window.addEventListener('hashchange',later);window.addEventListener('yum-idb-ready',function(){if(!TYPED)check()});   /* 일지 목록이 늦게 불러와지는 경우 한 번 더 */
+var n=0,iv=setInterval(function(){if(me()&&typeof DB!=='undefined'&&DB.data&&document.getElementById('docpaper')){clearInterval(iv);if(!LT)later()}else if(++n>240)clearInterval(iv)},500);   /* 로그인 · 화면 준비가 늦을 수 있어 2분까지 기다림 */
 })();
 </script>
 </body>
