@@ -25054,18 +25054,24 @@ function stOf2(d){return d.ap2?stTxt(d.ap2):d.apSub?'결재 올림':d.status==='
 function canDup(d){var u=me();if(!u||d.ap2||d.apSub)return false;return d.authorId===u.id||boss(u)||(!!myTeam(u)&&teamOfDoc(d)===myTeam(u))}
 function dupHtml(){var G=dupGroups();if(!G.length)return '';
  return '<div class="ap-dup"><div class="ap-dup-h"><b>⚠ 같은 일지가 여러 건 '+G.length+'묶음</b><span>같은 날 · 같은 양식 일지 중 내용이 겹치거나 나눠 쓴 일지입니다(호기 · 제품이 다르거나 내용이 다른 일지는 여기 나오지 않습니다). 「하나로 합치기」를 누르면 빈 칸끼리 합쳐 한 건만 남깁니다.</span></div>'+
-  G.map(function(g){var f=formOf(g[0]),mg=mergePick(g);return '<div class="ap-dup-g"><b>'+E(md(dayOf(g[0])))+' · '+E(f.name||g[0].title||'')+(hoOfDoc(g[0])?' · '+E(hoOfDoc(g[0])):'')+'</b>'+(mg.ok&&g.some(canDup)||mg.ok&&canRst()?' <button type="button" class="ap-dup-mg" data-apmerge="'+E(g.map(function(x){return x.id}).join(','))+'">하나로 합치기</button>':(mg.why?' <small style="color:#8A6A2E">'+E(mg.why)+'</small>':''))+g.map(function(d){var au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';return '<div class="ap-dup-r"><span>'+E(au)+' · '+E(kt(d.updatedAt))+' 저장 · '+stOf2(d)+'</span><a href="#/doc/'+E(d.id)+'">열기</a>'+(canDup(d)?'<button type="button" data-apdel="'+E(d.id)+'">지우기</button>':'')+'</div>'}).join('')+'</div>'}).join('')+'</div>'}
+  G.map(function(g){var f=formOf(g[0]),mg=mergePick(g);return '<div class="ap-dup-g"><b>'+E(md(dayOf(g[0])))+' · '+E(f.name||g[0].title||'')+(hoOfDoc(g[0])?' · '+E(hoOfDoc(g[0])):'')+'</b>'+(mg.ok&&(g.some(canDup)||canRst())?' <button type="button" class="ap-dup-mg" data-apmerge="'+E(g.map(function(x){return x.id}).join(','))+'">하나로 합치기</button>':'')+(mg.why?' <small style="display:block;color:#8A6A2E">'+E(mg.why)+'</small>':'')+g.map(function(d){var au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';return '<div class="ap-dup-r"><span>'+E(au)+' · '+E(kt(d.updatedAt))+' 저장 · '+stOf2(d)+'</span><a href="#/doc/'+E(d.id)+'">열기</a>'+(canDup(d)?'<button type="button" data-apdel="'+E(d.id)+'">지우기</button>':'')+'</div>'}).join('')+'</div>'}).join('')+'</div>'}
 function dupDel(id){var d=((DB.data&&DB.data.docs)||[]).filter(function(x){return x.id===id})[0];if(!d||!canDup(d))return;var u=me(),now=new Date().toISOString();
  DB.data.docs=DB.data.docs.filter(function(x){return x.id!==id});d.deletedAt=now;d.deletedBy=(u||{}).name||'';d.updatedAt=now;d.version=(+d.version||1)+1;try{(d.audit=d.audit||[]).push({at:now,actor:(u||{}).name||'',action:'삭제',detail:'중복 일지 정리 (휴지통)'})}catch(e){}
  DB.data.trash=DB.data.trash||[];DB.data.trash.unshift(d);save();try{U.toast('휴지통으로 옮겼습니다. 잘못 지웠으면 휴지통에서 되살릴 수 있습니다.','ok')}catch(e){}paint()}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-apdel]');if(!b)return;e.preventDefault();if(!confirm('이 일지를 지울까요? (휴지통으로 옮겨지며 되살릴 수 있습니다)'))return;dupDel(b.getAttribute('data-apdel'))});
 /* 합칠 때 남길 일지 고르기: 결재가 더 진행된 것 → 작성 중(임시) 아닌 것 → 내용 많은 것 → 최근 것
    · 결재가 끝난(팀장 결재 이상) 일지가 2건 이상이면 자동으로 합치지 않음 · 결재된 일지에는 새 내용을 넣지 않음 */
+function confOf(a,b){var A=flE(a.data||{},''),B=flE(b.data||{},''),n=0;Object.keys(A).forEach(function(k){if(k in B&&A[k]!==B[k])n++});return n}
+function addsOf(dst,src){var st={add:0,diff:[]};fillE(cl(dst.data||{}),src.data||{},st,'');return st.add}
+/* 2026-12-08 결재된 일지가 있는 묶음: 결재된 일지를 남기고
+   · 결재 전 · 결재 대기 사본이 결재본과 값이 다른 칸 없이 「빈 칸만 더 채운」 것이면 → 결재본 빈 칸에 합치고 사본은 휴지통 (이력에 「결재 후 합침」)
+   · 결재된 사본끼리는 한쪽이 다른 쪽의 일부일 때만 정리 · 값이 다른 칸이 있으면 자동으로 하지 않고 목록에 표시 */
 function mergePick(g){var F=g.map(function(d){return {d:d,n:Object.keys(flE(d.data||{},'')).length}}).sort(function(a,b){return rankAp(b.d)-rankAp(a.d)||((a.d.status==='temp')-(b.d.status==='temp'))||b.n-a.n||String(b.d.updatedAt||'').localeCompare(String(a.d.updatedAt||''))});
- var keep=F[0].d,done=g.filter(apDone);if(done.length>1)return {ok:false,why:'결재된 일지가 '+done.length+'건이라 자동으로 합치지 않습니다 — 팀장이 확인해 주세요',keep:keep,rest:[]};
- var rest=F.slice(1).map(function(x){return x.d}).filter(function(x){return relOf(keep,x)!=='diff'});
- if(apDone(keep)){var bad=rest.filter(function(x){var st={add:0,diff:[]};fillE(cl(keep.data||{}),x.data||{},st,'');return st.add>0});if(bad.length)return {ok:false,why:'결재된 일지에 없는 내용이 다른 사본에 있어 자동으로 합치지 않습니다 — 결재된 일지를 반려받아 고쳐 주세요',keep:keep,rest:[]}}
- return {ok:rest.length>0,keep:keep,rest:rest}}
+ var keep=F[0].d,cand=F.slice(1).map(function(x){return x.d}).filter(function(x){return relOf(keep,x)!=='diff'}),rest=[],hold=[];
+ if(!apDone(keep))rest=cand;
+ else cand.forEach(function(x){var c=confOf(keep,x);if(apDone(x)){if(!c&&!addsOf(keep,x))rest.push(x);else hold.push(x)}else if(!c)rest.push(x);else hold.push(x)});
+ var why=hold.length?'결재된 일지와 값이 다른 칸이 있는 사본 '+hold.length+'건은 자동으로 합치지 않습니다 — 열어서 비교한 뒤 필요 없는 사본은 반려 · 삭제해 주세요':'';
+ return {ok:rest.length>0,keep:keep,rest:rest,hold:hold,why:why}}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-apmerge]');if(!b)return;e.preventDefault();var ids=b.getAttribute('data-apmerge').split(','),g=docs().filter(function(x){return ids.indexOf(x.id)>=0}),mg=mergePick(g);
  if(!mg.ok){alert(mg.why||'합칠 수 없습니다.');return}if(!confirm(mg.rest.length+1+'건을 하나로 합칠까요?\n\n남길 일지: '+dupLine(mg.keep).slice(2)+'\n\n다른 일지의 내용은 남길 일지의 빈 칸에 들어가고(이미 쓴 칸은 그대로), 다른 일지는 휴지통으로 갑니다.'))return;
  var n=mergeDocs(mg.keep,mg.rest,'결재함 「하나로 합치기」');try{U.toast('일지 '+(mg.rest.length+1)+'건을 하나로 합쳤습니다 — '+n+'칸을 채웠습니다.','ok')}catch(e){}paint()});
@@ -25104,16 +25110,18 @@ setInterval(function(){try{dupBand()}catch(e){}},1500);
 function flat(o,pre,out){out=out||{};if(o==null)return out;if(typeof o!=='object'){var v=String(o).trim();if(v&&v!=='-'&&v!=='0'&&v!=='false')out[pre]=v;return out}
  Object.keys(o).forEach(function(k){if(/^(pdate|dY|dM|dD|_.*|signs|ver|v)$/.test(k))return;flat(o[k],pre?pre+'.'+k:k,out)});return out}
 function rankAp(d){var A=d.ap2;if(!A)return d.apSub?1:0;return {lead:2,head:3,done:4}[A.stage]||1}
+function busy(d,now){if(d.id===window.__yumDocId)return true;if(apDone(d))return false;var t=Date.parse(d.updatedAt||'')||0;if(now-t>=30*60e3)return false;
+ var a=(d.audit||[]).slice(-1)[0];if(a&&/^(복구|합침|되돌림|확인 필요|결재 되돌림|복원)$/.test(a.action||'')&&Math.abs((Date.parse(a.at||'')||0)-t)<10e3)return false;return true}
 function dedupPlan(){var now=Date.now(),t=kst(0),lim=kst(-45),plan=[],skip=[];
- var L=liveDocs().filter(function(d){var ds=dayOf(d);return ds&&ds>=lim&&ds<t});
- dupComps(L).forEach(function(g){
-  if(g.some(function(d){return now-(Date.parse(d.updatedAt||'')||0)<30*60e3||d.id===window.__yumDocId})){skip.push({d:g[0],why:'지금 쓰는 중'});return}
-  var mg=mergePick(g);if(!mg.ok){if(mg.why)skip.push({d:g[0],why:mg.why});return}
-  mg.rest.filter(function(x){return !apDone(x)}).forEach(function(x){plan.push({d:x,keep:mg.keep})})});
+ var L=liveDocs().filter(function(d){var ds=dayOf(d);return ds&&ds>=lim});
+ dupComps(L).forEach(function(g){var ds=dayOf(g[0]),anyDone=g.some(apDone);if(ds>=t&&!anyDone)return;   /* 오늘 일지는 결재된 것이 있을 때만 */
+  if(g.some(function(d){return busy(d,now)})){skip.push({d:g[0],why:'지금 쓰는 중'});return}
+  var mg=mergePick(g);if(mg.why)skip.push({d:g[0],why:mg.why});if(!mg.ok)return;
+  mg.rest.forEach(function(x){plan.push({d:x,keep:mg.keep})})});
  return {del:plan,skip:skip}}
 function dedupRun(){var u=me();if(!u||!(isSup(u)||isHead(u)||myLeadTeam(u)))return 0;var P=dedupPlan();if(!P.del.length)return 0;var c=cfg(),cells=0,by={};c.dedup=c.dedup||[];
  P.del.forEach(function(x){(by[x.keep.id]=by[x.keep.id]||{k:x.keep,L:[]}).L.push(x.d)});
- Object.keys(by).forEach(function(id){var k=docs().filter(function(y){return y.id===id})[0];if(!k)return;var n=mergeDocs(k,by[id].L,'같은 일지 자동 합침');cells+=n;by[id].L.forEach(function(d){c.dedup.unshift({at:new Date().toISOString(),by:u.name||'',del:d.id,keep:k.id,day:dayOf(d),form:formOf(d).name||d.title||'',ho:hoOfDoc(d)||''})})});
+ Object.keys(by).forEach(function(id){var k=docs().filter(function(y){return y.id===id})[0];if(!k)return;var n=mergeDocs(k,by[id].L,apDone(k)?'결재 후 합침 — 결재 대기 · 결재 전으로 남아 있던 같은 일지 사본':'같은 일지 자동 합침');cells+=n;by[id].L.forEach(function(d){c.dedup.unshift({at:new Date().toISOString(),by:u.name||'',del:d.id,keep:k.id,day:dayOf(d),form:formOf(d).name||d.title||'',ho:hoOfDoc(d)||''})})});
  c.dedup=c.dedup.slice(0,300);save();
  try{U.toast('같은 일지 '+P.del.length+'건을 하나로 합쳤습니다 — '+cells+'칸을 채웠고, 합친 사본은 휴지통에 있습니다.','ok')}catch(e){}try{if(/^#\/ap2/.test(location.hash))paint()}catch(e){}return P.del.length}
 /* 2026-12-08 예전 자동 정리가 「다른 일지」(다른 호기 · 다른 내용)나 「결재된 일지」까지 휴지통으로 보낸 것 되살리기
@@ -25203,7 +25211,7 @@ function view(){var u=me();if(!u)return '';var lt=myLeadTeam(u)||depTeam(u),hd=i
  if(!S.tm)S.tm=lt&&!hd&&!sp?lt:'all';var tms=['all'].concat(TEAMS).concat(tc['미지정']?['미지정']:[]);if(tms.indexOf(S.tm)<0)S.tm='all';
  var tbar=(t==='miss'||t==='chk')?'':'<div class="ap-tm">'+tms.map(function(k){var n=k==='all'?cur.length:(tc[k]||0);return '<button data-aptm="'+k+'"'+(S.tm===k?' class="on"':'')+'>'+(k==='all'?'부문 통합':k==='미지정'?'팀 미지정':k)+' <small>'+n+'</small></button>'}).join('')+'</div>';
  var svb=(t==='sent'||t==='done'||t==='lw')?'<div class="ap-sv"><span>보기</span>'+[['file','결재 파일별 (날짜 × 팀)'],['day','날짜별'],['form','문서별']].map(function(x){return '<button type="button" data-apsv="'+x[0]+'"'+((S.sv||'file')===x[0]?' class="on"':'')+'>'+x[1]+'</button>'}).join('')+'</div>':'';
- setTimeout(dupNotice,300);var body=t==='chk'?chkHtml():t==='miss'?missHtml():(t==='pre'?dupHtml():'')+tbar+svb+block(S.tm==='all'?cur:cur.filter(function(d){return ((d.ap2?d.ap2.team:teamOfDoc(d))||'미지정')===S.tm}),t==='lw'?'sent':t);
+ setTimeout(dupNotice,300);var body=t==='chk'?chkHtml():t==='miss'?missHtml():(t==='pre'||t==='wait'||t==='print'||t==='lw'||t==='sent'?dupHtml():'')+tbar+svb+block(S.tm==='all'?cur:cur.filter(function(d){return ((d.ap2?d.ap2.team:teamOfDoc(d))||'미지정')===S.tm}),t==='lw'?'sent':t);
  return '<div class="ap"><div class="ap-hd"><h1>결재함</h1><span>'+E(u.name)+' · '+who+'</span></div>'+
   '<div class="ap-flow"><span>작성자 「결재하기」<small>「저장」만 하면 결재 전 · 계속 고칠 수 있음</small></span><i>→</i><span>팀장 결재<small>가공1 황동호 · 가공2 정기영 · 포장1 유강선 · 포장2 임채범</small></span><i>→</i><span>부문장 최종 결재<small>'+E(HEAD)+'</small></span><i>→</i><span>팀장 인쇄 · 보관</span></div>'+
   revBox(u)+rstBox(u)+stuckBox(u)+depBox(u)+'<div class="ap-tabs">'+tabs.map(function(x){return '<button data-apt="'+x[0]+'"'+(x[0]===t?' class="on"':'')+'>'+x[1]+(x[2]?' <b>'+x[2]+'</b>':'')+'</button>'}).join('')+'</div>'+body+'</div>'}
