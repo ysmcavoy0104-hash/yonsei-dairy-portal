@@ -21938,7 +21938,7 @@ function ttRows(D,team,only){var R=[];
  var RV={};Object.keys(SCN2).forEach(function(k){RV[SCN2[k]]=k});RV['하류(후공정) 대기']='9';RV['하류: 적재로봇']='9';RV['하류: 자동화창고']='9';
  R.forEach(function(r){r.stops.forEach(function(x){if(!x.code&&RV[x.c])x.code=RV[x.c];var c0=String(x.code||'').split('-')[0];x.cls=x.slow||c0==='5'||x.c==='순간정지'?'tick':({'2':'s2','3':'s3','7':'s7','8':'s8','9':'s9'}[c0]||'s0')})});
  /* 2026-12-02 「멸균기 설비 타임테이블 막대그래프 구성 기준」: 06시 ~ 첫 멸균(SIP) 시작 = 「06시~멸균」 구간 */
- R.forEach(function(r){var S=r.segs.filter(function(g){return g.k!=='idle'&&g.k!=='chg'}).slice().sort(function(a,b){return a.x[0]-b.x[0]});if(!S.length)return;var f=S[0];if((f.k==='ster'||f.k==='sip')&&f.x[0]>=3)r.segs.push({x:[0,f.x[0]],k:'pre',t:'06:00 ~ 멸균 시작'})});
+ R.forEach(function(r){var S=r.segs.filter(function(g){return g.k!=='idle'&&g.k!=='chg'}).slice().sort(function(a,b){return a.x[0]-b.x[0]});if(!S.length)return;var f=S[0];if((f.k==='ster'||f.k==='sip'||f.k==='prep')&&f.x[0]>=3)r.segs.push({x:[0,f.x[0]],k:'pre',t:f.k==='prep'?'06:00 ~ 준비 시작':'06:00 ~ 멸균 시작'})   /* 2026-12-08 준비 단계가 세분된 호기(B · C · D · F)도 앞 대기 구간 표시 — 예전엔 빈칸으로 남아 D호기만 달라 보였음 */});
  return R}
 var TT={team:'all',only:null,d:null};
 function ttHtml(){var D=TT.d,R=ttRows(D,TT.team==='all'?null:TT.team,TT.only),nowx=D===kst(0)?ttx(new Date().getHours()*60+new Date().getMinutes()):null,pc2=function(x){return (x/1440*100).toFixed(3)+'%'};
