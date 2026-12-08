@@ -9148,6 +9148,12 @@ Doc.emptyTrash=function(){
  var ids=window.yumTrashList().map(function(d){return d.id});if(!ids.length)return;
  U.confirm('휴지통의 문서 '+ids.length+'건을 모두 완전삭제하시겠습니까?\n되돌릴 수 없습니다.',function(){purgeIds(ids);toast('휴지통을 비웠습니다.','ok');refresh()});
 };
+/* 2026-12-08 일지 칸 경로 도우미 (칸 단위 합치기 · 고친 칸 시각 기록) — 경로는 \u0001 로 이음 */
+window.yumCell={SEP:'\u0001',
+ flat:function(o){var out={},S=this.SEP;(function w(x,p){if(x!=null&&typeof x==='object'){var ks=Object.keys(x);if(!ks.length&&p)out[p]='';ks.forEach(function(k){if(/^_/.test(k))return;w(x[k],p?p+S+k:k)})}else if(p)out[p]=x==null?'':String(x)})(o,'');return out},
+ get:function(o,p){var ks=String(p).split(this.SEP),c=o;for(var i=0;i<ks.length;i++){if(c==null||typeof c!=='object')return undefined;c=c[ks[i]]}return c},
+ set:function(o,p,v){var ks=String(p).split(this.SEP),c=o;for(var i=0;i<ks.length-1;i++){var k=ks[i];if(c[k]==null||typeof c[k]!=='object')c[k]=/^\d+$/.test(ks[i+1])?[]:{};c=c[k]}c[ks[ks.length-1]]=v===undefined?'':v},
+ stamp:function(d,before,now){if(!d)return 0;var A=this.flat(before||{}),B=this.flat(d.data||{}),n=0,ca=d.cellAt=d.cellAt||{};Object.keys(B).forEach(function(p){if(String(A[p]==null?'':A[p])!==String(B[p]==null?'':B[p])){ca[p]=now;n++}});Object.keys(A).forEach(function(p){if(!(p in B)&&String(A[p]||'')!==''){ca[p]=now;n++}});return n}};
 /* 서버 동기화 병합: 삭제/복구/완전삭제가 다른 PC의 데이터에 되살아나지 않도록 */
 try{var _ms=SupaSync.mergeState;SupaSync.mergeState=function(remote,local,lw){
  var out=_ms.call(this,remote,local,lw);
@@ -9157,6 +9163,14 @@ try{var _ms=SupaSync.mergeState;SupaSync.mergeState=function(remote,local,lw){
    if(!c||du>cu||(du===cu&&v>cv)){if(c&&v<=cv)d.version=cv+1;best[d.id]={d:d,loc:loc}}})}
   remote=remote||{};local=local||{};
   add(remote.docs,'docs');add(remote.trash,'trash');add(local.docs,'docs');add(local.trash,'trash');
+  /* 2026-12-08 칸 단위 합치기: 일지는 통째로 「나중에 고친 사본」 하나만 남기던 것 → 두 사람(두 기기)이 같은 일지를 거의 동시에 저장하면 먼저 저장한 사람이 쓴 칸이 사라졌음
+     이제 칸마다 마지막으로 고친 시각(cellAt)을 보고, 다른 사본에서 더 나중에 고친 칸은 그 값을 가져옴 (결재 · 정리 상태는 이긴 사본 그대로) */
+  var CA={};[remote.docs,remote.trash,local.docs,local.trash].forEach(function(arr){(arr||[]).forEach(function(d){if(d&&d.id!=null&&d.cellAt)(CA[d.id]=CA[d.id]||[]).push(d)})});
+  Object.keys(CA).forEach(function(id){var b=best[id];if(!b)return;var w=null,ch=0;
+   CA[id].forEach(function(c){if(c===b.d)return;var wa=(w||b.d).cellAt||{};Object.keys(c.cellAt).forEach(function(p){if(String(c.cellAt[p])<=String(wa[p]||''))return;
+    if(!w){w=Object.assign({},b.d);try{w.data=JSON.parse(JSON.stringify(b.d.data||{}))}catch(e){w.data=b.d.data||{}}w.cellAt=Object.assign({},b.d.cellAt||{});wa=w.cellAt}
+    window.yumCell.set(w.data,p,window.yumCell.get(c.data,p));w.cellAt[p]=c.cellAt[p];ch++})});
+   if(w&&ch){w.version=Math.max(+w.version||1,+b.d.version||1)+1;b.d=w}});
   var pg={};(remote.purged||[]).concat(local.purged||[]).forEach(function(i){pg[i]=1});
   var docs=[],trash=[];Object.keys(best).forEach(function(id){if(pg[id])return;(best[id].loc==='trash'?trash:docs).push(best[id].d)});
   var byNew=function(a,b){return String(b.createdAt||'').localeCompare(String(a.createdAt||''))};
@@ -24861,6 +24875,26 @@ function locked(d){return !!(d&&d.ap2&&d.ap2.stage!=='reject'&&!boss())}
 function deny(){try{U.toast('결재함으로 넘어간 일지는 팀장 이상만 수정할 수 있습니다. 고칠 곳이 있으면 팀장에게 반려를 요청하세요.','bad')}catch(e){}}
 function wrapEdit(){try{['inlineEdit','edit'].forEach(function(k){var f=Doc[k];if(typeof f!=='function'||f.__ap2)return;var g=function(id){var d=docs().filter(function(x){return x.id===id})[0];if(locked(d)){deny();return}return f.apply(this,arguments)};g.__ap2=1;Doc[k]=g})}catch(e){}}
 wrapEdit();setTimeout(wrapEdit,2000);setTimeout(wrapEdit,8000);
+/* 2026-12-08 ① 결재에 올라간 뒤 다른 탭 · 기기에 열려 있던 예전 작성 화면이 자동 저장하면서 내용을 예전 것으로 덮어쓰던 것 막음 (팀장 이상만 저장)
+   ② 내용(칸 값)을 실제로 고친 시각 dataAt 기록 → 동기화 때 결재 상태만 바꾼 예전 사본이 최신 내용을 덮어쓰지 못함 */
+function wrapPersist(){try{var f=Doc.persist;if(typeof f!=='function'||f.__ap2d)return;var g=function(){var id=window.__yumDocId,d=id?docs().filter(function(x){return x.id===id})[0]:null;
+  if(d&&locked(d)){if(!window.__ap2DenyAt||Date.now()-window.__ap2DenyAt>60000){window.__ap2DenyAt=Date.now();deny()}return}
+  var before=d?cl(d.data||{}):null,r=f.apply(this,arguments),id2=window.__yumDocId,d2=id2?docs().filter(function(x){return x.id===id2})[0]:null;
+  try{if(d2){var same=d&&d2.id===d.id,nowI=d2.updatedAt||new Date().toISOString();if(window.yumCell.stamp(d2,same?before:{},nowI)){d2.dataAt=nowI;try{DB.save()}catch(e){}}if(!same)setTimeout(function(){try{joinNew(d2)}catch(e){console.warn('[같은 일지 합치기]',e)}},50)}}catch(e){}return r};g.__ap2d=1;g.__m3=f.__m3;Doc.persist=g}catch(e){}}
+/* 2026-12-08 애초에 겹치지 않게: 새 일지를 처음 저장했는데 같은 날 · 같은 팀이 쓰고 있는(결재 전) 같은 일지가 이미 있으면 → 그 일지로 합치고 거기서 이어서 씀
+   (호기 · 제품이 다른 일지는 합치지 않음 · 내가 쓴 칸은 내 값 · 결재에 올라간 일지는 결재하기 때 확인) */
+function joinNew(d){if(!d||!wip(d)||d.id!==window.__yumDocId)return;var L=dupsOf(d).filter(wip);if(!L.length)return;
+ var t=L.sort(function(a,b){return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))})[0],now=new Date().toISOString();
+ var st={add:0,diff:[],paths:[]},nd=fillE(cl(d.data||{}),t.data||{},st,'');var ob=cl(t.data||{});t.data=nd;window.yumCell.stamp(t,ob,now);t.dataAt=now;
+ try{var sg=d.signs&&d.signs.writer;if(sg&&!(t.signs&&t.signs.writer))t.signs=Object.assign({},t.signs||{},{writer:cl(sg)})}catch(e){}
+ mergeDocs(t,[d].concat(L.filter(function(x){return x!==t})),'새로 쓴 같은 일지를 쓰던 일지에 합침 (겹치지 않게)');
+ var au=(users().filter(function(x){return x.id===t.authorId})[0]||{}).name||'';
+ try{window.__yumDocId=t.id;window.__CURDOC=t;history.replaceState(history.state,'',location.pathname+location.search+'#/doc-new?edit='+encodeURIComponent(t.id));App.render()}catch(e){}
+ /* 화면 칸을 합친 내용으로 다시 채움 — 안 그러면 다른 사람이 쓴 칸이 화면에 빈 칸으로 남아 다음 저장 때 지워짐 */
+ try{if(window.yumFill)window.yumFill(t.data||{});window.__SIGN=Object.assign({},t.signs||{},window.__SIGN||{})}catch(e){}
+ setTimeout(function(){try{if(window.__yumDocId===t.id&&window.yumFill)window.yumFill(t.data||{})}catch(e){}},400);
+ setTimeout(function(){try{U.toast('같은 일지를 '+(au?au+'님이 ':'')+'이미 쓰고 있어서 그 일지로 합쳤습니다 — 여기서 이어서 쓰세요 (두 사람이 쓴 칸은 모두 남습니다).','ok')}catch(e){}},300)}
+wrapPersist();setTimeout(wrapPersist,2000);setTimeout(wrapPersist,8000);
 function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u)&&(A.stage==='lead'||A.stage==='head'))return true;   /* 2026-12-06 최고관리자도 대리 결재 (代) */if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
 function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:window.yumAp2HeadName(A),at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
@@ -24929,9 +24963,11 @@ var MISSC={};function block(L,mode){MISSC={};if(!L.length)return '<div class="ap
  var GG=grp(L),SV=(mode==='sent'||mode==='done')?S.sv:'file';
  if(SV==='day')GG=GG.map(function(g){return [g[0],g[1],'']});
  else if(SV==='form'){var FG={};L.forEach(function(d){var n=formOf(d).name||d.title||'';(FG[n]=FG[n]||[]).push(d)});GG=Object.keys(FG).sort(function(a,b){return a.localeCompare(b,'ko')}).map(function(n){return [n,FG[n].sort(function(a,b){return String(dayOf(b)).localeCompare(String(dayOf(a)))||(hoNum(a)-hoNum(b))}),'','form']})}
- else if(mode==='wait'||mode==='print'||mode==='sent'||mode==='done'||mode==='pre'){var TO=TEAMS.concat(['']),out=[];GG.forEach(function(g){var by={};g[1].forEach(function(d){var t=(d.ap2&&d.ap2.team)||(mode==='pre'?teamOfDoc(d):'')||'';(by[t]=by[t]||[]).push(d)});Object.keys(by).sort(function(a,b){return TO.indexOf(a)-TO.indexOf(b)}).forEach(function(t){out.push([g[0],by[t],t||'팀 미지정'])})});GG=out}
+ else if(mode==='wait'||mode==='print'||mode==='printed'||mode==='sent'||mode==='done'||mode==='pre'){var TO=TEAMS.concat(['']),out=[];GG.forEach(function(g){var by={};g[1].forEach(function(d){var t=(d.ap2&&d.ap2.team)||(mode==='pre'?teamOfDoc(d):'')||'';(by[t]=by[t]||[]).push(d)});Object.keys(by).sort(function(a,b){return TO.indexOf(a)-TO.indexOf(b)}).forEach(function(t){out.push([g[0],by[t],t||'팀 미지정'])})});GG=out}
+ /* 2026-12-08 팀 × 날짜별 인쇄: 인쇄 완료(다시 인쇄) · 결재 완료에도 — 팀장이 자기 팀 일지를 날짜별로 */
+ function prB(g,md0){var L2=g[2]&&g[2]!=='팀 미지정'?custSort(g[1],g[0],g[2]):g[1].slice().sort(docOrder);return '<button class="ap-b pr" data-apall="1" data-appr="'+L2.map(function(d){return d.id}).join(',')+'">🖨 '+(g[2]?E(g[2])+' · ':'')+'이 날 '+L2.length+'건 '+(md0==='printed'?'다시 ':'')+'인쇄</button>'}
  return GG.map(function(g){var ids=g[1].map(function(d){return d.id}).join(','),sel=mode==='wait'||mode==='print'||mode==='pre';
-  var btn=mode==='pre'?'<button class="ap-b fl" data-apfile="'+g[1].slice().sort(docOrder).map(function(d){return d.id}).join(',')+'" data-apday="'+g[0]+'" data-apteam="'+E(g[2]||'')+'" data-apsubf="1">📂 넘겨 보고 결재 올리기</button><button class="ap-b ok" data-apsub="1">고른 것 결재 올리기</button>':mode==='wait'?'<button class="ap-b fl" data-apfile="'+ids+'" data-apday="'+g[0]+'" data-apteam="'+E(g[2]||'')+'">📂 '+(g[2]?E(g[2])+' ':'')+'결재 파일 열기</button><button class="ap-b ok" data-apok="'+ids+'">이 날 '+g[1].length+'건 일괄 결재</button><button class="ap-b no" data-apno="'+ids+'">고른 것 반려</button>':mode==='print'?'<button class="ap-b pr" data-appr="'+ids+'">🖨 이 날 '+g[1].length+'건 일괄 인쇄</button>':(mode==='sent'||mode==='done')?'<button class="ap-b fl" data-apfile="'+(g[3]==='form'?g[1]:custSort(g[1],g[0],g[2])).map(function(d){return d.id}).join(',')+'" data-apday="'+(g[3]==='form'?'':g[0])+'" data-apteam="'+E(g[2]||'')+'" data-apro="1">📂 '+(g[2]?E(g[2])+' ':'')+'결재 파일 보기</button>':'';
+  var btn=mode==='pre'?'<button class="ap-b fl" data-apfile="'+g[1].slice().sort(docOrder).map(function(d){return d.id}).join(',')+'" data-apday="'+g[0]+'" data-apteam="'+E(g[2]||'')+'" data-apsubf="1">📂 넘겨 보고 결재 올리기</button><button class="ap-b ok" data-apsub="1">고른 것 결재 올리기</button>':mode==='wait'?'<button class="ap-b fl" data-apfile="'+ids+'" data-apday="'+g[0]+'" data-apteam="'+E(g[2]||'')+'">📂 '+(g[2]?E(g[2])+' ':'')+'결재 파일 열기</button><button class="ap-b ok" data-apok="'+ids+'">이 날 '+g[1].length+'건 일괄 결재</button><button class="ap-b no" data-apno="'+ids+'">고른 것 반려</button>':mode==='print'?'<button class="ap-b pr" data-appr="'+ids+'">🖨 이 날 '+g[1].length+'건 일괄 인쇄</button>':(mode==='sent'||mode==='done')?'<button class="ap-b fl" data-apfile="'+(g[3]==='form'?g[1]:custSort(g[1],g[0],g[2])).map(function(d){return d.id}).join(',')+'" data-apday="'+(g[3]==='form'?'':g[0])+'" data-apteam="'+E(g[2]||'')+'" data-apro="1">📂 '+(g[2]?E(g[2])+' ':'')+'결재 파일 보기</button>'+(mode==='done'&&g[3]!=='form'&&g[2]?prB(g,mode):''):mode==='printed'?prB(g,mode):'';
   var MSL='';try{if(g[3]!=='form'&&g[2]&&/^\d{4}-/.test(g[0])&&(mode==='wait'||mode==='print'||mode==='sent'||mode==='done')){MISSC.H=MISSC.H||habit();var MM=MISSC[g[0]]||(MISSC[g[0]]=missFor(MISSC.H,g[0])),ml=MM.T[g[2]]||[];if(ml.length)MSL='<div class="ap-msl">❓ 이 날 빠진 일지 (의심 '+ml.length+') · '+ml.map(function(f){return E(fname(f))}).join(' · ')+'</div>'}}catch(e){}
   return '<section class="ap-day"><div class="ap-dh"><b>'+(g[3]==='form'?'📄 '+E(g[0]):md(g[0]))+(g[2]?' · <span class="ap-tmt">'+E(g[2])+'</span>':'')+'</b><span>'+g[1].length+'건</span>'+btn+'</div>'+MSL+'<table class="ap-t"><thead><tr>'+(sel?'<th class="ap-cka"><button type="button" data-apckall="1">전체 체크</button><button type="button" data-apckall="0">전체 해제</button></th>':'')+'<th>일지</th><th>팀</th><th>작성자</th><th>상태</th><th></th></tr></thead>'+(function(){var od=(mode==='wait'||mode==='print'||mode==='sent'||mode==='done'),dr=(mode==='wait'||mode==='print')&&canOrd(g[2]),LL=g[3]==='form'?g[1]:od?custSort(g[1],g[0],g[2]):g[1].slice().sort(docOrder);return '<tbody'+(dr?' data-ordk="'+E(ordKey(g[0],g[2]))+'"':'')+'>'+LL.map(function(d){var h=row(d,sel);if(g[3]==='form')h=h.replace('<td><b>','<td><span class="ap-dtg">'+E(md(dayOf(d)||''))+'</span> <b>');if(!dr)return h;return h.replace(/^<tr>/,'<tr class="ap-drg" draggable="true" data-oid="'+E(d.id)+'">').replace('<td><input type="checkbox" class="ap-ck"','<td><span class="ap-hd" title="끌어서 순서 바꾸기 (결재 파일도 이 순서)">⠿</span><input type="checkbox" class="ap-ck"')}).join('')+'</tbody>'})()+'</table>'+((mode==='wait'||mode==='print')&&canOrd(g[2])?'<div class="ap-ordn">⠿ 줄을 끌어서 순서를 바꾸면 결재 파일도 그 순서로 넘어갑니다</div>':'')+'</section>'}).join('')}
 /* 2026-12-02 일지 누락: 최근 7일을 날짜 × 팀 표 한 장으로 (칸마다 빠진 일지 이름) */
@@ -25054,7 +25090,7 @@ function mergeDocs(dst,srcs,why){var u=me()||{},now=new Date().toISOString(),tot
   try{(dst.audit=dst.audit||[]).push({at:now,actor:u.name||'',action:'합침',detail:'같은 일지('+x.id+')의 내용 '+st.add+'칸을 빈 칸에 합침'+(st.diff.length?' · 값이 다른 '+st.diff.length+'칸은 이 일지 값 유지':'')+' — '+(why||''),paths:st.paths.slice(0,400),from:x.id})}catch(e){}
   DB.data.docs=DB.data.docs.filter(function(y){return y.id!==x.id});x.deletedAt=now;x.deletedBy=(u.name||'')+' (같은 일지 합침)';x.mergedInto=dst.id;x.updatedAt=now;x.version=(+x.version||1)+1;
   try{(x.audit=x.audit||[]).push({at:now,actor:u.name||'',action:'삭제',detail:'같은 일지('+dst.id+')에 내용 '+st.add+'칸을 합친 뒤 휴지통 — '+(why||'')})}catch(e){}DB.data.trash.unshift(x)});
- dst.updatedAt=now;dst.version=(+dst.version||1)+1;save();try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}return tot}
+ dst.updatedAt=now;if(tot)dst.dataAt=now;dst.version=(+dst.version||1)+1;save();try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}return tot}
 function dupGroups(scope){var u=me(),sp=isSup(u)||isHead(u),mt=myTeam(u),lim=kst(-14);
  var L=liveDocs().filter(function(d){var ds=dayOf(d);if(!ds||ds<lim)return false;return scope==='all'||sp||d.authorId===(u||{}).id||(mt&&teamOfDoc(d)===mt)});
  return dupComps(L).map(function(g){return g.sort(function(a,b){return String(a.updatedAt||'').localeCompare(String(b.updatedAt||''))})}).sort(function(a,b){return String(dayOf(b[0])).localeCompare(String(dayOf(a[0])))})}
@@ -25103,7 +25139,10 @@ function dupGate(d){var L=dupsOf(d);if(!L.length)return true;var f=formOf(d),nm=
  var done=L.filter(apDone),up=L.filter(function(x){return x.ap2&&!apDone(x)});
  if(done.length){alert('⚠ 같은 일지가 이미 결재되었습니다.\n\n'+nm+'\n'+done.map(dupLine).join('\n')+'\n\n고칠 내용이 있으면 팀장에게 그 일지를 반려받아 이어서 써 주세요.');return false}
  if(up.length){var t=up[0];if(!confirm('같은 일지가 이미 결재에 올라가 있습니다.\n\n'+nm+'\n'+dupLine(t)+'\n\n이 일지에 쓴 내용을 올라간 일지의 빈 칸에 합칠까요? (이 일지는 휴지통으로 가고, 올라간 일지가 그대로 결재됩니다)'))return false;
-  var n=mergeDocs(t,[d].concat(L.filter(function(x){return x!==t&&!x.ap2})),'결재하기 — 결재 대기 중인 같은 일지에 합침');try{U.toast('결재에 올라간 일지에 '+n+'칸을 합쳤습니다.','ok')}catch(e){}try{var o=document.getElementById('yas');if(o)o.remove();window.__yumDocId=null;window.__EDITING=0;window.__yumInline='';location.hash='#/doc/'+t.id}catch(e){}return false}
+  /* 2026-12-08 지금 올리는 일지가 더 최근 → 값이 다른 칸은 이 일지 값으로 (예전: 빈 칸만 채워 새로 고친 값이 사라졌음) · 바뀐 칸의 예전 값은 이력에 남김 */
+  var od=cl(t.data||{}),st0={add:0,diff:[],paths:[]},nd=fillE(cl(d.data||{}),t.data||{},st0,'');t.data=nd;t.dataAt=new Date().toISOString();try{window.yumCell.stamp(t,od,t.dataAt)}catch(e){}
+  if(st0.diff.length){var was={};st0.diff.slice(0,300).forEach(function(p){var v=od;String(p).split('.').forEach(function(k){v=v==null?v:v[k]});was[p]=v});try{(t.audit=t.audit||[]).push({at:t.dataAt,actor:(me()||{}).name||'',action:'합침',detail:'결재하기 — 새로 쓴 같은 일지('+d.id+') 값으로 '+st0.diff.length+'칸 고침 (예전 값은 이 기록에)',was:was,from:d.id})}catch(e){}}
+  var n=mergeDocs(t,[d].concat(L.filter(function(x){return x!==t&&!x.ap2})),'결재하기 — 결재 대기 중인 같은 일지에 합침')+st0.diff.length;try{U.toast('결재에 올라간 일지에 '+n+'칸을 합쳤습니다.','ok')}catch(e){}try{var o=document.getElementById('yas');if(o)o.remove();window.__yumDocId=null;window.__EDITING=0;window.__yumInline='';location.hash='#/doc/'+t.id}catch(e){}return false}
  if(!confirm('같은 날 같은 일지가 '+L.length+'건 더 있습니다.\n\n'+nm+'\n'+L.map(dupLine).join('\n')+'\n\n두 일지를 이 일지로 하나로 합쳐서 결재에 올릴까요?\n(다른 일지의 내용이 이 일지의 빈 칸에 들어가고, 다른 일지는 휴지통으로 갑니다)'))return false;
  var n2=mergeDocs(d,L,'결재하기 — 같은 일지를 하나로 합침');try{U.toast('같은 일지 '+L.length+'건을 합쳤습니다 ('+n2+'칸) — 결재에 올립니다.','ok')}catch(e){}return true}
 window.yumAp2DupGate=function(id){var d=docs().filter(function(x){return x.id===id})[0];return dupGate(d)};
@@ -25130,11 +25169,11 @@ function rankAp(d){var A=d.ap2;if(!A)return d.apSub?1:0;return {lead:2,head:3,do
 function wip(d){return !!(d&&live(d)&&!apDone(d)&&(canSub(d)||d.status==='temp'||d.status==='draft'))}
 function khour(){return new Date(Date.now()+9*36e5).getUTCHours()}
 function settledDay(ds){if(!ds)return false;if(ds>=kst(0))return false;if(ds===kst(-1)&&khour()<12)return false;return true}
-function busy(d,now){if(d.id===window.__yumDocId)return true;if(apDone(d))return false;var t=Date.parse(d.updatedAt||'')||0;if(now-t>=3*3600e3)return false;
+function busy(d,now){if(d.id===window.__yumDocId)return true;if(apDone(d))return false;if(!wip(d))return false;   /* 결재에 올라간 일지는 작성자가 더 못 고침 */var t=Date.parse(d.updatedAt||'')||0;if(now-t>=3*3600e3)return false;
  var a=(d.audit||[]).slice(-1)[0];if(a&&/^(복구|합침|되돌림|확인 필요|결재 되돌림|복원)$/.test(a.action||'')&&Math.abs((Date.parse(a.at||'')||0)-t)<10e3)return false;return true}
 function dedupPlan(){var now=Date.now(),t=kst(0),lim=kst(-45),plan=[],skip=[];
  var L=liveDocs().filter(function(d){var ds=dayOf(d);return ds&&ds>=lim});
- dupComps(L).forEach(function(g){var ds=dayOf(g[0]),anyDone=g.some(apDone);if(!anyDone&&!settledDay(ds))return;if(g.some(wip)){skip.push({d:g[0],why:'작성자가 아직 결재 전 — 결재하기 누를 때 합침'});return}   /* 오늘 일지 · 어제 일지(낮 12시 전, 야간조가 새벽까지 씀)는 결재된 것이 있을 때만 */
+ dupComps(L).forEach(function(g){var ds=dayOf(g[0]),anyDone=g.some(apDone);if(g.some(wip)){if(anyDone||settledDay(ds))skip.push({d:g[0],why:'작성자가 아직 결재 전 — 결재하기 누를 때 합침'});return}   /* 2026-12-08 모두 결재에 올라간 같은 일지는 날짜와 관계없이 바로 하나로 (팀장 결재 대기에 같은 일지가 두 번 뜨던 것) */   /* 오늘 일지 · 어제 일지(낮 12시 전, 야간조가 새벽까지 씀)는 결재된 것이 있을 때만 */
   if(g.some(function(d){return busy(d,now)})){skip.push({d:g[0],why:'지금 쓰는 중'});return}
   var mg=mergePick(g);if(mg.why)skip.push({d:g[0],why:mg.why});if(!mg.ok)return;
   mg.rest.forEach(function(x){plan.push({d:x,keep:mg.keep})})});
@@ -25251,7 +25290,7 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
  var sec=t.closest('.ap-day'),picked=sec?[].slice.call(sec.querySelectorAll('.ap-ck:checked')).map(function(x){return x.value}):[];
  if(t.hasAttribute('data-apok')){if(!picked.length)return;if(!confirm(picked.length+'건을 결재할까요?'))return;act(picked,true);return}
  if(t.hasAttribute('data-apno')){if(!picked.length)return;var why=prompt('반려 사유 ('+picked.length+'건)','');if(why==null)return;act(picked,false,why);return}
- if(t.hasAttribute('data-appr')){if(!picked.length)return;batchPrint(picked)}
+ if(t.hasAttribute('data-appr')){var ids0=t.hasAttribute('data-apall')?t.getAttribute('data-appr').split(',').filter(Boolean):picked;if(!ids0.length)return;batchPrint(ids0)}   /* 인쇄 완료 · 결재 완료: 그 날 · 그 팀 전체 */
  if(t.hasAttribute('data-apsub')){if(!picked.length)return;if(!dupOk(picked))return;if(!confirm(picked.length+'건을 결재함으로 올릴까요?\n올리면 더 이상 고칠 수 없습니다 (팀장 이상만 수정 가능).'))return;submit(picked);paint()}});
 /* ───── 2026-12-02 결재 파일: 그날 올라온 일지를 파일철처럼 한 장씩 넘겨 보고 → 마지막 장에서 일괄 결재 ───── */
 var FV={ids:[],i:0,day:''};
