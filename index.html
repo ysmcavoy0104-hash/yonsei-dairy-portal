@@ -25814,10 +25814,17 @@ function wpage(d,f){var S=signs(d),sg={writer:{name:S.w.n,at:S.w.t},review:{name
  var h=window.yumWordHTMLTpl(f,{data:Object.assign({},d.data||{},{grid:G}),signs:sg}),mk='';
  if(d.ext&&d.ext.test)mk+='<div style="position:fixed;left:3mm;top:2mm;color:#c62828;font:700 10pt Malgun Gothic,sans-serif;z-index:9">[시험 문서]</div>';
  if(S.rej)mk+='<div style="position:fixed;left:25%;right:25%;top:1mm;border:1.5px solid #c62828;color:#c62828;background:#fff;padding:1mm 2mm;font:9.5pt Malgun Gothic,sans-serif;text-align:center;z-index:9">반려 — '+e(S.rej.n)+' '+e(dt(S.rej.t))+(S.rej.why?' · 사유: '+e(S.rej.why):'')+'</div>';
+ /* 2026-12-09 표 오른쪽 끝 맞추기: ① 한 양식 안의 표 너비를 가장 넓은 표에 맞춤 ② 쪽마다 따로 줄이던 화면 맞춤 배율(zoom)을 모든 쪽 같은 배율로 */
+ var sc='<script>(function(){function go(){try{var T=[].slice.call(document.querySelectorAll("table")).filter(function(t){return /pt$/.test(t.style.width||"")&&!t.closest(".sgov,.sgbox")});'+
+  'var mx=0;T.forEach(function(t){mx=Math.max(mx,parseFloat(t.style.width)||0)});T.forEach(function(t){var w=parseFloat(t.style.width)||0;if(w&&mx&&w<mx&&w>mx*0.9){t.style.width=mx+"pt";t.style.tableLayout="fixed"}});'+
+  'var m=/var W=(\\d+),H=(\\d+)/.exec([].map.call(document.scripts,function(x){return x.textContent}).join(" "));var A=[].slice.call(document.querySelectorAll(".fitin"));if(!m||!A.length)return;var W=+m[1],H=+m[2],z=1;'+
+  'A.forEach(function(el){el.style.zoom="1";var w=el.offsetWidth,h=el.offsetHeight;z=Math.min(z,W/w,H/h)});z=z<1?z*0.985:1;'+
+  'A.forEach(function(el){el.style.zoom=z.toFixed(4);var mt=(H-el.offsetHeight*z)/2;el.style.marginTop=(mt>6?Math.floor(mt/z):0)+"px"})}catch(e){}}go();window.addEventListener("load",go)})();<\/script>';
  var hasSg=false;try{hasSg=/"(sg|sgb)":/.test(JSON.stringify(f.wtpl.blocks||[]))}catch(x){}
  if(!hasSg){var c=function(t,o){return '<td style="border:1px solid #333;width:17mm;text-align:center;padding:.6mm;font-size:8pt"><div style="background:#eee;font-weight:700">'+t+'</div><div style="min-height:5mm;font-size:9pt;font-weight:700">'+e(o.n||'')+'</div><div style="font-size:6.5pt;color:#555">'+e(dt(o.t))+'</div></td>'};
   mk+='<table style="position:absolute;right:4mm;top:3mm;border-collapse:collapse;background:#fff;z-index:9;font-family:Malgun Gothic,sans-serif"><tr>'+c('작성',S.w)+c('검토',S.r)+c('승인',S.a)+'</tr></table>'}
- return mk?(/<body[^>]*>/i.test(h)?h.replace(/<body[^>]*>/i,function(m){return m+mk}):mk+h):h}
+ h=mk?(/<body[^>]*>/i.test(h)?h.replace(/<body[^>]*>/i,function(m){return m+mk}):mk+h):h;
+ var bi=h.toLowerCase().lastIndexOf('</body>');return bi>=0?h.slice(0,bi)+sc+h.slice(bi):h+sc}
 window.yumExtLand=function(d){var f=PF(d);if(f)return f.wtpl.land!==0;var l=LO(d);return !!(l&&geo(l).land)};
 window.yumExtPage=function(d){var f=PF(d);if(f){try{return wpage(d,f)}catch(x){}}var l=LO(d);if(!l)return tablePage(d);return lhtml(d,l.pages.map(function(_,i){return i}))};
 /* 일괄 인쇄용: 양식 한 쪽마다 한 장 */
