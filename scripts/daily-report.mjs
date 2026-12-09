@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import Anthropic from '@anthropic-ai/sdk';
 import nodemailer from 'nodemailer';
 import webpush from 'web-push';
+import { mhWeekTable } from './mh-table.mjs';
 
 const require = createRequire(import.meta.url);
 const Core = require('./report-core.cjs');
@@ -171,6 +172,15 @@ async function sendOne(kind, data, cfg, NF, TPL, now) {
   let rep = Core.report(data, NF, base);
   const ai = await aiSummary(cfg, rep.text, kind);
   if (ai) rep = { ...Core.report(data, NF, { ...base, ai }), ai };
+  /* 2026-11-30 일일 보고에 「실 인시생산성」 이번 주 표 (보고 항목에서 끌 수 있음) */
+  if (kind === 'daily' && !(cfg.sections && cfg.sections.mh === false)) {
+    const MH = await mhWeekTable(data, base.date, log);
+    if (MH.html) {
+      const i = rep.html.lastIndexOf('이 보고서는 업무포털'), j = i >= 0 ? rep.html.lastIndexOf('<div', i) : -1;
+      rep = { ...rep, html: j >= 0 ? rep.html.slice(0, j) + MH.html + rep.html.slice(j) : rep.html + MH.html };
+      log('인시생산성 표 포함 ·', MH.text);
+    }
+  }
   log(rep.title, '·', rep.summary, ai ? '· AI 요약 포함' : '');
   let m = { mail: 0 }, mailErr = '';
   try { m = await sendMail(cfg, rep); }
