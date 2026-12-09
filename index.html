@@ -25866,8 +25866,11 @@ document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closes
  function fixN(t){if(!t||!t.blocks||t.__notefix)return;t.blocks.forEach(function(b){var R=b&&b.rows;if(!R||R.length!==2)return;
   var h=R[0][0],n=R[1][0];if(!h||!n||!/특\s*이\s*사\s*항/.test(String(h.x||''))||n.k!=='p27_note')return;
   b.h=[26,190];n.ta=240;t.__notefix=1})}
- function run(){try{var W=window.__WTPL||{};['FRM-045','FRM-047'].forEach(function(k){fixT(W[k])});fixN(W['FRM-027']);
-  if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl);if(f&&f.code==='FRM-027')fixN(f.wtpl)})}catch(x){}}
+ /* 2026-12-09 Aseptic 일보(FRM-019 · FRM-020): 표는 17칸인데 칸 너비가 16칸치만 있어 생산공정 14번째 시간 칸(c17)이 표 밖으로 나가던 것 → 17번째 칸 너비 추가 */
+ function colsOf(b){var occ={},mx=0;(b.rows||[]).forEach(function(r,ri){var c0=0;(r||[]).forEach(function(x){while(occ[ri+':'+c0])c0++;var cs=+x.s||1,rs=+x.rs||1;for(var a=0;a<rs;a++)for(var q=0;q<cs;q++)occ[(ri+a)+':'+(c0+q)]=1;c0+=cs});var m=0;while(occ[ri+':'+m])m++;if(m>mx)mx=m});return mx}
+ function fixW(t){if(!t||!t.blocks||t.__wfix)return;t.blocks.forEach(function(b){if(!b||!b.rows||!Array.isArray(b.w))return;var n=colsOf(b);while(b.w.length<n)b.w.push(b.w[b.w.length-1]||1231)});t.__wfix=1}
+ function run(){try{var W=window.__WTPL||{};['FRM-045','FRM-047'].forEach(function(k){fixT(W[k])});fixN(W['FRM-027']);fixW(W['FRM-019']);fixW(W['FRM-020']);
+  if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl);if(f&&f.code==='FRM-027')fixN(f.wtpl);if(f&&(f.code==='FRM-019'||f.code==='FRM-020'))fixW(f.wtpl)})}catch(x){}}
  run();setTimeout(run,1500);setTimeout(run,6000);window.addEventListener('hashchange',run);
 })();
 </script>
