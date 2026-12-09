@@ -25861,8 +25861,12 @@ document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closes
     var tot=r.reduce(function(a,c){return a+(+c.s||1)},0);if(tot!==40)continue;
     r.forEach(function(c,j){c.s=SP[j];if(j>=2&&j<=7){c.a='c';if(c.st)c.st=String(c.st).replace(/text-align:\s*(left|right)\s*!important/g,'text-align:center!important')}});hit=true}});
   if(hit)t.__setfix=1}
- function run(){try{var W=window.__WTPL||{};['FRM-045','FRM-047'].forEach(function(k){fixT(W[k])});
-  if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl)})}catch(x){}}
+ /* 2026-12-09 용량 점검 확인표(FRM-027) 「특 이 사 항」 칸이 한 줄 높이라 너무 작던 것 → 남은 쪽 아래를 채우는 높이로 */
+ function fixN(t){if(!t||!t.blocks||t.__notefix)return;t.blocks.forEach(function(b){var R=b&&b.rows;if(!R||R.length!==2)return;
+  var h=R[0][0],n=R[1][0];if(!h||!n||!/특\s*이\s*사\s*항/.test(String(h.x||''))||n.k!=='p27_note')return;
+  b.h=[26,190];n.ta=240;t.__notefix=1})}
+ function run(){try{var W=window.__WTPL||{};['FRM-045','FRM-047'].forEach(function(k){fixT(W[k])});fixN(W['FRM-027']);
+  if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl);if(f&&f.code==='FRM-027')fixN(f.wtpl)})}catch(x){}}
  run();setTimeout(run,1500);setTimeout(run,6000);window.addEventListener('hashchange',run);
 })();
 </script>
