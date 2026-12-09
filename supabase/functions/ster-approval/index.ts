@@ -1,6 +1,6 @@
 // @ts-nocheck
 // ster-approval — 멸균팀 포털 → 부문포털 결재 입구 (서버끼리만)
-// 멸균팀 일지(HACCP · Aseptic · CIP · 근무일보 · 점검표)를 부문포털 결재함에 올리고, 결재 상태를 돌려줌
+// 멸균팀 일지(HACCP · Aseptic · CIP · 근무일보 · 점검표 · 업무일지)를 부문포털 결재함에 올리고, 결재 상태를 돌려줌
 //
 // · Verify JWT: 끔(OFF) — 대신 헤더 x-link-token 을 Secrets 의 STER_APPROVAL_TOKEN 과 비교
 // · 토큰 값은 코드 · 문서 · 채팅에 넣지 않음 (Supabase → Edge Functions → Secrets 에만)
@@ -8,8 +8,12 @@
 //
 // 요청 (POST, JSON)
 //  1) 올리기 · 다시 올리기
-//     { "action":"submit", "externalId":"...", "kind":"haccp|aseptic|cip|work|check", "date":"YYYY-MM-DD",
+//     { "action":"submit", "externalId":"...", "kind":"haccp|aseptic|cip|work|check|journal", "date":"YYYY-MM-DD",
 //       "title":"...", "writer":"ys20190001", "values":{ "항목":"값", ... } 또는 [{"k":"항목","v":"값"}, ...], "test":true }
+//     · (선택) "layout": 양식 그림 위에 값을 얹어 보여 주고 인쇄 — 없으면 값 표로 보여 줌
+//       { "ratio":1.414, "pages":[{ "img":"https://…/양식.png", "fields":[{ "k":"항목", "x":12.5, "y":20, "w":8, "h":3, "size":9, "align":"center" }] }],
+//         "signs":{ "writer":{x,y,w,h,page}, "review":{…}, "approve":{…} } }   (x·y·w·h 는 그림 가로·세로의 %, size 는 pt)
+//       다시 올릴 때 layout 을 빼면 전에 받은 layout 을 그대로 씀
 //     → { ok, docId, url, status, updated }
 //     같은 externalId 로 다시 보내면: 반려된 문서(또는 아직 결재함에 들어가기 전 문서)만 고쳐서 다시 올림 · 결재 중 · 결재 끝난 문서는 409
 //  2) 상태 조회
@@ -37,7 +41,8 @@ const same = (a, b) => {
   return d === 0;
 };
 
-const KINDS = { haccp: 'HACCP 일보', aseptic: 'Aseptic 일보', cip: 'CIP 일보', work: '근무일보', check: '점검표' };
+const KINDS = { haccp: 'HACCP 일보', aseptic: 'Aseptic 일보', cip: 'CIP 일보', work: '근무일보', check: '점검표', journal: '업무일지' };
+const MAXV = 1000; // 항목 개수 한도 (한 달 점검표 510개 → 넉넉히)
 const EXT_ID = /^[A-Za-z0-9_.:\-]{1,100}$/;
 const EMP = /^ys\d{8}$/i;
 const PORTAL = (Deno.env.get('PORTAL_URL') || 'https://ysmcavoy0104-hash.github.io/yonsei-dairy-portal/').replace(/\/?$/, '/');
@@ -57,7 +62,42 @@ const cleanValues = (v) => {
   else return null;
   L = L.filter((x) => x.k != null && String(x.k).trim() !== '')
     .map((x) => ({ k: String(x.k).slice(0, 200), v: x.v == null ? '' : (typeof x.v === 'object' ? JSON.stringify(x.v) : String(x.v)).slice(0, 2000) }));
-  return L.length > 500 ? null : L;
+  return L.length > MAXV ? null : L;
+};
+
+// 양식 그림 + 칸 위치(%) 정리 — 없으면 null(표로 보여 줌), 잘못되면 { err }
+const IMG = /^(https:\/\/[^\s"'<>()\\]{1,1000}|[A-Za-z0-9_\-\/]{1,200}\.(png|jpe?g|webp|svg))$/i;
+const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 1000) / 1000)) : d; };
+const boxOf = (b) => ({ x: num(b.x, 0, 100, 0), y: num(b.y, 0, 100, 0), w: num(b.w, 0, 100, 10), h: num(b.h, 0, 100, 3) });
+const cleanLayout = (l) => {
+  if (l == null) return null;
+  if (typeof l !== 'object') return { err: 'layout은 객체여야 합니다.' };
+  const P = Array.isArray(l.pages) ? l.pages : [l];
+  if (!P.length || P.length > 31) return { err: 'layout.pages는 1~31쪽이어야 합니다.' };
+  let nf = 0;
+  const pages = [];
+  for (const pg of P) {
+    const img = String(pg?.img || '');
+    if (!IMG.test(img)) return { err: 'layout 그림(img)은 https:// 주소이거나 부문포털 안 그림 파일 경로여야 합니다.' };
+    const F = Array.isArray(pg.fields) ? pg.fields : [];
+    nf += F.length;
+    if (nf > 2000) return { err: 'layout 칸(fields)은 모두 2000개 이하여야 합니다.' };
+    pages.push({
+      img,
+      fields: F.filter((f) => f && f.k != null && String(f.k) !== '').map((f) => ({
+        k: String(f.k).slice(0, 200), ...boxOf(f), size: num(f.size, 4, 30, 9),
+        align: ['left', 'center', 'right'].includes(f.align) ? f.align : 'center',
+      })),
+    });
+  }
+  const out = { ratio: num(l.ratio, 0.5, 2.5, 1.414), pages };
+  if (l.signs && typeof l.signs === 'object') {
+    const sg = {};
+    for (const k of ['writer', 'review', 'approve'])
+      if (l.signs[k]) sg[k] = { ...boxOf(l.signs[k]), page: num(l.signs[k].page, 0, pages.length - 1, 0) };
+    if (Object.keys(sg).length) out.signs = sg;
+  }
+  return out;
 };
 
 const stepOut = (s) => (s ? { name: s.name || '', status: s.st || 'wait', by: s.by || '', at: s.at || '' } : null);
@@ -65,7 +105,7 @@ const statusOf = (b) => {
   if (!b || !alive(b)) return 'none';
   const A = b.ap2;
   if (!A) return 'wait_lead';          // 올라왔고, 부문포털 화면이 결재선을 붙이기 직전
-  if (A.stage === 'reject') return 'rejected';
+  if (A.stage === 'reject') return String(b.apSub || '') > String(A.rejAt || '') ? 'wait_lead' : 'rejected'; // 반려 뒤 다시 올림 → 포털이 결재선을 다시 붙이기 전까지도 대기로
   if (A.stage === 'done') return 'approved';
   if (A.stage === 'head') return 'wait_head';
   return 'wait_lead';
@@ -80,7 +120,7 @@ Deno.serve(async (req) => {
   if (!same(req.headers.get('x-link-token') || '', token)) return json({ error: '토큰이 맞지 않습니다.' }, 401);
 
   const raw = await req.text();
-  if (raw.length > 200_000) return json({ error: '요청이 너무 큽니다 (200KB 이하).' }, 413);
+  if (raw.length > 500_000) return json({ error: '요청이 너무 큽니다 (500KB 이하).' }, 413);
   let p = {};
   try { p = JSON.parse(raw || '{}'); } catch { return json({ error: 'JSON 형식이 아닙니다.' }, 400); }
 
@@ -131,13 +171,14 @@ Deno.serve(async (req) => {
   if (p.action !== 'submit') return json({ error: 'action은 submit · status · deleteTest 중 하나여야 합니다.' }, 400);
   const ext = String(p.externalId || ''), kind = String(p.kind || '').toLowerCase(), date = String(p.date || '');
   const emp = String(typeof p.writer === 'object' ? p.writer?.empNo || '' : p.writer || '').trim().toLowerCase();
-  const test = p.test === true, values = cleanValues(p.values);
+  const test = p.test === true, values = cleanValues(p.values), layout = cleanLayout(p.layout);
   let title = String(p.title || '').trim().slice(0, 200);
   if (!EXT_ID.test(ext)) return json({ error: 'externalId는 영문 · 숫자 · _ . : - 로 된 100자 이하여야 합니다.' }, 400);
   if (!KINDS[kind]) return json({ error: 'kind는 ' + Object.keys(KINDS).join(' · ') + ' 중 하나여야 합니다.' }, 400);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) return json({ error: 'date는 YYYY-MM-DD 형식이어야 합니다.' }, 400);
   if (!EMP.test(emp)) return json({ error: 'writer는 ys + 숫자 8자리 사번이어야 합니다.' }, 400);
-  if (!values) return json({ error: 'values는 {항목: 값} 또는 [{k, v}] 목록(500개 이하)이어야 합니다.' }, 400);
+  if (!values) return json({ error: 'values는 {항목: 값} 또는 [{k, v}] 목록(' + MAXV + '개 이하)이어야 합니다.' }, 400);
+  if (layout?.err) return json({ error: layout.err }, 400);
   if (!title) title = date + ' ' + KINDS[kind];
   if (!/멸균/.test(title)) title = '[멸균] ' + title;     // 부문포털 화면에서 멸균 일지로 알아보게
   if (test) title = '[시험] ' + title;
@@ -163,7 +204,7 @@ Deno.serve(async (req) => {
       ...old, title, authorId: user.id, status: 'saved', updatedAt: now, version: (+old.version || 1) + 1,
       apSub: now, apSubBy: user.name || '',
       signs: { ...(old.signs || {}), writer: { name: user.name || '', id: user.id, at: now, via: '멸균팀 포털' } },
-      data: { ...(old.data || {}), pdate: date, ext: { kind, values } },
+      data: { ...(old.data || {}), pdate: date, ext: { kind, values, ...((layout || old.data?.ext?.layout) ? { layout: layout || old.data.ext.layout } : {}) } },
       ext: { ...(old.ext || {}), kind, at: now, n: (+old.ext?.n || 1) + 1 },
       audit: (old.audit || []).concat([{ action: '다시 올림 (멸균팀 포털)', actor: user.name || '', at: now, detail: old.ap2 ? '반려 뒤 고쳐서 다시 올림' : '' }]),
     };
@@ -173,7 +214,7 @@ Deno.serve(async (req) => {
       formId: 'ext-ster-' + kind, title, authorId: user.id, dept: user.dept || '', team: user.team || '',
       status: 'saved', createdAt: now, updatedAt: now, version: 1, apSub: now, apSubBy: user.name || '',
       signs: { writer: { name: user.name || '', id: user.id, at: now, via: '멸균팀 포털' } },
-      data: { pdate: date, ext: { kind, values } },
+      data: { pdate: date, ext: { kind, values, ...(layout ? { layout } : {}) } },
       audit: [{ action: '올림 (멸균팀 포털)', actor: user.name || '', at: now, detail: '' }],
       ext: { src: 'ster', id: ext, kind, test, at: now, n: 1 },
     };

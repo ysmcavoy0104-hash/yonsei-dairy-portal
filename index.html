@@ -24899,7 +24899,7 @@ function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u)&&
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
 function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:window.yumAp2HeadName(A),at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
 function batchPrint(ids){var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
- L.forEach(function(d){if(d.ext&&window.yumExtPage){pages.push({h:window.yumExtPage(d),land:false});return}var f=formOf(d);if(!f.wtpl||!window.yumWordHTMLTpl){skip.push(d);return}var html='';try{html=yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)})}catch(e){skip.push(d);return}pages.push({h:html,land:!(f.wtpl&&f.wtpl.land===0)})});
+ L.forEach(function(d){if(d.ext&&window.yumExtPages){window.yumExtPages(d).forEach(function(p){pages.push(p)});return}var f=formOf(d);if(!f.wtpl||!window.yumWordHTMLTpl){skip.push(d);return}var html='';try{html=yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)})}catch(e){skip.push(d);return}pages.push({h:html,land:!(f.wtpl&&f.wtpl.land===0)})});
  if(!pages.length){try{U.toast('인쇄할 수 있는 일지가 없습니다.','bad')}catch(e){}return}
  var w=window.open('','_blank');if(!w){try{U.toast('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.','bad')}catch(e){}return}
  var out='<!doctype html><html><head><meta charset="utf-8"><title>일괄 인쇄 '+pages.length+'건</title><style>@page port{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}html,body{margin:0;padding:0;background:#fff}.pg{break-after:page;page-break-after:always;overflow:hidden}.pg:last-child{break-after:auto;page-break-after:auto}.pg.p{page:port;width:210mm;height:296mm}.pg.l{page:land;width:297mm;height:209mm}.pg iframe{border:0;width:100%;height:100%;display:block}</style></head><body>'+
@@ -25302,7 +25302,7 @@ function openFile(ids,day,team,ro){FV={ids:ids,i:0,day:day,team:team||'',cov:1,_
 function fvCover(L){var tm={},nm={};L.forEach(function(d){if(d.ap2&&d.ap2.team)tm[d.ap2.team]=1;var au=users().filter(function(x){return x.id===d.authorId})[0];if(au)nm[au.name]=1});
  return '<div class="fv-cover"><div class="fv-cv-in"><div class="fv-cv-t"><i></i><b>결재를<br>바랍니다</b><i></i></div><div class="fv-cv-lb"><div><em>Team:</em>'+E(Object.keys(tm).join(' · ')||'—')+'</div><div><em>Name:</em>'+E((FV.day?md(FV.day)+' · ':'')+L.length+'건 · '+Object.keys(nm).slice(0,3).join(', '))+'</div></div></div></div>'}
 function fvClose(){var ov=document.getElementById('ap-fv');if(!ov)return;ov.classList.remove('in');setTimeout(function(){ov.hidden=true;ov.innerHTML=''},250)}
-function fvPage(d){if(d&&d.__sum){try{return {html:ApprSum.sheetFor(fvDocs().filter(function(x){return !x.__sum}),FV.day,FV.team),land:false}}catch(e){return null}}if(d&&d.ext&&window.yumExtPage)return {html:window.yumExtPage(d),land:false};var f=formOf(d);if(f.wtpl&&window.yumWordHTMLTpl){try{return {html:yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)}),land:!(f.wtpl&&f.wtpl.land===0)}}catch(e){}}return null}
+function fvPage(d){if(d&&d.__sum){try{return {html:ApprSum.sheetFor(fvDocs().filter(function(x){return !x.__sum}),FV.day,FV.team),land:false}}catch(e){return null}}if(d&&d.ext&&window.yumExtPage)return {html:window.yumExtPage(d),land:!!(window.yumExtLand&&window.yumExtLand(d))};var f=formOf(d);if(f.wtpl&&window.yumWordHTMLTpl){try{return {html:yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)}),land:!(f.wtpl&&f.wtpl.land===0)}}catch(e){}}return null}
 /* 서류 한 장 전체(결재란 포함)가 잘리지 않게 — 가로 · 세로 모두 들어가는 배율로 줄이고 가운데 */
 function fvFit(fr){try{var dd=fr.contentDocument,b=dd.body;if(!b)return;b.style.zoom='1';b.style.margin='0';b.style.width='';
  [].forEach.call(dd.querySelectorAll('.fitin,.fitpg'),function(x){x.style.zoom='1';x.style.transform='none'});
@@ -25760,7 +25760,7 @@ run();setTimeout(run,800);setTimeout(run,3000);setInterval(run,5000);window.addE
    · 값 목록(data.ext.values)만 받으므로 양식 원본 없이 표로 그림
    · 고치기는 멸균팀 포털에서만 (반려되면 거기서 고쳐 다시 올림) */
 (function(){'use strict';if(window.__YUM_EXTSTER__)return;window.__YUM_EXTSTER__=1;
-var KN={haccp:'HACCP 일보',aseptic:'Aseptic 일보',cip:'CIP 일보',work:'근무일보',check:'점검표'};
+var KN={haccp:'HACCP 일보',aseptic:'Aseptic 일보',cip:'CIP 일보',work:'근무일보',check:'점검표',journal:'업무일지'};
 function e(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function kd(d){var k=(d.ext&&d.ext.kind)||((d.data&&d.data.ext&&d.data.ext.kind))||String(d.formId||'').replace(/^ext-ster-/,'');return k}
 window.yumExtForm=function(d){var k=kd(d);return {id:d.formId,name:'멸균팀 '+(KN[k]||k||'일지'),code:'멸균팀 포털',jteam:'멸균',ext:1}};
@@ -25770,19 +25770,47 @@ function signs(d){var A=d.ap2||{},w=(d.signs&&d.signs.writer)||{},o={w:{n:w.name
  try{if(A.lead&&A.lead.st==='ok'&&!A.lead.auto)o.r={n:window.yumAp2LeadName?window.yumAp2LeadName(A):nm(A.lead.by||A.lead.name),t:A.lead.at}}catch(x){}
  try{if(A.head&&A.head.st==='ok')o.a={n:window.yumAp2HeadName?window.yumAp2HeadName(A):nm(A.head.by||A.head.name),t:A.head.at}}catch(x){}
  if(A.stage==='reject'){var rs=[A.lead,A.head].filter(function(s){return s&&s.st==='reject'})[0];if(rs)o.rej={n:nm(rs.by),t:rs.at,why:rs.why||''}}return o}
-window.yumExtPage=function(d){var V=(d.data&&d.data.ext&&d.data.ext.values)||[],S=signs(d),f=window.yumExtForm(d),ds=(d.data&&d.data.pdate)||'';
+function tablePage(d){var V=(d.data&&d.data.ext&&d.data.ext.values)||[],S=signs(d),f=window.yumExtForm(d),ds=(d.data&&d.data.pdate)||'';
  var rows='';for(var i=0;i<V.length;i+=2){var a=V[i],b=V[i+1];rows+='<tr><th>'+e(a.k)+'</th><td>'+e(a.v)+'</td>'+(b?'<th>'+e(b.k)+'</th><td>'+e(b.v)+'</td>':'<th></th><td></td>')+'</tr>'}
  var box=function(t,o){return '<td><div class="r">'+t+'</div><div class="n">'+e(o.n||'')+'</div><div class="t">'+e(dt(o.t))+'</div></td>'};
  return '<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 portrait;margin:0}html,body{margin:0;background:#fff;font-family:"Malgun Gothic","맑은 고딕",sans-serif;color:#111}'+
   '.pg{width:210mm;min-height:296mm;box-sizing:border-box;padding:12mm 12mm 10mm}.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm;margin-bottom:5mm}'+
   'h1{font-size:17pt;margin:0 0 2mm}.m{font-size:9.5pt;color:#333}.sg{border-collapse:collapse}.sg td{border:1px solid #333;width:21mm;text-align:center;padding:1mm;font-size:9pt}.sg .r{background:#eee;margin:-1mm -1mm 1mm;padding:1mm;font-weight:700}.sg .n{min-height:7mm;font-size:10.5pt;font-weight:700;padding-top:1mm}.sg .t{font-size:7.5pt;color:#555}'+
-  '.v{width:100%;border-collapse:collapse;table-layout:fixed}.v th,.v td{border:1px solid #666;padding:1.3mm 2mm;font-size:9.5pt;text-align:left;vertical-align:top;word-break:break-all}.v th{background:#f2f2f2;width:22%;font-weight:600}'+
+  '.v{width:100%;border-collapse:collapse;table-layout:fixed}.v th,.v td{border:1px solid #666;padding:1.3mm 2mm;font-size:9.5pt;text-align:left;vertical-align:top;word-break:break-all;white-space:pre-line}.v th{background:#f2f2f2;width:22%;font-weight:600}'+
   '.rej{border:1.5px solid #c62828;color:#c62828;padding:2mm 3mm;margin-bottom:4mm;font-size:10pt}.ft{margin-top:4mm;font-size:8pt;color:#666}</style></head><body><div class="pg">'+
   '<div class="hd"><div><h1>'+e(f.name)+'</h1><div class="m">일자 '+e(ds)+' · 작성 '+e(S.w.n)+' · 문서번호 '+e(d.docNo||d.id)+(d.ext&&d.ext.test?' · <b>[시험 문서]</b>':'')+'</div><div class="m">'+e(d.title||'')+'</div></div>'+
   '<table class="sg"><tr>'+box('작성',S.w)+box('검토',S.r)+box('승인',S.a)+'</tr></table></div>'+
   (S.rej?'<div class="rej">반려 — '+e(S.rej.n)+' '+e(dt(S.rej.t))+(S.rej.why?' · 사유: '+e(S.rej.why):'')+'</div>':'')+
   '<table class="v">'+(rows||'<tr><td>받은 값이 없습니다</td></tr>')+'</table>'+
   '<div class="ft">멸균팀 포털에서 올린 일지입니다. 내용 수정은 멸균팀 포털에서 합니다.</div></div></body></html>'};
+/* 양식 그림 + 칸 위치(%) — data.ext.layout = {ratio, pages:[{img, fields:[{k,x,y,w,h,size,align}]}], signs:{writer|review|approve:{x,y,w,h,page}}} */
+function LO(d){var l=d&&d.data&&d.data.ext&&d.data.ext.layout;return l&&l.pages&&l.pages.length?l:null}
+function geo(l){var r=+l.ratio||1.414,land=r>=1,W=land?297:210,H=W/r,PH=land?210:297;if(H>PH){H=PH;W=H*r}return {land:land,W:W,H:H,PW:land?297:210,PH:PH}}
+function pc(n){n=+n;return (isFinite(n)?Math.max(0,Math.min(100,n)):0)+'%'}
+function at(b){return 'left:'+pc(b.x)+';top:'+pc(b.y)+';width:'+pc(b.w)+';height:'+pc(b.h)}
+function lpg(d,l,G,S,i){var P=l.pages[i],M={},V=(d.data.ext.values)||[];V.forEach(function(x){if(!(x.k in M))M[x.k]=x.v});
+ var h='<div class="pg"><div class="im"><img src="'+e(P.img)+'" alt="">';
+ (P.fields||[]).forEach(function(f){var v=M[f.k];if(v==null||v==='')return;var al=f.align==='left'?'flex-start':f.align==='right'?'flex-end':'center';
+  h+='<div class="f" style="'+at(f)+';font-size:'+(+f.size||9)+'pt;justify-content:'+al+';text-align:'+(f.align||'center')+'"><span>'+e(v)+'</span></div>'});
+ var SG=l.signs||null,box=function(b,o){if(!b||(+b.page||0)!==i)return '';return '<div class="s" style="'+at(b)+'"><b>'+e(o.n||'')+'</b><i>'+e(dt(o.t))+'</i></div>'};
+ if(SG)h+=box(SG.writer,S.w)+box(SG.review,S.r)+box(SG.approve,S.a);
+ else if(i===0){var c=function(t,o){return '<td><div class="r">'+t+'</div><div class="n">'+e(o.n||'')+'</div><div class="t">'+e(dt(o.t))+'</div></td>'};h+='<table class="sg"><tr>'+c('작성',S.w)+c('검토',S.r)+c('승인',S.a)+'</tr></table>'}
+ if(i===0&&d.ext&&d.ext.test)h+='<div class="tst">[시험 문서]</div>';
+ if(i===0&&S.rej)h+='<div class="rej">반려 — '+e(S.rej.n)+' '+e(dt(S.rej.t))+(S.rej.why?' · 사유: '+e(S.rej.why):'')+'</div>';
+ return h+'</div></div>'}
+function css(G){return '<style>@page{size:A4 '+(G.land?'landscape':'portrait')+';margin:0}html,body{margin:0;background:#fff;font-family:"Malgun Gothic","맑은 고딕",sans-serif;color:#111}'+
+ '.pg{width:'+G.PW+'mm;height:'+G.PH+'mm;display:flex;align-items:center;justify-content:center;overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}'+
+ '.im{position:relative;width:'+G.W.toFixed(2)+'mm;height:'+G.H.toFixed(2)+'mm}.im img{position:absolute;inset:0;width:100%;height:100%;display:block}'+
+ '.f{position:absolute;display:flex;align-items:center;overflow:hidden;line-height:1.12;white-space:pre-line;word-break:break-all;box-sizing:border-box;padding:0 .4mm}'+
+ '.s{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}.s b{font-size:9.5pt}.s i{font-style:normal;font-size:6.5pt;color:#444}'+
+ '.sg{position:absolute;right:3mm;top:3mm;border-collapse:collapse;background:#fff}.sg td{border:1px solid #333;width:17mm;text-align:center;padding:.6mm;font-size:8pt}.sg .r{background:#eee;margin:-.6mm -.6mm .6mm;padding:.6mm;font-weight:700}.sg .n{min-height:5mm;font-size:9pt;font-weight:700}.sg .t{font-size:6.5pt;color:#555}'+
+ '.tst{position:absolute;left:3mm;top:3mm;color:#c62828;font-weight:700;font-size:10pt;background:#fff;padding:0 1mm}.rej{position:absolute;left:20%;right:20%;top:1mm;border:1.5px solid #c62828;color:#c62828;background:#fff;padding:1mm 2mm;font-size:9.5pt;text-align:center}'+
+ '@media screen{body{background:#eee}.pg{background:#fff;margin:0 auto 4mm}}</style>'}
+function lhtml(d,ix){var l=LO(d),G=geo(l),S=signs(d),b='';ix.forEach(function(i){b+=lpg(d,l,G,S,i)});return '<!doctype html><html><head><meta charset="utf-8">'+css(G)+'</head><body>'+b+'</body></html>'}
+window.yumExtLand=function(d){var l=LO(d);return !!(l&&geo(l).land)};
+window.yumExtPage=function(d){var l=LO(d);if(!l)return tablePage(d);return lhtml(d,l.pages.map(function(_,i){return i}))};
+/* 일괄 인쇄용: 양식 한 쪽마다 한 장 */
+window.yumExtPages=function(d){var l=LO(d);if(!l)return [{h:tablePage(d),land:false}];var land=geo(l).land;return l.pages.map(function(_,i){return {h:lhtml(d,[i]),land:land}})};
 /* 일지 열기 (#/doc/ster-…) */
 var ST={lead:'팀장 결재 대기',head:'부문장 결재 대기',done:'결재 완료',reject:'반려'};
 function view(d){var A=d.ap2,st=A?(ST[A.stage]||A.stage):'결재함에 들어가는 중',H=(A&&A.hist||[]).slice().reverse();
@@ -25790,7 +25818,7 @@ function view(d){var A=d.ap2,st=A?(ST[A.stage]||A.stage):'결재함에 들어가
  return '<div class="hrow"><div><div class="crumb">멸균팀 포털 일지 / '+e(d.docNo||d.id)+'</div><h1 class="pgt">'+e(d.title||'')+'</h1>'+
   '<div class="pgt-sub">'+e(st)+' · 멸균팀 포털에서 올림 '+e(dt(d.apSub||d.createdAt))+(d.ext&&d.ext.n>1?' · '+d.ext.n+'번째 올림':'')+'</div></div>'+
   '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-b btn-sm" href="#/ap2">결재함에서 결재</a><button class="btn btn-o btn-sm" data-extpr="'+e(d.id)+'">인쇄</button></div></div>'+
-  '<div class="card" style="padding:10px;overflow:auto"><iframe title="일지" srcdoc="'+src+'" style="border:0;width:210mm;max-width:100%;height:300mm;background:#fff;display:block;margin:0 auto"></iframe></div>'+
+  '<div class="card" style="padding:10px;overflow:auto"><iframe title="일지" srcdoc="'+src+'" style="border:0;width:'+(LO(d)&&geo(LO(d)).land?'297mm':'210mm')+';max-width:100%;height:'+(LO(d)?Math.min(3,LO(d).pages.length)*(geo(LO(d)).PH+4)+'mm':'300mm')+';background:#fff;display:block;margin:0 auto"></iframe></div>'+
   (H.length?'<div class="card" style="margin-top:12px;padding:12px"><b>결재 기록</b>'+H.map(function(h){return '<div style="font-size:13px;margin-top:6px">'+e(dt(h.t))+' · '+e(h.a)+' — '+e(h.by)+'</div>'}).join('')+'</div>':'')+
   '<div style="font-size:12px;color:#666;margin-top:10px">이 일지는 부문포털에서 고칠 수 없습니다. 반려하면 작성자가 멸균팀 포털에서 고쳐 다시 올립니다.</div>'}
 function hook(){try{if(typeof Views==='undefined'||!Views.docView||Views.docView.__ext)return;var o=Views.docView;
