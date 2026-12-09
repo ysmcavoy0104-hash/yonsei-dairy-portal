@@ -21555,7 +21555,7 @@ function pkMl(items,D,h,extra){var m=null;(items||[]).forEach(function(it){var x
  if(!m&&'BCDF'.indexOf(h)>=0)m=pkHiDoc(D,h);
  if(!m){var R=recData();R.days.slice().reverse().forEach(function(d){if(m||!d.ml)return;if((items||[]).some(function(it){return pkSame(it,d.item)}))m=d.ml})}
  if(!m)m=pkMlDoc(D,h);
- if(!m){try{var SP=Object.assign({},window.__SPEC_SEED||{},(typeof DB!=='undefined'&&DB.data&&DB.data.planSpec)||{});(items||[]).some(function(it){var tk=String(it||'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').split(/[\s·,/]+/).map(function(t){return t.replace(/[^가-힣A-Za-z0-9&]/g,'')}).filter(function(t){return t.length>=2});if(!tk.length)return false;
+ if(!m){try{var SP=Object.assign({},window.__SPEC_SEED||{},(typeof DB!=='undefined'&&DB.data&&DB.data.planSpec)||{});(items||[]).some(function(it){var tk=String(it||'').replace(/(^|[\s·,/])[가-힣A-Za-z]{1,2}\)\s*/g,'$1 ')/* 2026-12-09 「슬)곰곰 호두아몬드」처럼 앞에 붙은 「슬)」 떼고 찾기 */.replace(/\[[^\]]*\]|\([^)]*\)/g,' ').split(/[\s·,/]+/).map(function(t){return t.replace(/[^가-힣A-Za-z0-9&]/g,'')}).filter(function(t){return t.length>=2});if(!tk.length)return false;
    return Object.keys(SP).some(function(c){var n=String((SP[c]||{}).name||'').replace(/\s+/g,''),x=/(\d{3,4})\s*m[lL]/.exec(n);if(!x)return false;if(tk.every(function(t){return n.indexOf(t)>=0||n.replace(/아몬드/g,'아').indexOf(t)>=0})){m=+x[1];return true}return false})})}catch(e){}}
  return m}
 /* 2026-11-25 용량(ml)을 못 찾을 때: 같은 날 · 같은 호기 「용량 점검 확인표」(FRM-027)의 ml → 「완제품 용량 검증 일보」(FRM-060) 기준용량에서 계산
