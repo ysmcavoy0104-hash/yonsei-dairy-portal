@@ -10,6 +10,8 @@
 //  1) 올리기 · 다시 올리기
 //     { "action":"submit", "externalId":"...", "kind":"haccp|aseptic|cip|work|check|journal", "date":"YYYY-MM-DD",
 //       "title":"...", "writer":"ys20190001", "values":{ "항목":"값", ... } 또는 [{"k":"항목","v":"값"}, ...], "test":true }
+//     · (권장) "form":"FRM-019" — 부문포털에 있는 멸균팀 양식(Word 양식 그대로)으로 그림. 이때 values 의 k 는 그 양식의 칸 이름(예: a19_prod)
+//       kind 는 form 에서 정해지므로 빼도 됨. 칸 목록: _share/멸균팀_양식_칸목록
 //     · (선택) "layout": 양식 그림 위에 값을 얹어 보여 주고 인쇄 — 없으면 값 표로 보여 줌
 //       { "ratio":1.414, "pages":[{ "img":"https://…/양식.png", "fields":[{ "k":"항목", "x":12.5, "y":20, "w":8, "h":3, "size":9, "align":"center" }] }],
 //         "signs":{ "writer":{x,y,w,h,page}, "review":{…}, "approve":{…} } }   (x·y·w·h 는 그림 가로·세로의 %, size 는 pt)
@@ -42,6 +44,21 @@ const same = (a, b) => {
 };
 
 const KINDS = { haccp: 'HACCP 일보', aseptic: 'Aseptic 일보', cip: 'CIP 일보', work: '근무일보', check: '점검표', journal: '업무일지' };
+// 부문포털에 남아 있는 멸균팀 양식(Word 양식 그대로) — form 으로 고르면 칸 이름(k)에 값만 받아 그 양식으로 그림
+const FORMS = {
+  'FRM-016': ['journal', '멸균 파트 업무 일지'], 'FRM-017': ['cip', 'CIP 및 살균 작업 일보 (멸균실)'],
+  'FRM-018': ['check', '위생·안전관리 점검표'], 'FRM-022': ['check', '일일 작업 체크리스트'],
+  'FRM-019': ['aseptic', 'Aseptic 일보 (1~4호기)'], 'FRM-020': ['aseptic', 'Aseptic 일보 (5·6호기)'],
+  'FRM-066': ['work', '근무일보 (가공1팀)'], 'FRM-070': ['work', '근무일보 (가공1팀 계량반)'],
+  'FRM-021': ['haccp', 'HACCP 일보 [1] 멸균기 1,2(우유)'], 'FRM-029': ['haccp', 'HACCP 일보 [2] 멸균기 1,2(가공유)'],
+  'FRM-030': ['haccp', 'HACCP 일보 [3] 멸균기 1,2(두유)'], 'FRM-031': ['haccp', 'HACCP 일보 [4] 멸균기 1,2(음료)'],
+  'FRM-032': ['haccp', 'HACCP 일보 [5] 멸균기 3(우유)'], 'FRM-033': ['haccp', 'HACCP 일보 [6] 멸균기 3(음료)'],
+  'FRM-034': ['haccp', 'HACCP 일보 [7] 멸균기 4(우유)'], 'FRM-035': ['haccp', 'HACCP 일보 [8] 멸균기 4(두유)'],
+  'FRM-036': ['haccp', 'HACCP 일보 [9] 멸균기 4(음료)'], 'FRM-037': ['haccp', 'HACCP 일보 [10] 멸균기 4(직접)'],
+  'FRM-038': ['haccp', 'HACCP 일보 [11] 멸균기 5(우유)'], 'FRM-039': ['haccp', 'HACCP 일보 [12] 멸균기 5(두유)'],
+  'FRM-040': ['haccp', 'HACCP 일보 [13] 멸균기 5(음료)'],
+};
+const KEY = /^[A-Za-z0-9_]{1,60}$/;
 const MAXV = 1000; // 항목 개수 한도 (한 달 점검표 510개 → 넉넉히)
 const EXT_ID = /^[A-Za-z0-9_.:\-]{1,100}$/;
 const EMP = /^ys\d{8}$/i;
@@ -169,17 +186,33 @@ Deno.serve(async (req) => {
 
   /* ───── 올리기 · 다시 올리기 ───── */
   if (p.action !== 'submit') return json({ error: 'action은 submit · status · deleteTest 중 하나여야 합니다.' }, 400);
-  const ext = String(p.externalId || ''), kind = String(p.kind || '').toLowerCase(), date = String(p.date || '');
+  const form = String(p.form || '').trim().toUpperCase(), FM = form ? FORMS[form] : null;
+  const ext = String(p.externalId || ''), kind = FM ? FM[0] : String(p.kind || '').toLowerCase(), date = String(p.date || '');
   const emp = String(typeof p.writer === 'object' ? p.writer?.empNo || '' : p.writer || '').trim().toLowerCase();
   const test = p.test === true, values = cleanValues(p.values), layout = cleanLayout(p.layout);
   let title = String(p.title || '').trim().slice(0, 200);
   if (!EXT_ID.test(ext)) return json({ error: 'externalId는 영문 · 숫자 · _ . : - 로 된 100자 이하여야 합니다.' }, 400);
+  if (form && !FM) return json({ error: 'form은 ' + Object.keys(FORMS).join(' · ') + ' 중 하나여야 합니다.' }, 400);
   if (!KINDS[kind]) return json({ error: 'kind는 ' + Object.keys(KINDS).join(' · ') + ' 중 하나여야 합니다.' }, 400);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) return json({ error: 'date는 YYYY-MM-DD 형식이어야 합니다.' }, 400);
   if (!EMP.test(emp)) return json({ error: 'writer는 ys + 숫자 8자리 사번이어야 합니다.' }, 400);
   if (!values) return json({ error: 'values는 {항목: 값} 또는 [{k, v}] 목록(' + MAXV + '개 이하)이어야 합니다.' }, 400);
   if (layout?.err) return json({ error: layout.err }, 400);
-  if (!title) title = date + ' ' + KINDS[kind];
+  // form 을 고르면 values 의 k 는 그 양식의 칸 이름 → grid { 칸 이름: 값 }
+  let grid = null;
+  if (FM) {
+    const bad = values.find((x) => !KEY.test(x.k));
+    if (bad) return json({ error: 'form을 쓸 때 values의 k는 양식 칸 이름(영문 · 숫자 · _)이어야 합니다: ' + bad.k }, 400);
+    grid = Object.create(null);  // __proto__ 같은 이름도 그냥 칸 이름으로
+    for (const x of values) grid[x.k] = x.v;
+    // 양식 머리의 「일시 : ____년 __월 __일 __요일」 — 따로 안 보내면 date 로 채움
+    const [Y, M, D] = date.split('-').map(Number);
+    if (!grid.dY) grid.dY = String(Y);
+    if (!grid.dM) grid.dM = String(M);
+    if (!grid.dD) grid.dD = String(D);
+    if (!grid.dow) grid.dow = '일월화수목금토'[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()];
+  }
+  if (!title) title = date + ' ' + (FM ? FM[1] : KINDS[kind]);
   if (!/멸균/.test(title)) title = '[멸균] ' + title;     // 부문포털 화면에서 멸균 일지로 알아보게
   if (test) title = '[시험] ' + title;
 
@@ -198,13 +231,13 @@ Deno.serve(async (req) => {
   if (old) {
     const st = statusOf(old);
     if (!!old.ext?.test !== test) return json({ error: '시험 문서와 운영 문서는 같은 externalId를 쓸 수 없습니다.', docId }, 409);
-    if (old.ap2 && st !== 'rejected')
+    if (old.ap2 && old.ap2.stage !== 'reject')   // 반려된 문서는 (다시 올린 뒤 포털이 결재선을 붙이기 전이라도) 다시 고쳐 올릴 수 있음
       return json({ error: '이미 결재 중이거나 결재가 끝난 문서라 고칠 수 없습니다. (반려된 문서만 다시 올릴 수 있습니다)', docId, status: st }, 409);
     body = {
       ...old, title, authorId: user.id, status: 'saved', updatedAt: now, version: (+old.version || 1) + 1,
       apSub: now, apSubBy: user.name || '',
       signs: { ...(old.signs || {}), writer: { name: user.name || '', id: user.id, at: now, via: '멸균팀 포털' } },
-      data: { ...(old.data || {}), pdate: date, ext: { kind, values, ...((layout || old.data?.ext?.layout) ? { layout: layout || old.data.ext.layout } : {}) } },
+      data: { ...(old.data || {}), pdate: date, grid: grid || undefined, ext: { kind, values, ...(form ? { form } : {}), ...((layout || old.data?.ext?.layout) ? { layout: layout || old.data.ext.layout } : {}) } },
       ext: { ...(old.ext || {}), kind, at: now, n: (+old.ext?.n || 1) + 1 },
       audit: (old.audit || []).concat([{ action: '다시 올림 (멸균팀 포털)', actor: user.name || '', at: now, detail: old.ap2 ? '반려 뒤 고쳐서 다시 올림' : '' }]),
     };
@@ -214,7 +247,7 @@ Deno.serve(async (req) => {
       formId: 'ext-ster-' + kind, title, authorId: user.id, dept: user.dept || '', team: user.team || '',
       status: 'saved', createdAt: now, updatedAt: now, version: 1, apSub: now, apSubBy: user.name || '',
       signs: { writer: { name: user.name || '', id: user.id, at: now, via: '멸균팀 포털' } },
-      data: { pdate: date, ext: { kind, values, ...(layout ? { layout } : {}) } },
+      data: { pdate: date, ...(grid ? { grid } : {}), ext: { kind, values, ...(form ? { form } : {}), ...(layout ? { layout } : {}) } },
       audit: [{ action: '올림 (멸균팀 포털)', actor: user.name || '', at: now, detail: '' }],
       ext: { src: 'ster', id: ext, kind, test, at: now, n: 1 },
     };
