@@ -25873,6 +25873,20 @@ document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closes
   if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl);if(f&&f.code==='FRM-027')fixN(f.wtpl);if(f&&(f.code==='FRM-019'||f.code==='FRM-020'))fixW(f.wtpl)})}catch(x){}}
  run();setTimeout(run,1500);setTimeout(run,6000);window.addEventListener('hashchange',run);
 })();
+/* 2026-12-09 포장 양품률(Q) 적산량 출처 보강 — 멸균팀이 자기 포털에서 일지를 쓰면서 부문포털 멸균 업무일지(FRM-016)가 비어 Q가 전부 「자료 대기」가 되던 것
+   ① 멸균팀이 결재로 올린 업무일지(form FRM-016 · 시험 문서 제외)도 「멸균 업무일지」로 읽음
+   ② 멸균팀 포털 업무일지 피드에 적산량이 없으면 멸균팀 포털 OEE 자료의 호기별 적산량(qty_l)·품목을 씀 (지난 날짜) */
+(function(){'use strict';
+ function wrapJ(){var J=window.yumJDocs;if(!J||J.__ext)return !!J;var o=J.docs;
+  J.docs=function(code,D){var L=o.apply(this,arguments)||[];try{var X=(DB.data.docs||[]).filter(function(d){return d&&d.ext&&d.ext.src==='ster'&&!d.ext.test&&!d.deleted&&d.status!=='deleted'&&d.data&&d.data.ext&&d.data.ext.form===code&&d.data.pdate===D&&d.data.grid}).sort(function(a,b){return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))});if(X.length)L=L.concat(X)}catch(e){}return L};
+  J.__ext=1;return true}
+ function wrapS(){var f=window.yumSterExt;if(!f||f.__oee)return !!f;
+  var g=function(D){var out=f.apply(this,arguments)||{};try{var so=window.yumSterOEE&&yumSterOEE.day&&yumSterOEE.day(D);(so&&so.rows||[]).forEach(function(r){var h=+String(r.unit||'').replace(/\D/g,'');if(!(h>=1&&h<=5))return;var q=+r.qty_l||0;
+    var o=out[h]=out[h]||{items:[],qty:0,seg:[],note:[],n:0};if(!(o.qty>0)&&q>0){o.qty=q;o.qtySrc='멸균팀 포털 OEE'+(r.qty_estimated?' (추정값)':'')}if(r.product&&o.items.indexOf(String(r.product))<0)o.items.push(String(r.product))})}catch(e){}return out};
+  g.__oee=1;window.yumSterExt=g;return true}
+ function run(){var a=wrapJ(),b=wrapS();if(!(a&&b))setTimeout(run,800)}
+ run();
+})();
 </script>
 </body>
 </html>
