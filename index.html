@@ -25840,5 +25840,24 @@ document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closes
  var w=window.open('','_blank');if(!w){try{U.toast('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.','bad')}catch(x){}return}w.document.open();w.document.write(window.yumExtPage(d));w.document.close();setTimeout(function(){try{w.focus();w.print()}catch(x){}},500)});
 })();
 </script>
+<script id="pk-setting-fix">
+/* 2026-12-09 포장팀 생산작업일보 A·E호기(FRM-045 · FRM-047) 「생산시 Setting」 표 — 1~6번 칸 너비가 3·2·3·2·3·2로 번갈아 달라 들쭉날쭉하던 것 → 모두 같은 너비 · 가운데 정렬
+   (NO 2 · 위치 12 · 1~6 각 3 · 번호 2 · 변경값 3 · 시간 3 = 40칸) */
+(function(){'use strict';
+ var SP=[2,12,3,3,3,3,3,3,2,3,3];
+ function fixT(t){if(!t||!t.blocks||t.__setfix)return;var hit=false;
+  t.blocks.forEach(function(b){var R=b&&b.rows;if(!R)return;var on=false;
+   for(var i=0;i<R.length;i++){var r=R[i]||[];
+    if(r.length===1&&/생산시\s*Setting/.test(String(r[0].x||''))){on=true;continue}
+    if(!on)continue;if(r.length===1){on=false;continue}
+    if(r.length!==SP.length)continue;
+    var tot=r.reduce(function(a,c){return a+(+c.s||1)},0);if(tot!==40)continue;
+    r.forEach(function(c,j){c.s=SP[j];if(j>=2&&j<=7){c.a='c';if(c.st)c.st=String(c.st).replace(/text-align:\s*(left|right)\s*!important/g,'text-align:center!important')}});hit=true}});
+  if(hit)t.__setfix=1}
+ function run(){try{var W=window.__WTPL||{};['FRM-045','FRM-047'].forEach(function(k){fixT(W[k])});
+  if(typeof DB!=='undefined'&&DB.data&&DB.data.forms)DB.data.forms.forEach(function(f){if(f&&(f.code==='FRM-045'||f.code==='FRM-047'))fixT(f.wtpl)})}catch(x){}}
+ run();setTimeout(run,1500);setTimeout(run,6000);window.addEventListener('hashchange',run);
+})();
+</script>
 </body>
 </html>
