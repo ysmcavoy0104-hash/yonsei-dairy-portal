@@ -21557,6 +21557,8 @@ function pkMl(items,D,h,extra){var m=null;(items||[]).forEach(function(it){var x
  if(!m)m=pkMlDoc(D,h);
  if(!m){try{var SP=Object.assign({},window.__SPEC_SEED||{},(typeof DB!=='undefined'&&DB.data&&DB.data.planSpec)||{});(items||[]).some(function(it){var tk=String(it||'').replace(/(^|[\s·,/])[가-힣A-Za-z]{1,2}\)\s*/g,'$1 ')/* 2026-12-09 「슬)곰곰 호두아몬드」처럼 앞에 붙은 「슬)」 떼고 찾기 */.replace(/\[[^\]]*\]|\([^)]*\)/g,' ').split(/[\s·,/]+/).map(function(t){return t.replace(/[^가-힣A-Za-z0-9]/g,'')}).filter(function(t){return t.length>=2});if(!tk.length)return false;   /* 2026-12-09 「호두&아몬드」 ↔ 규격표 「호두아몬드」: & 빼고 비교 */
    return Object.keys(SP).some(function(c){var n=String((SP[c]||{}).name||'').replace(/[\s&]+/g,''),x=/(\d{3,4})\s*m[lL]/.exec(n);if(!x)return false;if(tk.every(function(t){return n.indexOf(t)>=0||n.replace(/아몬드/g,'아').indexOf(t)>=0})){m=+x[1];return true}return false})})}catch(e){}}
+ /* 2026-12-10 그래도 없으면: 최근 14일 「용량 점검 확인표」(FRM-027)에 같은 품목을 적은 기록(어느 호기든)의 ml — 같은 호기 · 가까운 날짜 먼저 */
+ if(!m){try{var J9=JD();if(J9&&(items||[]).length){var cand=null;for(var i9=0;i9<=14&&!cand;i9++){var D9=addD(D,-i9);(J9.docs('FRM-027',D9)||[]).forEach(function(x){var nm=J9.G(x,'p27a_0_1'),v=parseFloat(String(J9.G(x,'p27a_0_0_1')||'').replace(/[^\d.]/g,''));if(!nm||!(v>=80&&v<=1000))return;if(!(items||[]).some(function(it){return pkSame(it,nm)}))return;var same=String(J9.G(x,'p27_ho')||'').indexOf(h)>=0;if(!cand||(same&&!cand.same))cand={v:v,same:same}})}if(cand)m=cand.v}}catch(e){}}
  return m}
 /* 2026-11-25 용량(ml)을 못 찾을 때: 같은 날 · 같은 호기 「용량 점검 확인표」(FRM-027)의 ml → 「완제품 용량 검증 일보」(FRM-060) 기준용량에서 계산
    (기준용량 = 비중 × 용량 + 팩 무게 − 1g · 호기별로 나올 수 있는 용량 중 가장 가까운 값) */
@@ -24936,10 +24938,12 @@ function lists(){var u=me(),lt=myLeadTeam(u)||depTeam(u),hd=isHead(u),sp=isSup(u
 /* 2026-12-02 팀장이 끌어서 정한 일지 순서 (ap2Cfg.ord['날짜|팀'] = {ids, _at, by}) — 결재 대기 목록 · 결재 파일 모두 이 순서 */
 function ordKey(day,team){return String(day||'')+'|'+String(team||'')}
 /* 2026-12-10 포장팀은 호기 순(A → F, 호기 없는 일지는 뒤) · 같은 호기 안에서는 예전 순서 */
-function hoNumP(d){var t=(hoOfDoc(d)||'')+' '+String(formOf(d).name||'');return /[A-F1-6]\s*~\s*[A-F1-6]\s*호기/i.test(t)?99:hoNum(d)}   /* 「A~F호기」처럼 여러 호기를 다루는 일지 = 호기 공통 */
+function hoNumP(d){var tg=String(hoOfDoc(d)||'').trim(),m=/^([A-F1-6])\s*호기$/i.exec(tg);if(m){var c=m[1].toUpperCase();return /[A-F]/.test(c)?c.charCodeAt(0)-64:+c}var t=tg+' '+String(formOf(d).name||'');return /[A-F1-6]\s*~\s*[A-F1-6]\s*호기/i.test(t)?99:hoNum(d)}   /* 「A~F호기」처럼 여러 호기를 다루는 일지 = 호기 공통 */
 function hoOrder(a,b){return (hoNumP(a)-hoNumP(b))||docOrder(a,b)}
 function custSort(L,day,team){var base=L.slice().sort(/포장/.test(String(team||''))?hoOrder:docOrder),o=((cfg().ord||{})[ordKey(day,team)]||{}).ids;if(!o||!o.length)return base;var ix={};o.forEach(function(id,i){ix[id]=i});
- return base.map(function(d,i){return {d:d,i:i}}).sort(function(a,b){var x=ix[a.d.id],y=ix[b.d.id];if(x!=null&&y!=null)return x-y;if(x!=null)return -1;if(y!=null)return 1;return a.i-b.i}).map(function(o2){return o2.d})}
+ /* 2026-12-10 포장팀: 직접 바꾼 순서가 있어도 호기 묶음(A → F → 공통)은 지키고, 같은 호기 안에서만 직접 바꾼 순서 */
+ var pk=/포장/.test(String(team||''));
+ return base.map(function(d,i){return {d:d,i:i}}).sort(function(a,b){if(pk){var hx=hoNumP(a.d)-hoNumP(b.d);if(hx)return hx}var x=ix[a.d.id],y=ix[b.d.id];if(x!=null&&y!=null)return x-y;if(x!=null)return -1;if(y!=null)return 1;return a.i-b.i}).map(function(o2){return o2.d})}
 function canOrd(team){var u=me();if(!u)return false;return isSup(u)||isHead(u)||(myLeadTeam(u)&&myLeadTeam(u)===team)||isDep(u,team)}
 function grp(L){var G={};L.forEach(function(d){var k=dayOf(d)||'-';(G[k]=G[k]||[]).push(d)});return Object.keys(G).sort().reverse().map(function(k){return [k,G[k]]})}
 function stTxt(A){return A.stage==='lead'?'팀장 결재 대기 ('+E(A.lead.name)+')':A.stage==='head'?'부문장 결재 대기 ('+E(A.head.name)+')':A.stage==='done'?(A.printedAt?'완료 · 인쇄함':'완료 · 인쇄 대기'):A.stage==='reject'?'반려'+(A.lead.why||A.head.why?' · '+E(A.lead.why||A.head.why):''):''}
