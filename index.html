@@ -21524,8 +21524,8 @@ var PKC2={1:'계획정지',2:'고장',3:'준비교체',4:'자재 대기',5:'순�
    · ⑤ 순간정지로 적었어도 10분 이상이면 ② 고장 (입력 기준: 10분 이상 = 고장)
    포장팀 원본 기록은 그대로 두고 부문포털 OEE 계산 · 화면에서만 바꿔 봄 */
 function pkBundleDay(L){try{return (L||[]).some(function(x){return /번들/.test([x.equipment,x.location,x.problem,x.reason,x.txt].join(' '))})}catch(e){return false}}
-function pkStopFix(code,t,m,bd){t=String(t||'');var bun=/번들/.test(t)||(bd&&/tray\s*packer|트레이\s*패커/i.test(t));
- if(bun)return {c:'하류 대기',t:t.replace(/tray\s*packer|트레이\s*패커/ig,'번들 포장기')+' (번들 포장기 → ⑨ 하류 대기)',fix:1};
+/* 2026-12-10 (사용자 결정) 번들 포장기는 하류 대기 아님 — 하류 대기 = 적재로봇 · 로봇 · 팔레타이저 · 자동화창고 · 하류만. 번들 정지는 적힌 코드 · 없으면 10분 기준 */
+function pkStopFix(code,t,m,bd){t=String(t||'');
  var c=PKC2[+code]||codeDoc(t,m);if(c==='순간정지'&&+m>=10)return {c:'고장',t:t+' (⑤ 순간정지로 적혔으나 10분 이상 → ② 고장)',fix:1};
  return {c:c,t:t}}
 function codeDoc(t,m){t=String(t||'');
