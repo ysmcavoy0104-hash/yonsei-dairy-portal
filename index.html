@@ -25557,6 +25557,19 @@ function shiftDocs70(){try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)retu
   d.m70s=1;d.updatedAt=d.updatedAt||new Date().toISOString();n=Math.max(n,0)+1});
  if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}console.log('[계량반 근무일보] 곽노성 빈 줄 없앰 · 일지 '+n+'건 이름 · 시간 한 칸씩 올림')}}catch(e){console.warn('[계량반]',e)}}
 dropName();setTimeout(dropName,3000);setInterval(dropName,30000);setTimeout(shiftDocs70,9000);setInterval(shiftDocs70,60000);
+/* 2026-12-10 계량반 근무일보: 아직 곽노성이 남아 있는 일지(이름 칸에 곽노성이 적힌 일지 · 시간이 적혀 있어 위에서 건너뛴 일지 포함)도 모두 곽노성 줄을 없애고 아래 줄을 한 칸씩 올림
+   · 내용으로 판단(곽노성 이름이 있는 줄) → 이미 정리된 일지는 다시 건드리지 않음 · 결재 상태와 서명은 그대로 */
+function dropKwak70(){try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)return;var fs=(DB.data.forms||[]).filter(function(x){return x&&x.code==='FRM-070'}).map(function(x){return x.id});if(!fs.length)return;var n=0;
+ DB.data.docs.forEach(function(d){if(!d||fs.indexOf(d.formId)<0||!d.data||!d.data.grid)return;var g=d.data.grid;
+  var rowK=function(r){return Object.keys(g).filter(function(k){return new RegExp('^m70_(('+r+'_\\d+)|(rk|nm)'+r+')$').test(k)})};
+  var hit=-1;for(var r=1;r<=13&&hit<0;r++){if(rowK(r).some(function(k){return String(g[k]==null?'':g[k]).replace(/\s/g,'')==='곽노성'}))hit=r}
+  if(hit<0)return;
+  rowK(hit).forEach(function(k){delete g[k]});
+  for(var r2=hit+1;r2<=13;r2++){rowK(r2).forEach(function(k){var nk=k.replace(new RegExp('^m70_'+r2+'_'),'m70_'+(r2-1)+'_').replace(new RegExp('^m70_(rk|nm)'+r2+'$'),'m70_$1'+(r2-1));g[nk]=g[k];delete g[k]})}
+  d.m70s=1;d.m70k=1;d.updatedAt=new Date().toISOString();n++});
+ if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}try{if(window.yumDocSync&&yumDocSync.upload)setTimeout(function(){yumDocSync.upload()},1500)}catch(e){}console.log('[계량반 근무일보] 곽노성 줄 없앰 · 일지 '+n+'건')}}catch(e){console.warn('[계량반 곽노성]',e)}}
+setTimeout(dropKwak70,12000);setInterval(dropKwak70,60000);
+
 /* 2026-11-30 일지 작성 화면: 「저장」(결재 전 · 계속 고칠 수 있음) 옆에 「결재하기」(결재함으로 올림 · 이후 팀장 이상만 수정) */
 function edBtn(){var sv=document.getElementById('yum-btn-save')||document.getElementById('yum-inl-save');if(!sv||!sv.parentNode)return;if(/저장하고 닫기|저장하기/.test(sv.textContent))sv.textContent='저장';
  var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null,x=document.getElementById('yum-btn-ap2'),show=!d||canSub(d)||d.status!=='saved';
