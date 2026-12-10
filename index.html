@@ -1308,7 +1308,7 @@ const SupaSync={
  cli:null,pushT:null,pollT:null,lastSeen:0,
  on(){return !!(window.SUPA_URL&&window.SUPA_ANON&&window.supabase)},
  c(){if(!this.cli)this.cli=window.supabase.createClient(window.SUPA_URL,window.SUPA_ANON,{global:{fetch:function(){return window.fetch.apply(window,arguments)}}});return this.cli},
- async pull(){try{const r=await this.c().from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error){console.warn('[SupaSync pull]',r.error.message);return null}return r.data}catch(e){console.warn('[SupaSync pull]',e);return null}},
+ async pull(){if(window.yumStatePull)return window.yumStatePull(this);/* 2026-12-10 바뀐 항목만 받기 */try{const r=await this.c().from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error){console.warn('[SupaSync pull]',r.error.message);return null}return r.data}catch(e){console.warn('[SupaSync pull]',e);return null}},
  async push(data){try{const pr=await this.pull();let d=data;if(pr&&pr.data&&pr.data!==data){try{d=this.mergeState(pr.data,data,true)}catch(e){d=data}}const ua=new Date().toISOString();await this.c().from('app_state').upsert({id:1,data:d,updated_at:ua});this.lastRemoteAt=ua;this.lastSeen=Date.now()}catch(e){console.warn('[SupaSync push]',e)}},
  queuePush(){if(!this.on())return;clearTimeout(this.pushT);this.pushT=setTimeout(()=>{this.push(DB.data)},4000)},
  async boot(){
@@ -25820,7 +25820,7 @@ var MK='yum_egress_v1';
 function day(){var d=new Date(Date.now()+9*3600e3);return d.toISOString().slice(0,10)}
 function load(){try{var o=JSON.parse(localStorage.getItem(MK)||'null');if(o&&o.d===day())return o}catch(e){}return {d:day(),c:{},idleMs:0}}
 var M=load(),dirty=false;
-function cat(u){var m=/\/rest\/v1\/([a-z_]+)/.exec(u);if(m){if(m[1]==='app_state')return /select=updated_at(&|$)/.test(u)?'공용 자료 변경 확인':'공용 자료(app_state) 받기';if(m[1]==='docs')return /body/.test(decodeURIComponent(u))?'일지 내용 받기':'일지 목록 맞추기';return '표: '+m[1]}
+function cat(u){var m=/\/rest\/v1\/([a-z_]+)/.exec(u);if(m){if(m[1]==='app_state'){var q=decodeURIComponent(u);return /select=updated_at(&|$)/.test(q)?'공용 자료 변경 확인':/select=updated_at,kv:/.test(q)?'공용 자료 바뀐 항목만 받기':/select=users:/.test(q)?'직원 명단 받기':'공용 자료 통째로 받기'}if(m[1]==='docs')return /body/.test(decodeURIComponent(u))?'일지 내용 받기':'일지 목록 맞추기';return '표: '+m[1]}
  m=/\/functions\/v1\/([a-z0-9-]+)/.exec(u);if(m)return '함수: '+m[1];if(/\/storage\/v1\//.test(u))return '파일(Storage)';if(/\/auth\/v1\//.test(u))return '로그인';return '기타'}
 function add(k,b){if(M.d!==day())M={d:day(),c:{},idleMs:0};var x=M.c[k]||(M.c[k]={n:0,b:0});x.n++;x.b+=b;dirty=true}
 setInterval(function(){if(idle()){if(M.d!==day())M={d:day(),c:{},idleMs:0};M.idleMs=(M.idleMs||0)+60e3;dirty=true}if(dirty){dirty=false;try{localStorage.setItem(MK,JSON.stringify(M))}catch(e){}}},60e3);
@@ -25840,7 +25840,7 @@ function card(){var L=Object.keys(M.c).map(function(k){return [k,M.c[k]]}).sort(
  return '<div class="panel" id="yum-egress" style="margin-bottom:18px;border:1px solid #BFD3EE"><div class="ph"><h3>이 기기가 오늘 서버에서 받은 양 <small style="font-weight:500;color:#8A97AB">— Supabase 데이터 전송량(Egress) 확인용 · 이 기기만</small></h3><b style="font-size:20px;color:#12305A">'+kb(tot)+'</b></div>'+
   (L.length?L.slice(0,12).map(function(x){return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12.5px"><span style="width:190px;color:#334155">'+esc(x[0])+'</span><span style="flex:1;height:8px;background:#EEF2F7;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:'+Math.max(2,Math.round(x[1].b/mx*100))+'%;background:#3B6EA8"></i></span><span style="width:120px;text-align:right;color:#475569">'+kb(x[1].b)+' · '+x[1].n+'회</span></div>'}).join(''):'<div style="font-size:12.5px;color:#64748B">아직 기록 없음 (오늘 이 기기에서 받은 것부터 셉니다)</div>')+
   '<div style="font-size:12.5px;color:#475569;line-height:1.8;margin-top:8px;border-top:1px solid #EEF2F7;padding-top:8px">공용 자료 한 번 받을 때 크기: <b>'+(st?kb(st):'—')+'</b> (누가 저장할 때마다 켜져 있는 기기가 이만큼씩 받음)<br>'+
-  '지금 이 기기: '+(idle()?'<b style="color:#B45309">쉬는 중</b> — 5분마다만 확인':'<b style="color:#047857">사용 중</b> — 20~30초마다 확인 (30분 동안 입력이 없으면 5분마다)')+' · 오늘 쉰 시간 약 '+Math.round((M.idleMs||0)/60e3)+'분<br>'+
+  (function(){var T=window.__yumDeltaStats;return T?'오늘 공용 자료 받기: <b>바뀐 항목만 '+T.part+'회</b> · 변경 없음 '+T.same+'회 · 통째로 '+T.full+'회 <span style="color:#8A97AB">(이 화면을 연 뒤부터 · 통째로만 계속 늘면 알려 주세요)</span><br>':''})()+'지금 이 기기: '+(idle()?'<b style="color:#B45309">쉬는 중</b> — 5분마다만 확인':'<b style="color:#047857">사용 중</b> — 20~30초마다 확인 (30분 동안 입력이 없으면 5분마다)')+' · 오늘 쉰 시간 약 '+Math.round((M.idleMs||0)/60e3)+'분<br>'+
   '<span style="color:#8A97AB">「공용 자료」가 크면 위 「서버 데이터 용량」에서 부서톡 사진 · 첨부사진 정리를 실행하면 줄어듭니다.</span></div></div>'}
 function put(){try{var u=typeof Auth!=='undefined'&&Auth.user&&Auth.user();if(!(u&&u.role==='superadmin'))return;if((location.hash||'').indexOf('#/admin')!==0)return;
  var d=document.getElementById('yum-diet');if(!d)return;var o=document.getElementById('yum-egress');var h=card();
@@ -25848,6 +25848,61 @@ function put(){try{var u=typeof Auth!=='undefined'&&Auth.user&&Auth.user();if(!(
 try{var _r=App.render;App.render=function(){var r=_r.apply(this,arguments);setTimeout(put,30);return r}}catch(e){}
 window.addEventListener('hashchange',function(){setTimeout(put,120)});setInterval(function(){if(document.getElementById('yum-diet')&&!document.getElementById('yum-egress'))put()},2000);
 window.yumEgress={stats:function(){return M},card:put};
+})();
+</script>
+<script>
+/* 2026-12-10 ⑤ 공용 자료(app_state) 바뀐 항목만 받기 — 서버 설정 변경 없음
+   올릴 때: 항목별 지문(_kv = 항목 이름 → 크기·해시, _at = 이번 저장 시각)을 함께 저장
+   받을 때: 지문만 먼저 받아(작음) 바뀐 항목만 data->항목 으로 받고 나머지는 이 기기에 있던 것 사용
+   안전장치: 지문이 없거나 예전 기기가 저장해 지문이 맞지 않으면(_at ≠ 저장 시각) · 항목이 너무 많이 바뀌었으면 → 예전처럼 통째로 받음 */
+(function(){
+'use strict';
+if(window.__YUM_DELTA__)return;window.__YUM_DELTA__=1;
+var SRV=null,NK=/^[A-Za-z_][A-Za-z0-9_]{0,60}$/,ST={full:0,part:0,same:0,keys:0};
+window.__yumDeltaStats=ST;
+function clone(o){try{return typeof structuredClone==='function'?structuredClone(o):JSON.parse(JSON.stringify(o))}catch(e){return JSON.parse(JSON.stringify(o))}}
+function tm(s){var t=Date.parse(s||'');return isFinite(t)?t:NaN}
+function kvOk(kv,at){return !!(kv&&typeof kv==='object'&&kv._at&&tm(kv._at)===tm(at))}
+function h32(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+function makeKv(data,at){var kv={_at:at};Object.keys(data).forEach(function(k){if(k==='_kv')return;var s;try{s=JSON.stringify(data[k])}catch(e){s=String(Math.random())}if(s===undefined)return;kv[k]=s.length.toString(36)+'.'+h32(s)});return kv}
+window.yumMakeKv=makeKv;
+
+/* 올릴 때: 서버로 가는 최종 내용에 지문 붙이기 (모든 저장 경로가 거치는 fetch 에서 — 일지 빼기 등 다른 정리가 끝난 뒤) */
+var _f=window.fetch;
+window.fetch=function(input,init){
+ try{var u=typeof input==='string'?input:(input&&input.url)||'';
+  if(init&&typeof init.body==='string'&&/\/rest\/v1\/app_state(\?|$)/.test(u)&&/^(POST|PATCH)$/i.test(init.method||'')&&init.body.length>20){
+   var b=JSON.parse(init.body),one=function(o){if(o&&o.data&&typeof o.data==='object'&&!Array.isArray(o.data)&&o.updated_at){delete o.data._kv;o.data._kv=makeKv(o.data,o.updated_at)}};
+   if(Array.isArray(b))b.forEach(one);else one(b);
+   init=Object.assign({},init,{body:JSON.stringify(b)});arguments[1]=init}}catch(e){}
+ return _f.apply(this,arguments)};
+
+function remember(row){try{if(row&&row.data){SRV={data:clone(row.data),at:row.updated_at,kv:kvOk(row.data._kv,row.updated_at)?row.data._kv:null}}}catch(e){SRV=null}}
+async function full(c){var r=await c.from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error){console.warn('[SupaSync pull]',r.error.message);return null}ST.full++;remember(r.data);return r.data}
+
+window.yumStatePull=async function(S){
+ try{var c=S.c();
+  if(!SRV||!SRV.kv)return await full(c);
+  for(var round=0;round<3;round++){
+   var m=await c.from('app_state').select('updated_at,kv:data->_kv').eq('id',1).maybeSingle();
+   if(m.error||!m.data)return await full(c);
+   var at=m.data.updated_at,kv=m.data.kv;
+   if(tm(at)===tm(SRV.at)){ST.same++;return {data:clone(SRV.data),updated_at:SRV.at}}
+   if(!kvOk(kv,at))return await full(c);
+   var ch=[],del=[];
+   Object.keys(kv).forEach(function(k){if(k!=='_at'&&kv[k]!==SRV.kv[k])ch.push(k)});
+   Object.keys(SRV.kv).forEach(function(k){if(k!=='_at'&&!(k in kv))del.push(k)});
+   if(ch.length>40||ch.some(function(k){return !NK.test(k)}))return await full(c);
+   var sel='updated_at,kv:data->_kv'+ch.map(function(k,i){return ',p'+i+':data->'+k}).join('');
+   var r=ch.length?await c.from('app_state').select(sel).eq('id',1).maybeSingle():{data:{updated_at:at,kv:kv}};
+   if(r.error||!r.data)return await full(c);
+   if(tm(r.data.updated_at)!==tm(at))continue;   /* 그 사이 또 저장됨 → 다시 */
+   var d=Object.assign({},SRV.data);ch.forEach(function(k,i){d[k]=r.data['p'+i]});del.forEach(function(k){delete d[k]});d._kv=kv;
+   SRV={data:d,at:at,kv:kv};ST.part++;ST.keys+=ch.length;
+   if(ch.length)console.log('[동기화] 바뀐 항목만 받음: '+ch.join(', '));
+   return {data:clone(d),updated_at:at}}
+  return await full(c);
+ }catch(e){console.warn('[SupaSync pull]',e);try{return await full(S.c())}catch(e2){return null}}};
 })();
 </script>
 </body>
