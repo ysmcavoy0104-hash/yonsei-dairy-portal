@@ -1,0 +1,8 @@
+
+# 내부 자료 (공개 저장소에 올리지 않음)
+_share/*.pdf
+_share/*.xlsx
+_share/*.png
+_share/제안서/
+_share/생산작업일보/
+/sgb.png
