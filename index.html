@@ -21520,11 +21520,11 @@ function pkPostE(h){try{var now=Date.now();var vv=(typeof VER!=='undefined'?VER:
 window.yumPkCipAvg=function(){pkPostE('A');return {avg:PKPA.v,days:PKPA.n}};setTimeout(function(){try{pkPostE('A')}catch(e){}},5000);
 var PKC2={1:'계획정지',2:'고장',3:'준비교체',4:'자재 대기',5:'순간정지',6:'기타',7:'상류(유액) 대기',8:'중간 CIP',9:'하류 대기'};
 /* 2026-12-10 정지 코드 보정 (OEE TF 12/10 결정)
-   · 번들 포장기 정지 = ⑨ 하류 대기. 원인 · 설비에 「번들」이 있으면, 그리고 번들 작업이 있던 날 그 호기의 Traypacker 정지도 번들 포장기로 보고 ⑨
+   · 번들 포장기 정지 = ⑨ 하류 대기. 원인 · 설비에 「번들」이 있으면, (내용이 번들 관련인 건만)
    · ⑤ 순간정지로 적었어도 10분 이상이면 ② 고장 (입력 기준: 10분 이상 = 고장)
    포장팀 원본 기록은 그대로 두고 부문포털 OEE 계산 · 화면에서만 바꿔 봄 */
 function pkBundleDay(L){try{return (L||[]).some(function(x){return /번들/.test([x.equipment,x.location,x.problem,x.reason,x.txt].join(' '))})}catch(e){return false}}
-function pkStopFix(code,t,m,bd){t=String(t||'');var bun=/번들/.test(t)||(bd&&/tray\s*packer|트레이\s*패커/i.test(t));
+function pkStopFix(code,t,m,bd){t=String(t||'');var bun=/번들/.test(t)/* 2026-12-10 요청서 개정: 내용이 번들 관련인 건만 ⑨ (번들 작업 날의 다른 traypacker 정지는 적힌 코드대로) */;
  if(bun)return {c:'하류 대기',t:t.replace(/tray\s*packer|트레이\s*패커/ig,'번들 포장기')+' (번들 포장기 → ⑨ 하류 대기)',fix:1};
  var c=PKC2[+code]||codeDoc(t,m);if(c==='순간정지'&&+m>=10)return {c:'고장',t:t+' (⑤ 순간정지로 적혔으나 10분 이상 → ② 고장)',fix:1};
  return {c:c,t:t}}
@@ -21642,6 +21642,9 @@ function pkFixCip(m){try{if(!m)return m;var h=String(m.machine||'').toUpperCase(
     try{console.warn('[포장 CIP 시각 확인] '+h+'호기 CIP '+(m.cs||'')+' ~ '+m.ce0+(b!=null?' → '+m.ce+' (오타로 보고 바로잡음)':' → 쓰지 않음 (평소 CIP 시간으로 추정)'))}catch(e){}}}
  }catch(e){}return m}
 /* 2026-12-02 이름이 위 pkNorm(제품명 정리)과 겹쳐 제품명 정리가 덮여 버리던 것 → pkNormM 으로 */function pkNormM(m){try{var tq=function(v){var x=/(\d{1,2}):(\d{2})/.exec(String(v||''));return x?(+x[1])*60+(+x[2]):null},md=function(a,b){return ((b-a)%1440+1440)%1440},a0=tq(m.ps),b0=tq(m.pe),pr=a0!=null&&b0!=null?md(a0,b0):null;
+ /* 2026-12-10 생산이 다음 날까지 이어진 경우(E호기 12/5 08:42 ~ 12/6 10:36): 생산 구간을 114분으로 보고 그 뒤 정지 기록을 버리던 것 → 생산량으로 보아 하루를 더해 정지도 모두 남김 (OEE 계산과 같은 기준) */
+ try{var cpN=typeof pkCapa==='function'?pkCapa(String(m.machine||'').toUpperCase(),'2099-12-31'):0;if(pr!=null&&+m.qty>0&&cpN&&pr<(+m.qty/cpN*60)*0.9)pr+=1440}catch(_e){}
+
  m.stops=(m.stops||[]).map(function(x){var y={};Object.keys(x).forEach(function(k){y[k]=x[k]});var s0=tq(x.start||x.a),e0=tq(x.end||x.b),mm=+x.min||0;if(s0!=null&&e0!=null){var dd=md(s0,e0);if(!mm||Math.abs(mm-dd)>5){y.min=String(dd);y.min0=x.min}}return y}).filter(function(x){var s0=tq(x.start||x.a);if(pr==null||s0==null)return true;return md(a0,s0)<pr}).filter(function(x){return !(+x.min>600)});pkFixCip(m)}catch(e){}return m}
 var PKDT={};function pkDaily(D){/* 2026-11-26: 오늘 + 자료가 아직 없던 최근 3일은 5분마다 다시 받음 (포장팀이 다음날 아침에 올리면, 그 전에 연 화면은 「이 날 기록 없음」으로 남던 것) */var stale=(D===kst(0)||(PKD[D]===false&&D>=kst(-3)))&&Date.now()-(PKDT[D]||0)>(D===kst(0)?5:2)*60e3;if(PKD[D]!==undefined&&!stale)return PKD[D];if(PKDB[D])return PKD[D]||null;PKDB[D]=1;PKDT[D]=Date.now();
  fetch('https://firestore.googleapis.com/v1/projects/yonsei-portal/databases/(default)/documents/publicDaily/'+D,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
