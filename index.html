@@ -21535,7 +21535,7 @@ function pkBundleItem(L){return [].concat(L||[]).some(function(x){return PKBUN.t
 /* 번들 포장기는 A · B호기에만 있음 (2026-12-10) → 다른 호기는 번들 작업 날로 보지 않음 */
 function pkBundleOn(D,h,items,L){try{if(h!=='A'&&h!=='B')return false;if(pkBundleDay(L))return true;if(pkBundleItem(items))return true;var P=(pkPlan(D)||{})[h]||[];return pkBundleItem(P.map(function(e){return e&&e.n}))}catch(e){return false}}
 /* 2026-12-10 (사용자 재결정 · E호기 12월 OEE 기록 정정 요청) 번들 포장기 정지 = ⑨ 하류 대기 · 번들 작업 날 그 호기 Traypacker 정지도 번들 포장기로 */
-function pkStopFix(code,t,m,bd,h){t=String(t||'');var bun=(!h||h==='A'||h==='B'||h==='E')&&/번들/.test(t)/* 2026-12-10 요청서 개정: 내용이 번들 관련인 건만 ⑨ */;   /* 번들 포장기: A · B호기 + 2026-12-11 E호기(딸기우유 중국수출 번들)도 */
+function pkStopFix(code,t,m,bd,h){t=String(t||'');var bun=(!h||h==='A'||h==='B')&&/번들/.test(t)/* 2026-12-10 요청서 개정: 내용이 번들 관련인 건만 ⑨ */;   /* 번들 포장기는 A · B호기만 */
  if(bun)return {c:'하류 대기',t:t.replace(/tray\s*packer|트레이\s*패커/ig,'번들 포장기')+' (번들 포장기 → ⑨ 하류 대기)',fix:1};
  var c=PKC2[+code]||codeDoc(t,m);if(c==='순간정지'&&+m>=10)return {c:'고장',t:t+' (⑤ 순간정지로 적혔으나 10분 이상 → ② 고장)',fix:1};
  return {c:c,t:t}}
