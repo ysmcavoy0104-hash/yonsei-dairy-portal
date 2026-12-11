@@ -20340,11 +20340,12 @@ function show(){close();var I=info(),f=I.f;if(!f)return;var W='일월화수목�
  var nx=null;if(I.day){var t=new Date(I.day+'T00:00:00');t.setDate(t.getDate()+1);nx=(t.getMonth()+1)+'/'+t.getDate()+' ('+W[t.getDay()]+')'}
  var o=document.createElement('div');o.id='yas';o.innerHTML='<div class="yas-bg" onclick="yumAfterSave.close()"></div><div class="yas-c" role="dialog" aria-label="저장 완료"><div class="yas-ok">✓</div><h3>저장되었습니다</h3>'+
   '<p><b>'+E(f.name)+'</b>'+(lab?'<br>'+lab+' 일지':'')+'</p>'+
+  (function(){var x=document.getElementById('yum-btn-ap2');if(!x||!x.offsetParent)return '';var rj=false;try{var id=window.__yumDocId,d=id&&(DB.data.docs||[]).filter(function(y){return y.id===id})[0];rj=!!(d&&d.ap2&&d.ap2.stage==='reject')}catch(e){}return '<div class="yas-ap"><button class="yas-s" onclick="yumAfterSave.submit()">'+(rj?'↻ 고친 일지 다시 결재 올리기':'결재하기 (결재함으로 올리기)')+'<small>'+(rj?'반려된 일지 · 올려야 팀장에게 다시 갑니다':'아직 쓰는 중이면 누르지 마세요')+'</small></button></div>'})()+
   '<div class="yas-b"><button class="yas-p" onclick="yumAfterSave.next()">다음날 일지 작성 ▶'+(nx?'<small>'+nx+' · 같은 일지</small>':'')+'</button>'+
   '<button class="yas-o" onclick="yumAfterSave.other()">다른 일지 작성<small>'+(I.team&&I.team!=='공통'?E(I.team)+' 문서관리':'문서관리')+'</small></button></div>'+
   '<div class="yas-l"><button onclick="yumAfterSave.close()">계속 보기 · 수정</button><span>·</span><button onclick="yumAfterSave.box()">저장 완료 문서함</button></div></div>';
  document.body.appendChild(o);setTimeout(function(){var b=o.querySelector('.yas-p');if(b)b.focus()},50)}
-window.yumAfterSave={close:close,
+window.yumAfterSave={close:close,submit:function(){close();var x=document.getElementById('yum-btn-ap2');if(x)x.click()},
  next:function(){close();if(window.yumJNav&&yumJNav.step)yumJNav.step(1);else App.go('#/journals')},
  /* 2026-11-19 다른 일지 작성 → 문서관리 · 그 팀이 골라진 화면 (#/docs?tab=all&cat=멸균팀 …) */
  other:function(){var I=info();close();var t=String(I.team||''),c=/착즙/.test(t)?'착즙팀':/배합/.test(t)?'배합팀':/멸균|가공1/.test(t)?'멸균팀':/포장/.test(t)?'포장팀':'';try{sessionStorage.setItem('yum_dscat',c||'all')}catch(e){}App.go('#/docs?tab=all'+(c?'&cat='+encodeURIComponent(c):''))},
@@ -20359,7 +20360,8 @@ var st=document.createElement('style');st.textContent=
  '.yas-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.yas-b button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 10px;border-radius:14px;font:800 15px inherit;cursor:pointer;transition:transform .12s,box-shadow .15s}.yas-b small{font-size:11.5px;font-weight:600;opacity:.85}'+
  '.yas-p{border:0;color:#fff;background:linear-gradient(135deg,#5C2104,#A16207);box-shadow:0 10px 20px -12px rgba(161,98,7,.9)}.yas-p:hover,.yas-o:hover{transform:translateY(-1px)}.yas-o{border:1.5px solid #E2E8F0;background:#fff;color:#0F172A}.yas-o:hover{border-color:#A16207}'+
  '.yas-l{display:flex;justify-content:center;gap:6px;margin-top:12px;font-size:12.5px;color:#94A3B8}.yas-l button{border:0;background:none;color:#475569;font:600 12.5px inherit;cursor:pointer;padding:4px}.yas-l button:hover{color:#A16207;text-decoration:underline}'+
- '@media (max-width:460px){.yas-b{grid-template-columns:1fr}}@media print{#yas{display:none!important}}';
+ '.yas-ap{margin:0 0 8px}.yas-s{width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 10px;border-radius:14px;border:0;font:800 15px inherit;color:#fff;background:#0F766E;cursor:pointer}.yas-s small{font-weight:600;font-size:11.5px;opacity:.85}.yas-s:hover{transform:translateY(-1px)}'+
+  '@media (max-width:460px){.yas-b{grid-template-columns:1fr}}@media print{#yas{display:none!important}}';
 document.head.appendChild(st);
 })();
 </script>
@@ -22414,12 +22416,20 @@ function p3mo(D){var L=p3pack(D),eqm={},rows=L.map(function(o){var h=o.id.slice(
  return '<section class="p3-c w6"><header><b>⑤ 순간정지</b><span>10분 미만 · 설비 번호 -1~-7 (코드에 없으면 내용으로 짐작)</span></header><table class="p3-t"><tr><th>호기</th><th class="r">건수</th><th class="r">분</th><th class="r">건당</th></tr>'+rows+'</table>'+
   '<h4>설비별 순위</h4><table class="p3-t"><tr><th>설비</th><th class="r">분</th><th class="r">건</th></tr>'+(R.map(function(x){return '<tr><td>-'+x[0]+' '+EQN3[x[0]]+'</td><td class="r">'+fm(x[1].m)+'</td><td class="r">'+x[1].n+'</td></tr>'}).join('')||'<tr><td colspan="3" class="p3-na">없음</td></tr>')+'</table></section>'}
 function p3days(D,n){var e=p3rng(D)[1],a=[];for(var i=n-1;i>=0;i--)a.push(addD(e,-i));return a}
-function p3trend(D){var days=p3days(D,14),W=260,H=46,M={};days.forEach(function(d){eqDay0(d).filter(function(o){return o.team==='pack'}).forEach(function(o){(M[o.id]=M[o.id]||{})[d]=o})});
- return '<section class="p3-c"><header><b>최근 14일 추이</b><span>'+md(days[0])+' ~ '+md(days[13])+' · 선 = OEE · 막대 = ⑦ 상류 대기(분)</span></header><div class="p3-tr">'+P3H.filter(function(h){return h!=='C'}).map(function(h){var R=M['P'+h]||{},pts=[],bars='',mx=1;
-   days.forEach(function(d){var o=R[d];if(o){var u=p3L(o).filter(function(x){return x.c==='상류(유액) 대기'}).reduce(function(a,x){return a+(+x.m||0)},0);if(u>mx)mx=u}});
-   days.forEach(function(d,i){var o=R[d],x=i*(W/13);if(o&&o.O!=null)pts.push(x.toFixed(1)+','+(H-o.O*H).toFixed(1));var u=o?p3L(o).filter(function(x){return x.c==='상류(유액) 대기'}).reduce(function(a,y){return a+(+y.m||0)},0):0;if(u)bars+='<rect x="'+(x-3).toFixed(1)+'" y="'+(H-u/mx*H*0.6).toFixed(1)+'" width="6" height="'+(u/mx*H*0.6).toFixed(1)+'" fill="#F59E0B" opacity=".45"><title>'+md(d)+' ⑦ '+fm(u)+'분</title></rect>'});
-   var avg=(function(){var s=0,k=0;days.forEach(function(d){var o=R[d];if(o&&o.O!=null){s+=o.O;k++}});return k?s/k:null})();
-   return '<div class="p3-tl"><b style="color:'+P3C[h]+'">'+h+'호기</b><svg viewBox="-4 -2 '+(W+8)+' '+(H+4)+'" preserveAspectRatio="none">'+bars+'<line x1="0" x2="'+W+'" y1="'+(H-0.85*H)+'" y2="'+(H-0.85*H)+'" stroke="#10B981" stroke-dasharray="3 3" stroke-width="1"/>'+(pts.length?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+P3C[h]+'" stroke-width="2"/>':'')+'</svg><span>'+(avg==null?'—':pc(avg)+'%')+'</span></div>'}).join('')+'</div></section>'}
+function p3trend(D){var days=p3days(D,14),W=280,H1=44,H2=30,GAP=8,M={},up=function(o){return o?p3L(o).filter(function(x){return x.c==='상류(유액) 대기'}).reduce(function(a,x){return a+(+x.m||0)},0):0},MX=0;
+ days.forEach(function(d){eqDay0(d).filter(function(o){return o.team==='pack'}).forEach(function(o){(M[o.id]=M[o.id]||{})[d]=o;var u=up(o);if(u>MX)MX=u})});
+ /* 2026-12-11 막대(⑦)는 모든 호기 같은 눈금 · 선(OEE)과 위아래로 나눔 · 날짜 눈금 · 막대 위 분 */
+ var mx=Math.max(30,Math.ceil(MX/30)*30),step=W/14,X=function(i){return i*step+step/2},Y0=H1+GAP;
+ return '<section class="p3-c"><header><b>최근 14일 추이</b><span>'+md(days[0])+' ~ '+md(days[13])+' · 위 선 = OEE (점선 85%) · 아래 막대 = ⑦ 상류 대기 분 (모든 호기 같은 눈금 · 최대 '+mx+'분)</span></header><div class="p3-tr">'+P3H.filter(function(h){return h!=='C'}).map(function(h){var R=M['P'+h]||{},pts=[],dots='',bars='',tick='',tot=0;
+   days.forEach(function(d,i){var o=R[d],x=X(i),dw=new Date(d+'T00:00:00Z').getUTCDay();
+    tick+='<text x="'+x.toFixed(1)+'" y="'+(Y0+H2+11)+'" text-anchor="middle" class="'+(dw===0?'su':dw===6?'sa':'')+'">'+(+d.slice(8))+'</text>';
+    if(o&&o.O!=null){var y=(H1-o.O*H1).toFixed(1);pts.push(x.toFixed(1)+','+y);dots+='<circle cx="'+x.toFixed(1)+'" cy="'+y+'" r="2.2" fill="'+P3C[h]+'"><title>'+md(d)+' OEE '+pc(o.O)+'%</title></circle>'}
+    var u=up(o);tot+=u;if(u){var bh=Math.max(1.5,u/mx*H2);bars+='<rect x="'+(x-step*0.32).toFixed(1)+'" y="'+(Y0+H2-bh).toFixed(1)+'" width="'+(step*0.64).toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="1.5" fill="#F59E0B"><title>'+md(d)+' ⑦ 상류 대기 '+fm(u)+'분</title></rect>'+(u>=mx*0.25?'<text x="'+x.toFixed(1)+'" y="'+(Y0+H2-bh-2).toFixed(1)+'" text-anchor="middle" class="v">'+Math.round(u)+'</text>':'')}});
+   var avg=(function(){var s0=0,k=0;days.forEach(function(d){var o=R[d];if(o&&o.O!=null){s0+=o.O;k++}});return k?s0/k:null})();
+   return '<div class="p3-tl"><b style="color:'+P3C[h]+'">'+h+'호기</b><svg viewBox="0 -4 '+W+' '+(Y0+H2+16)+'">'+
+    '<line x1="0" x2="'+W+'" y1="'+(H1-0.85*H1)+'" y2="'+(H1-0.85*H1)+'" stroke="#10B981" stroke-dasharray="3 3" stroke-width="1"/><line x1="0" x2="'+W+'" y1="'+H1+'" y2="'+H1+'" stroke="#EEF2F7"/>'+
+    (pts.length?'<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+P3C[h]+'" stroke-width="2"/>':'')+dots+
+    '<line x1="0" x2="'+W+'" y1="'+(Y0+H2)+'" y2="'+(Y0+H2)+'" stroke="#E2E8F0"/>'+bars+tick+'</svg><span>OEE 평균 '+(avg==null?'—':pc(avg)+'%')+' · ⑦ '+fm(tot)+'분</span></div>'}).join('')+'</div></section>'}
 function p3sip(D){var days=p3days(D,14),A={};days.forEach(function(d){eqDay0(d).filter(function(o){return o.team==='pack'&&o.v3}).forEach(function(o){var h=o.id.slice(1),x=A[h]=A[h]||{n:0,pre:0,post:0,comb:0,ex:0,prep:0,std:o.std3};var v=o.v3;x.n++;x.pre+=v.pre;x.post+=v.post;x.comb+=v.comb;x.prep+=v.prep;x.ex+=v.prepLoss+v.sipLoss+v.cipLoss})});
  return '<section class="p3-c w6"><header><b>SIP · CIP 지표</b><span>최근 14일 · 호기별 하루 평균 (OEE와 별도 관리 지표)</span></header><table class="p3-t"><tr><th>호기</th><th class="r">일수</th><th class="r">작업준비</th><th class="r">SIP</th><th class="r">CIP</th><th class="r">표준 (준비·SIP·CIP)</th><th class="r">표준 초과</th></tr>'+
   (P3H.filter(function(h){return A[h]}).map(function(h){var x=A[h],S=x.std||pkStdOf(h),av=function(v){return Math.round(v/x.n)+'분'};return '<tr><td style="color:'+P3C[h]+'"><b>'+h+'</b></td><td class="r">'+x.n+'</td><td class="r">'+av(x.prep)+'</td><td class="r">'+(x.pre?av(x.pre):'—')+'</td><td class="r">'+(x.post?av(x.post):'—')+(x.comb?'<br><small>SIP+CIP '+av(x.comb)+'</small>':'')+'</td><td class="r">'+S.join(' · ')+'</td><td class="r"><b>'+av(x.ex)+'</b></td></tr>'}).join('')||'<tr><td colspan="7" class="p3-na">자료 없음</td></tr>')+'</table><div class="p3-note">SIP = SIP 시작 → 생산 시작 (B·D·F는 SIP 종료 칸이 없어 대기 포함) · CIP = 생산 종료 → CIP 종료 · 표준시간은 ⚙ 설정에서 바꿀 수 있음</div></section>'}
@@ -22434,7 +22444,7 @@ function stdPanel(){var c=cfg().pkStd||{};return '<div class="o2-sp p3-std"><b>�
 document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
  var sv=t.closest('[data-p3save]');if(sv){if(!canSet())return;var c=cfg(),m={};[].forEach.call(document.querySelectorAll('[data-p3s]'),function(i){var k=i.getAttribute('data-p3s').split('|'),v=+i.value;m[k[0]]=m[k[0]]||pkStdOf(k[0]);if(isFinite(v)&&v>=0)m[k[0]][+k[1]]=v});c.pkStd=m;c.pkStdAt=Date.now();try{DB.save()}catch(x){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(x){}SC={};AC={};EQC={};MOC={};RG=null;P3NOV=null;try{VER++}catch(x){}try{U.toast('표준시간을 저장했습니다.','ok')}catch(x){}paint('user');return}
  var cd=t.closest('[data-p3d]');if(cd){var box=cd.closest('.p3-c').querySelector('.p3-det'),h=cd.getAttribute('data-p3d');if(box){if(!box.hidden&&box.getAttribute('data-h')===h){box.hidden=true;return}box.innerHTML=p3detail(ST.d,h);box.setAttribute('data-h',h);box.hidden=false}}},true);
-function p3HTML(D){return '<div class="p3">'+p3top(D)+p3cards(D)+p3bars(D)+'<div class="p3-g2">'+p3up(D)+p3mo(D)+'</div>'+p3trend(D)+'<div class="p3-g2">'+p3sip(D)+p3nov()+'</div></div>'}
+function p3HTML(D){return '<div class="p3">'+p3top(D)+p3cards(D)+p3bars(D)+'<div class="p3-g2">'+p3up(D)+p3mo(D)+'</div>'+p3trend(D)+'</div>'}   /* 2026-12-11 SIP·CIP 지표 · 11월 새 기준 비교 칸은 요청으로 화면에서 뺌 (p3sip · p3nov 함수는 남겨 둠) */
 (function(){var st=document.createElement('style');st.textContent='.p3{display:flex;flex-direction:column;gap:14px;margin-top:10px}.p3-c{background:#fff;border:1px solid #E5E9F2;border-radius:16px;padding:16px 18px;box-shadow:0 1px 2px rgba(15,23,42,.04)}.p3-c header{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}.p3-c header b{font-size:16px;color:#0F172A}.p3-c header span{font-size:12px;color:#64748B}'+
  '.p3-top{display:grid;grid-template-columns:auto 1fr 1fr;gap:14px 22px;align-items:center}.p3-tg{display:flex;align-items:center;gap:14px;grid-row:span 2}.p3-tn small{display:block;color:#64748B;font-size:12px}.p3-tn b{font-size:34px;color:#0F172A;display:block;line-height:1.1}.p3-tn span{font-size:12.5px;font-weight:700}.p3-tn .up{color:#059669}.p3-tn .dn{color:#DC2626}'+
  '.p3-apq,.p3-kv{display:flex;gap:10px;flex-wrap:wrap}.p3-apq div,.p3-kv div{flex:1;min-width:110px;background:#F8FAFC;border-radius:12px;padding:8px 12px}.p3-apq small,.p3-kv small,.p3-flow small{display:block;color:#64748B;font-size:11.5px}.p3-apq b,.p3-kv b{font-size:20px;color:#0F172A}.p3-kv i{font-style:normal;font-size:12px;color:#64748B;margin-left:2px}.p3-kv em{font-style:normal;font-size:12px;color:#64748B;margin-left:6px}'+
@@ -22442,7 +22452,7 @@ function p3HTML(D){return '<div class="p3">'+p3top(D)+p3cards(D)+p3bars(D)+'<div
  '.p3-cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.p3-card{border:1px solid #E5E9F2;border-radius:14px;padding:10px;text-align:center;cursor:pointer}.p3-card:hover{background:#F8FAFC}.p3-card.off{opacity:.45;cursor:default;background:#F8FAFC}.p3-cq{font-size:11.5px;color:#475569;margin-top:2px}.p3-old{font-size:11px;color:#94A3B8}'+
  '.p3-det{margin-top:12px}.p3-dt table,.p3-t{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.p3-dt td,.p3-t td,.p3-t th{border-bottom:1px solid #F1F5F9;padding:6px 8px;text-align:left;vertical-align:top}.p3-t th{background:#F8FAFC;color:#475569;font-weight:700}.p3 .r{text-align:right;white-space:nowrap}.p3-sm td{font-size:12px}.p3-na{color:#94A3B8;text-align:center}.p3-sum td{font-weight:800;background:#F8FAFC}'+
  '.p3-br{display:grid;grid-template-columns:28px 1fr 56px;align-items:center;gap:8px;margin:6px 0}.p3-br span{font-weight:700;color:#0F172A;text-align:right}.p3-bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#F1F5F9}.p3-bar i{display:block;height:100%}.p3-lg{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#475569;margin:8px 0 4px}.p3-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}.p3 h4{margin:12px 0 2px;font-size:13.5px;color:#0F172A}.p3 h4 small{font-weight:500;color:#94A3B8;margin-left:6px}'+
- '.p3-g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.p3-tr{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.p3-tl{border:1px solid #F1F5F9;border-radius:12px;padding:8px}.p3-tl svg{width:100%;height:54px;display:block}.p3-tl span{font-size:12px;color:#475569}.p3-std table{margin:6px 0}.p3-std td{padding:2px 6px}'+
+ '.p3-g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.p3-tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.p3-tl{border:1px solid #F1F5F9;border-radius:12px;padding:8px}.p3-tl svg{width:100%;height:auto;display:block;overflow:visible}.p3-tl svg text{font-size:10px;fill:#64748B}.p3-tl svg text.su{fill:#DC2626}.p3-tl svg text.sa{fill:#2563EB}.p3-tl svg text.v{font-size:10px;fill:#B45309;font-weight:700}.p3-tl span{font-size:12px;color:#475569}.p3-std table{margin:6px 0}.p3-std td{padding:2px 6px}'+
  '@media(max-width:1100px){.p3-cards{grid-template-columns:repeat(3,1fr)}.p3-g2{grid-template-columns:1fr}.p3-tr{grid-template-columns:repeat(2,1fr)}.p3-top{grid-template-columns:1fr}.p3-flow,.p3-note{grid-column:auto}}';document.head.appendChild(st)})();
 function view(){ST.tp=ST.rng==='month'?'month':'week';   /* 2026-12-02 추이 기간 = 보기(주별 · 월별)를 따라감 */
  var D=ST.d,N=ST.n||7,all=eqDay(D),G=tsum(all),G0=tsum(eqDay(addD(D,-1))),dD=all.filter(function(o){return o.id==='PD'})[0],dF=all.filter(function(o){return o.id==='PF'})[0];
@@ -26388,20 +26398,20 @@ setInterval(function(){try{if(/^#\/weekplan/.test(location.hash))addBtn()}catch(
    · App.render가 기본 화면을 먼저 그리고, 새 디자인 덧칠(setTimeout 0~200ms · 화면 감시 후 잠깐 기다렸다 하는 것 포함)을 다음 순간에 하던 것 → 덧칠까지 같은 순간에 끝내서 완성된 화면만 보이게
    · 같은 화면을 다시 그릴 때(자료 동기화 등)는 스크롤 위치를 그대로 둠 */
 (function(){'use strict';if(window.__YUM_ATOMIC__)return;window.__YUM_ATOMIC__=1;
-var LAST=null;
+var LAST=null,BUSY=0,ST0=window.setTimeout,CT0=window.clearTimeout;/* 2026-12-11 그리기가 겹쳐도 setTimeout이 바뀐 채 남지 않게 */
 /* 브라우저의 스크롤 자동 맞춤이 화면을 통째로 다시 그릴 때 엉뚱한 곳을 기준으로 잡아 한 프레임 튀는 것 막기 */
 try{var cs=document.createElement('style');cs.textContent='html,body,#main,#page-app{overflow-anchor:none}';document.head.appendChild(cs)}catch(e){}
 function make(inner){
- var f=function(){if(f.__busy)return inner.apply(this,arguments);
+ var f=function(){if(BUSY)return inner.apply(this,arguments);
   var hash=location.hash||'',same=(hash===LAST),sx=window.scrollX,sy=window.scrollY,M=document.getElementById('main'),my=M?M.scrollTop:0;
   /* 다시 그리는 동안은 스크롤을 즉시 이동 (html의 부드러운 스크롤 때문에 '맨 위 → 제자리' 맞춤이 미끄러지듯 보이던 것) */
   var HS=document.documentElement.style,sbOld=HS.scrollBehavior;HS.scrollBehavior='auto';
-  var Q=[],seq=0,st=window.setTimeout,ct=window.clearTimeout;f.__busy=1;
+  var Q=[],seq=0,st=ST0,ct=CT0;BUSY=1;
   window.setTimeout=function(fn,d){if(typeof fn==='function'&&(+d||0)<=200){var id='q'+(++seq);Q.push({id:id,fn:fn,a:[].slice.call(arguments,2)});return id}return st.apply(window,arguments)};
   window.clearTimeout=function(id){if(typeof id==='string'&&id.charAt(0)==='q'){Q=Q.filter(function(x){return x.id!==id});return}return ct.apply(window,arguments)};
   var r,err=null;try{r=inner.apply(this,arguments)}catch(e){err=e}
   /* 덧칠 작업: 그리는 동안(그리고 바로 뒤 화면 감시(MutationObserver)가 건) 짧은 예약을 화면에 보이기 전에 모두 실행 */
-  var round=0,done=function(){window.setTimeout=st;window.clearTimeout=ct;f.__busy=0;if(Q.length){var q=Q;Q=[];q.forEach(function(x){st(function(){x.fn.apply(window,x.a)},0)})}
+  var round=0,done=function(){window.setTimeout=st;window.clearTimeout=ct;BUSY=0;if(Q.length){var q=Q;Q=[];q.forEach(function(x){st(function(){x.fn.apply(window,x.a)},0)})}
     if(same){try{var M2=document.getElementById('main');if(M2&&my&&M2.scrollTop!==my)M2.scrollTop=my;if(window.scrollY!==sy||window.scrollX!==sx)window.scrollTo(sx,sy)}catch(e){}}
     /* 뒤따르는 제자리 맞춤(다른 모듈이 rAF · 60ms 뒤에 하는 것)까지 즉시로 한 뒤 원래대로 */
     clearTimeout(window.__yumSbT);window.__yumSbT=st(function(){HS.scrollBehavior=sbOld||''},400)};
