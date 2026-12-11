@@ -9024,7 +9024,7 @@ Doc.persist=function(mode){
  clearBuf(d.id,f.id);
  window.__yumDocId=d.id;window.__CURDOC=d;window.__EDITING=1;window.__yumTouched=false;
  /* 2026-12-06 새 일지가 처음 저장되면 주소를 「이 일지 이어서 쓰기」(?edit=id)로 바꿈 — 화면이 꺼졌다 켜지며 페이지가 새로 열려도 같은 일지로 돌아옴 (예전: 주소가 「새 일지」라 빈 새 일지가 열리고 그대로 또 저장돼 중복 일지가 생김) */
- try{if(isNew&&/^#\/doc-new(\?|$)/.test(location.hash||'')&&!/[?&]edit=/.test(location.hash||'')&&history.replaceState)history.replaceState(history.state,'',location.pathname+location.search+'#/doc-new?edit='+encodeURIComponent(d.id))}catch(e){}
+ try{if(isNew&&/^#\/doc-new(\?|$)/.test(location.hash||'')&&!/[?&]edit=/.test(location.hash||'')&&history.replaceState){history.replaceState(history.state,'',location.pathname+location.search+'#/doc-new?edit='+encodeURIComponent(d.id));if(window.__yumFormHash)window.__yumFormHash=location.hash}}catch(e){}   /* 2026-12-11 주소가 바뀐 뒤에도 작성 화면 보호 · 입력 백업이 꺼지지 않게 (꺼지면 자리 비운 사이 화면이 다시 그려져 쓰던 내용이 사라졌음) */
  if(window.__yumInline){var bt=document.getElementById('yum-inl-temp');if(bt&&mode==='saved')bt.style.display='none'}
  try{if(window.FBLOCK)FBLOCK.release()}catch(e){}
  /* 서버(Supabase) 즉시 반영 — 실패해도 이 기기에는 저장됨 */
@@ -9076,6 +9076,12 @@ Views.docNew=function(q){
  try{if(window.Attach)Attach.reset((d&&d.attachments)||[])}catch(e){}
  var html=Views._docNewShell(f);
  window.__yumFormHash=location.hash;
+ if(!d&&q.edit){   /* 2026-12-11 쓰던 일지를 못 찾으면(다른 일지에 합쳐짐 · 새로고침 뒤 일지 목록이 아직 안 옴) 빈 「양식을 선택하세요」 대신 */
+  window.__yumFormHash='';var tr=((DB.data.trash||[]).filter(function(x){return x&&x.id===q.edit})[0]),to=tr&&tr.mergedInto&&(DB.data.docs||[]).filter(function(x){return x.id===tr.mergedInto})[0];
+  if(to){setTimeout(function(){try{location.replace('#/doc-new?edit='+encodeURIComponent(to.id));U.toast('쓰던 일지가 같은 일지에 합쳐져 그 일지로 이어서 엽니다. 쓴 내용은 합친 일지에 들어 있습니다.','ok')}catch(e){}},0);return '<div class="empty" style="padding:40px"><b>같은 일지로 옮기는 중…</b></div>'}
+  if(!tr){var n=+(window.__yumMissN||0);window.__yumMissN=n+1;if(n<20){setTimeout(function(){try{if(location.hash==='#/doc-new?edit='+q.edit||location.hash==='#/doc-new?edit='+encodeURIComponent(q.edit))App.render()}catch(e){}},1500);return '<div class="empty" style="padding:40px"><b>쓰던 일지를 불러오는 중…</b>잠시만 기다려 주세요.</div>'}}
+  window.__yumMissN=0;return '<div class="empty" style="padding:40px"><b>이 일지를 찾을 수 없습니다</b>'+(tr?'휴지통으로 옮겨진 일지입니다. ':'')+'<a href="#/approval?tab=saved">문서관리</a>에서 찾아 열어 주세요.</div>'}
+ window.__yumMissN=0;
  if(!f)return html;
  setTimeout(function(){
   var sel=document.getElementById('nf-form');if(!sel)return;
@@ -24979,7 +24985,8 @@ function stripD(b){return String(b||'').replace(/\s*\(대리\)\s*$/,'').trim()}
 function selfLead(d){var A=d.ap2||{},ln=LEADS[teamOfDoc(d)||A.team];if(!ln)return false;var au=users().filter(function(x){return x.id===d.authorId})[0],L0=userByName(ln);return !!(au&&(L0?au.id===L0.id:K(au.name)===K(ln)))}
 function selfHead(d){var H0=headUser();return !!(H0&&d.authorId===H0.id)}
 function leadVal(d){var A=d.ap2;if(!A||!A.lead)return false;if(selfLead(d))return true;if(A.lead.st!=='ok'||A.lead.auto)return false;if(A.lead.sup&&A.lead.dep&&supNames().indexOf(K(A.lead.dep))>=0)return true;var ln=LEADS[teamOfDoc(d)||A.team]||A.lead.name||'',S=supNames(),by=stripD(A.lead.by),dp=String(A.lead.dep||'').trim();
- if(by)return K(by)!==K(HEAD)&&S.indexOf(K(by))<0&&(K(by)===K(ln)||(!!dp&&K(dp)===K(by)));
+ var LN=[ln,LEADS[A.team],LEADS[teamOfDoc(d)]].concat(Object.keys(LEADS).map(function(k){return LEADS[k]}).filter(function(n){return K(n)===K(A.lead.name)})).filter(Boolean).map(K);   /* 2026-12-11 작성자 팀이 바뀌었거나 이 기기에 사람 명단이 덜 와서 팀을 다르게 보면, 결재를 받은 팀장 결재까지 「팀장 결재 없이 넘어감」으로 보고 되돌려 같은 일지가 결재함에 다시 올라왔음 → 올릴 때 정해진 팀장이 결재했으면 인정 */
+ if(by)return K(by)!==K(HEAD)&&S.indexOf(K(by))<0&&(LN.indexOf(K(by))>=0||(!!dp&&K(dp)===K(by)));
  return (A.hist||[]).some(function(h){var b=K(stripD(h&&h.by));return h&&h.a==='결재'&&b&&b!==K(HEAD)&&b!==K('시스템')&&S.indexOf(b)<0})}
 function headVal(d){var A=d.ap2;if(!A||!A.head)return false;if(selfHead(d))return true;if(A.head.st!=='ok')return false;if(A.head.sup&&A.head.dep&&supNames().indexOf(K(A.head.dep))>=0)return true;var by=stripD(A.head.by);if(by)return K(by)===K(HEAD);return (A.hist||[]).some(function(h){return h&&h.a==='결재'&&K(stripD(h.by))===K(HEAD)})}
 var APFROM='2026-12-01';
@@ -25315,7 +25322,11 @@ function dupsOf(d){if(!d)return [];return liveDocs().filter(function(x){return x
 function dupLine(x){var au=(users().filter(function(u){return u.id===x.authorId})[0]||{}).name||'';return '· '+au+' · '+kt(x.updatedAt)+' 저장 · '+stOf2(x)}
 /* 결재하기 전에: 같은 일지가 있으면 하나로 합쳐서 올리기
    · 결재가 이미 된(팀장 결재 이상) 같은 일지 → 막음 · 결재 대기 중인 같은 일지 → 그 일지에 이 내용을 합침 · 결재 전 같은 일지 → 이 일지로 합치고 올림 */
-function dupGate(d){var L=dupsOf(d);if(!L.length)return true;var f=formOf(d),nm=md(dayOf(d))+' '+(f.name||d.title||'')+(hoOfDoc(d)?' '+hoOfDoc(d):'');
+function dupGate(d){var L=dupsOf(d);
+ /* 2026-12-11 같은 사람이 같은 날 같은 일지를 다시 쓴 것(쓰던 화면이 닫혀 새로 쓴 경우 등)은 값이 달라 「다른 일지」로 보여 둘 다 결재에 올라갔음 → 올리기 전에 한 번 묻기 */
+ if(d&&!d.ext){var hd=hoOfDoc(d),M=liveDocs().filter(function(x){return x.id!==d.id&&!x.ext&&x.authorId===d.authorId&&dupKey(x)===dupKey(d)&&L.indexOf(x)<0&&(hoOfDoc(x)||'')===(hd||'')});
+  if(M.length){var f0=formOf(d);if(!confirm('⚠ 같은 날 같은 일지를 이미 쓰셨습니다.\n\n'+md(dayOf(d))+' '+(f0.name||d.title||'')+(hd?' '+hd:'')+'\n'+M.map(dupLine).join('\n')+'\n\n같은 일지를 다시 쓴 것이면 「취소」를 누르고, 기존 일지를 열어 이어서 써 주세요 (팀장 결재함에 같은 일지가 두 번 올라갑니다).\n다른 일지(다른 작업 · 다른 제품)가 맞으면 「확인」을 눌러 올립니다.'))return false}}
+ if(!L.length)return true;var f=formOf(d),nm=md(dayOf(d))+' '+(f.name||d.title||'')+(hoOfDoc(d)?' '+hoOfDoc(d):'');
  var done=L.filter(apDone),up=L.filter(function(x){return x.ap2&&!apDone(x)});
  if(done.length){alert('⚠ 같은 일지가 이미 결재되었습니다.\n\n'+nm+'\n'+done.map(dupLine).join('\n')+'\n\n고칠 내용이 있으면 팀장에게 그 일지를 반려받아 이어서 써 주세요.');return false}
  if(up.length){var t=up[0];if(!confirm('같은 일지가 이미 결재에 올라가 있습니다.\n\n'+nm+'\n'+dupLine(t)+'\n\n이 일지에 쓴 내용을 올라간 일지의 빈 칸에 합칠까요? (이 일지는 휴지통으로 가고, 올라간 일지가 그대로 결재됩니다)'))return false;
