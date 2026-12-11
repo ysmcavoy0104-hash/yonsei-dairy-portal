@@ -20340,11 +20340,15 @@ function show(){close();var I=info(),f=I.f;if(!f)return;var W='일월화수목�
  var nx=null;if(I.day){var t=new Date(I.day+'T00:00:00');t.setDate(t.getDate()+1);nx=(t.getMonth()+1)+'/'+t.getDate()+' ('+W[t.getDay()]+')'}
  var o=document.createElement('div');o.id='yas';o.innerHTML='<div class="yas-bg" onclick="yumAfterSave.close()"></div><div class="yas-c" role="dialog" aria-label="저장 완료"><div class="yas-ok">✓</div><h3>저장되었습니다</h3>'+
   '<p><b>'+E(f.name)+'</b>'+(lab?'<br>'+lab+' 일지':'')+'</p>'+
+  /* 2026-12-11 결재하기 버튼이 있는 일지(결재 전 · 반려됨)는 이 창에서 바로 결재함으로 — 반려 뒤 고쳐 저장하고 다시 올리는 것을 잊기 쉬웠음 */
+  (function(){var x=document.getElementById('yum-btn-ap2');if(!x||!x.offsetParent)return '';var rj=false;try{var id=window.__yumDocId,d=id&&(DB.data.docs||[]).filter(function(y){return y.id===id})[0];rj=!!(d&&d.ap2&&d.ap2.stage==='reject')}catch(e){}
+   return '<div class="yas-ap"><button class="yas-s" onclick="yumAfterSave.submit()">'+(rj?'↻ 고친 일지 다시 결재 올리기':'결재하기 (결재함으로 올리기)')+'<small>'+(rj?'반려된 일지 · 올려야 팀장에게 다시 갑니다':'아직 쓰는 중이면 누르지 마세요')+'</small></button></div>'})()+
   '<div class="yas-b"><button class="yas-p" onclick="yumAfterSave.next()">다음날 일지 작성 ▶'+(nx?'<small>'+nx+' · 같은 일지</small>':'')+'</button>'+
   '<button class="yas-o" onclick="yumAfterSave.other()">다른 일지 작성<small>'+(I.team&&I.team!=='공통'?E(I.team)+' 문서관리':'문서관리')+'</small></button></div>'+
   '<div class="yas-l"><button onclick="yumAfterSave.close()">계속 보기 · 수정</button><span>·</span><button onclick="yumAfterSave.box()">저장 완료 문서함</button></div></div>';
  document.body.appendChild(o);setTimeout(function(){var b=o.querySelector('.yas-p');if(b)b.focus()},50)}
 window.yumAfterSave={close:close,
+ submit:function(){close();var x=document.getElementById('yum-btn-ap2');if(x)x.click()},
  next:function(){close();if(window.yumJNav&&yumJNav.step)yumJNav.step(1);else App.go('#/journals')},
  /* 2026-11-19 다른 일지 작성 → 문서관리 · 그 팀이 골라진 화면 (#/docs?tab=all&cat=멸균팀 …) */
  other:function(){var I=info();close();var t=String(I.team||''),c=/착즙/.test(t)?'착즙팀':/배합/.test(t)?'배합팀':/멸균|가공1/.test(t)?'멸균팀':/포장/.test(t)?'포장팀':'';try{sessionStorage.setItem('yum_dscat',c||'all')}catch(e){}App.go('#/docs?tab=all'+(c?'&cat='+encodeURIComponent(c):''))},
@@ -20359,6 +20363,7 @@ var st=document.createElement('style');st.textContent=
  '.yas-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.yas-b button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 10px;border-radius:14px;font:800 15px inherit;cursor:pointer;transition:transform .12s,box-shadow .15s}.yas-b small{font-size:11.5px;font-weight:600;opacity:.85}'+
  '.yas-p{border:0;color:#fff;background:linear-gradient(135deg,#5C2104,#A16207);box-shadow:0 10px 20px -12px rgba(161,98,7,.9)}.yas-p:hover,.yas-o:hover{transform:translateY(-1px)}.yas-o{border:1.5px solid #E2E8F0;background:#fff;color:#0F172A}.yas-o:hover{border-color:#A16207}'+
  '.yas-l{display:flex;justify-content:center;gap:6px;margin-top:12px;font-size:12.5px;color:#94A3B8}.yas-l button{border:0;background:none;color:#475569;font:600 12.5px inherit;cursor:pointer;padding:4px}.yas-l button:hover{color:#A16207;text-decoration:underline}'+
+ '.yas-ap{margin:0 0 8px}.yas-s{width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 10px;border-radius:14px;border:0;font:800 15px inherit;color:#fff;background:#0F766E;cursor:pointer}.yas-s small{font-weight:600;font-size:11.5px;opacity:.85}.yas-s:hover{transform:translateY(-1px)}'+
  '@media (max-width:460px){.yas-b{grid-template-columns:1fr}}@media print{#yas{display:none!important}}';
 document.head.appendChild(st);
 })();
@@ -26265,20 +26270,20 @@ setInterval(function(){try{if(/^#\/weekplan/.test(location.hash))addBtn()}catch(
    · App.render가 기본 화면을 먼저 그리고, 새 디자인 덧칠(setTimeout 0~200ms · 화면 감시 후 잠깐 기다렸다 하는 것 포함)을 다음 순간에 하던 것 → 덧칠까지 같은 순간에 끝내서 완성된 화면만 보이게
    · 같은 화면을 다시 그릴 때(자료 동기화 등)는 스크롤 위치를 그대로 둠 */
 (function(){'use strict';if(window.__YUM_ATOMIC__)return;window.__YUM_ATOMIC__=1;
-var LAST=null;
+var LAST=null,BUSY=0,ST0=window.setTimeout,CT0=window.clearTimeout;   /* 2026-12-11 원래 예약 함수는 처음 한 번만 잡아 둠 — 그리기가 겹치면(그리는 중 App.render가 바뀜) 바꿔 둔 예약 함수가 원래대로 안 돌아오던 것 */
 /* 브라우저의 스크롤 자동 맞춤이 화면을 통째로 다시 그릴 때 엉뚱한 곳을 기준으로 잡아 한 프레임 튀는 것 막기 */
 try{var cs=document.createElement('style');cs.textContent='html,body,#main,#page-app{overflow-anchor:none}';document.head.appendChild(cs)}catch(e){}
 function make(inner){
- var f=function(){if(f.__busy)return inner.apply(this,arguments);
+ var f=function(){if(BUSY)return inner.apply(this,arguments);
   var hash=location.hash||'',same=(hash===LAST),sx=window.scrollX,sy=window.scrollY,M=document.getElementById('main'),my=M?M.scrollTop:0;
   /* 다시 그리는 동안은 스크롤을 즉시 이동 (html의 부드러운 스크롤 때문에 '맨 위 → 제자리' 맞춤이 미끄러지듯 보이던 것) */
   var HS=document.documentElement.style,sbOld=HS.scrollBehavior;HS.scrollBehavior='auto';
-  var Q=[],seq=0,st=window.setTimeout,ct=window.clearTimeout;f.__busy=1;
+  var Q=[],seq=0,st=ST0,ct=CT0;BUSY=1;
   window.setTimeout=function(fn,d){if(typeof fn==='function'&&(+d||0)<=200){var id='q'+(++seq);Q.push({id:id,fn:fn,a:[].slice.call(arguments,2)});return id}return st.apply(window,arguments)};
   window.clearTimeout=function(id){if(typeof id==='string'&&id.charAt(0)==='q'){Q=Q.filter(function(x){return x.id!==id});return}return ct.apply(window,arguments)};
   var r,err=null;try{r=inner.apply(this,arguments)}catch(e){err=e}
   /* 덧칠 작업: 그리는 동안(그리고 바로 뒤 화면 감시(MutationObserver)가 건) 짧은 예약을 화면에 보이기 전에 모두 실행 */
-  var round=0,done=function(){window.setTimeout=st;window.clearTimeout=ct;f.__busy=0;if(Q.length){var q=Q;Q=[];q.forEach(function(x){st(function(){x.fn.apply(window,x.a)},0)})}
+  var round=0,done=function(){window.setTimeout=st;window.clearTimeout=ct;BUSY=0;if(Q.length){var q=Q;Q=[];q.forEach(function(x){st(function(){x.fn.apply(window,x.a)},0)})}
     if(same){try{var M2=document.getElementById('main');if(M2&&my&&M2.scrollTop!==my)M2.scrollTop=my;if(window.scrollY!==sy||window.scrollX!==sx)window.scrollTo(sx,sy)}catch(e){}}
     /* 뒤따르는 제자리 맞춤(다른 모듈이 rAF · 60ms 뒤에 하는 것)까지 즉시로 한 뒤 원래대로 */
     clearTimeout(window.__yumSbT);window.__yumSbT=st(function(){HS.scrollBehavior=sbOld||''},400)};
