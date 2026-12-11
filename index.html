@@ -25583,6 +25583,18 @@ function shiftDocs70(){try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)retu
   d.m70s=1;d.updatedAt=d.updatedAt||new Date().toISOString();n=Math.max(n,0)+1});
  if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}console.log('[계량반 근무일보] 곽노성 빈 줄 없앰 · 일지 '+n+'건 이름 · 시간 한 칸씩 올림')}}catch(e){console.warn('[계량반]',e)}}
 dropName();setTimeout(dropName,3000);setInterval(dropName,30000);setTimeout(shiftDocs70,9000);setInterval(shiftDocs70,60000);
+/* 2026-12-10 계량반 근무일보: 아직 곽노성이 남아 있는 일지(이름 칸에 곽노성이 적힌 일지 · 시간이 적혀 있어 위에서 건너뛴 일지 포함)도 모두 곽노성 줄을 없애고 아래 줄을 한 칸씩 올림
+   · 내용으로 판단(곽노성 이름이 있는 줄) → 이미 정리된 일지는 다시 건드리지 않음 · 결재 상태와 서명은 그대로 */
+function dropKwak70(){try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)return;var fs=(DB.data.forms||[]).filter(function(x){return x&&x.code==='FRM-070'}).map(function(x){return x.id});if(!fs.length)return;var n=0;
+ DB.data.docs.forEach(function(d){if(!d||fs.indexOf(d.formId)<0||!d.data||!d.data.grid)return;var g=d.data.grid;
+  var rowK=function(r){return Object.keys(g).filter(function(k){return new RegExp('^m70_(('+r+'_\\d+)|(rk|nm)'+r+')$').test(k)})};
+  var hit=-1;for(var r=1;r<=13&&hit<0;r++){if(rowK(r).some(function(k){return String(g[k]==null?'':g[k]).replace(/\s/g,'')==='곽노성'}))hit=r}
+  if(hit<0)return;
+  rowK(hit).forEach(function(k){delete g[k]});
+  for(var r2=hit+1;r2<=13;r2++){rowK(r2).forEach(function(k){var nk=k.replace(new RegExp('^m70_'+r2+'_'),'m70_'+(r2-1)+'_').replace(new RegExp('^m70_(rk|nm)'+r2+'$'),'m70_$1'+(r2-1));g[nk]=g[k];delete g[k]})}
+  d.m70s=1;d.m70k=1;d.updatedAt=new Date().toISOString();n++});
+ if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}try{if(window.yumDocSync&&yumDocSync.upload)setTimeout(function(){yumDocSync.upload()},1500)}catch(e){}console.log('[계량반 근무일보] 곽노성 줄 없앰 · 일지 '+n+'건')}}catch(e){console.warn('[계량반 곽노성]',e)}}
+setTimeout(dropKwak70,12000);setInterval(dropKwak70,60000);
 /* 2026-11-30 일지 작성 화면: 「저장」(결재 전 · 계속 고칠 수 있음) 옆에 「결재하기」(결재함으로 올림 · 이후 팀장 이상만 수정) */
 function edBtn(){var sv=document.getElementById('yum-btn-save')||document.getElementById('yum-inl-save');if(!sv||!sv.parentNode)return;if(/저장하고 닫기|저장하기/.test(sv.textContent))sv.textContent='저장';
  var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null,x=document.getElementById('yum-btn-ap2'),show=!d||canSub(d)||d.status!=='saved';
@@ -26061,5 +26073,164 @@ window.yumStatePull=async function(S){
  }catch(e){console.warn('[SupaSync pull]',e);try{return await full(S.c())}catch(e2){return null}}};
 })();
 </script>
+<script>
+/* 2026-12-11 근무표 파일 올리기 — 가공2팀 주간근무계획표(1주 · 월~일) PDF · 워드(docx)를 올리면
+   · 오전 · 중간 · 오후(배합 · 착즙) · 4층 · 정상 칸의 시간과 이름, 휴무자 · 배합 오후 · 착즙 근무 · 1팀 지원 줄을 읽어
+   · 주간근무계획표(weeklyPlans)에 그 주를 넣고(웹 게시 · 생산작업일보 근무현황이 이 표를 읽음)
+   · 그 날짜들의 근무 기록(workSched)을 표대로 맞춘 뒤 휴무 개수 · 휴일체크표를 다시 계산
+   · 저장 전에 미리보기로 확인 · 최고관리자만 */
+(function(){
+'use strict';
+if(window.__YUM_WPUP__)return;window.__YUM_WPUP__=1;
+var CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+function lib(u){return new Promise(function(ok,no){if(document.querySelector('script[src="'+u+'"]')&&(/pdf\.min/.test(u)?window.pdfjsLib:window.JSZip))return ok();var s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=function(){no(new Error('라이브러리를 받지 못했습니다'))};document.head.appendChild(s)})}
+function pdfjs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return lib(CDN+'pdf.js/3.11.174/pdf.min.js').then(function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.js/3.11.174/pdf.worker.min.js';return window.pdfjsLib})}
+function jszip(){if(window.JSZip)return Promise.resolve(window.JSZip);return lib(CDN+'jszip/3.10.1/jszip.min.js').then(function(){return window.JSZip})}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function pad(n){return ('0'+n).slice(-2)}
+function isSup(){try{var u=Auth.user();return !!u&&u.role==='superadmin'}catch(e){return false}}
+function K(n){return String(n||'').replace(/\(.*?\)/g,'').replace(/\s+/g,'')}
+var WD='월화수목금토일';
+var TIME=/\d{1,2}:\d{2}\s*~\s*(\d{1,2}:\d{2})?/;
+
+/* ---------- 이름 정리: 「신입 강형준,문원희」 → 강형준,문원희 · 쉼표로 ---------- */
+function names(parts){var out=[];parts.forEach(function(t){String(t||'').replace(TIME,' ').replace(/신입/g,' ').split(/[,，、·\/\n]+/).forEach(function(x){x=x.replace(/\s+/g,'');if(x&&x!=='-'&&out.indexOf(x)<0)out.push(x)})});return out.join(',')}
+
+/* ---------- 줄 이름 판단 ---------- */
+var MAJ=[['오전',/^오전$/],['중간',/^중간$/],['오후',/^오후$/],['4층',/^4층$/],['정상',/^정상(근무)?$/],['휴무자',/^휴무(자)?$/],['배합 오후',/^배합\s*오후$/],['배합 근무',/^배합\s*근무$/],['착즙 근무',/^착즙\s*근무$/],['1팀 지원',/^1\s*팀\s*지원$/]];
+function majOf(t){t=String(t||'').replace(/\s+/g,' ').trim();for(var i=0;i<MAJ.length;i++)if(MAJ[i][1].test(t))return MAJ[i][0];return null}
+function subOf(t){t=String(t||'').replace(/\s+/g,'');return t==='배합'||t==='착즙'?t:null}
+
+/* ---------- 결과 모양 (기존 결재본 반영과 같은 모양) ---------- */
+function blank(){var g={};[['오전','배합'],['오전','착즙'],['중간','배합'],['오후','배합'],['오후','착즙'],['4층',''],['정상','']].forEach(function(x){g[x[0]+'|'+x[1]]=[['','','','','','',''],['','','','','','','']]});return {g:g,single:{}}}
+function weekKey(mo,d0){var now=new Date(),best=null;[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].forEach(function(y){var t=new Date(y,mo-1,d0);if(!best||Math.abs(t-now)<Math.abs(best-now))best=t});
+ var m=new Date(best);m.setDate(m.getDate()-((m.getDay()+6)%7));return m}
+function finish(R,period,heads){/* period: {mo,d0,mo2,d1} · heads: [일 숫자 7개] */
+ var mo=period&&period.mo,d0=period&&period.d0;if(!mo&&heads&&heads.length){var tt=new Date();mo=tt.getMonth()+1;d0=heads[0]}
+ if(!mo||!d0)throw new Error('「기간 : ○월 ○일 ~」을 찾지 못했습니다');
+ var m=weekKey(mo,d0),key=m.getFullYear()+'-'+pad(m.getMonth()+1)+'-'+pad(m.getDate()),days=[],ds=[];
+ for(var i=0;i<7;i++){var t=new Date(m);t.setDate(m.getDate()+i);days.push(t.getDate());ds.push(t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate()))}
+ if(heads&&heads.length===7&&heads.join()!==days.join())throw new Error('날짜 머리글('+heads.join(',')+')이 '+key+' 주와 맞지 않습니다');
+ var e=new Date(m);e.setDate(m.getDate()+6);
+ R.key=key;R.days=days;R.ds=ds;R.range=(m.getMonth()+1)+'월 '+m.getDate()+'일 ~ '+(e.getMonth()+1)+'월 '+e.getDate()+'일';
+ R.off=(R.single['휴무자']||['','','','','','','']).slice();R.sup=(R.single['1팀 지원']||['','','','','','','']).map(function(v){return v||'-'});
+ var n=0;Object.keys(R.g).forEach(function(k){R.g[k][1].forEach(function(v){if(v)n++})});if(!n)throw new Error('근무자 이름을 하나도 읽지 못했습니다');
+ return R}
+
+/* ---------- PDF: 글자 위치(x · y)로 칸을 나눔 ---------- */
+function readPdf(buf){return pdfjs().then(function(L){return L.getDocument({data:buf}).promise}).then(function(doc){return doc.getPage(1)}).then(function(pg){return pg.getTextContent()}).then(function(tc){
+ var it=tc.items.filter(function(x){return x.str&&x.str.trim()}).map(function(x){return {s:x.str.trim(),x:x.transform[4],y:x.transform[5],w:x.width||0,cx:x.transform[4]+(x.width||0)/2}});
+ var full=it.map(function(x){return x.s}).join(' '),pm=/기간\s*[:：]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(full),period=pm?{mo:+pm[1],d0:+pm[2]}:null;
+ var H=it.filter(function(x){return /^\d{1,2}\s*\((월|화|수|목|금|토|일)\)$/.test(x.s)}).sort(function(a,b){return a.cx-b.cx});
+ if(H.length<7)throw new Error('요일 머리글(7(월) … 13(일))을 찾지 못했습니다 — 글자가 들어 있는 PDF인지 확인해 주세요');
+ H=H.slice(0,7);var hy=H[0].y,cols=H.map(function(h){return h.cx}),left=cols[0]-(cols[1]-cols[0])/2;
+ /* 쪽 아래 제목·쪽 번호(「… 계획표 (12월 7일 ~ …) · 수정안   1/2」)는 표가 아님 */ var cwP=cols[1]-cols[0];it=it.filter(function(x){return !(x.w>cwP*1.6||/계획표|^\d+\s*\/\s*\d+$/.test(x.s))});
+ var heads=H.map(function(h){return +/^\d+/.exec(h.s)[0]});
+ var lab0=it.filter(function(x){return x.y<hy-2&&x.cx<left}).sort(function(a,b){return b.y-a.y||a.x-b.x}),lab=[];
+ /* 같은 높이 글자를 한 줄로: 「배합 오후」 「1팀 지원」처럼 두 조각이어도 한 이름으로 · 「중간 배합」은 따로 */
+ lab0.forEach(function(x){var L=lab[lab.length-1];if(L&&Math.abs(L.y-x.y)<2)L.p.push(x);else lab.push({y:x.y,p:[x]})});
+ var majL=[],subL=[];lab.forEach(function(L){var all=L.p.map(function(x){return x.s}).join(' '),m=majOf(all);if(m&&!/^(오전|중간|오후)$/.test(m)||m&&L.p.length===1){majL.push({m:m,y:L.y});return}
+  L.p.forEach(function(x){var mm=majOf(x.s),ss=subOf(x.s);if(mm)majL.push({m:mm,y:x.y});else if(ss)subL.push({s:ss,y:x.y})})});
+ /* 줄 기준점: 배합 · 착즙 작은 칸은 가까운 오전 · 중간 · 오후에, 나머지 큰 칸은 그대로 */
+ var grp=majL.filter(function(x){return x.m==='오전'||x.m==='중간'||x.m==='오후'});
+ var anc=[];subL.forEach(function(s){var b=null;majL.forEach(function(g){if(!b||Math.abs(g.y-s.y)<Math.abs(b.y-s.y))b=g});if(b&&grp.indexOf(b)>=0)anc.push({k:b.m+'|'+s.s,y:s.y})});
+ majL.forEach(function(x){if(x.m==='오전'||x.m==='중간'||x.m==='오후')return;anc.push({k:x.m==='4층'||x.m==='정상'?x.m+'|':'@'+x.m,y:x.y})});
+ anc.sort(function(a,b){return b.y-a.y});
+ if(!anc.length)throw new Error('줄 이름(오전 · 중간 · 오후 · 4층 · 정상 · 휴무자)을 찾지 못했습니다');
+ var lim=anc.map(function(a,i){var up=i?(anc[i-1].y+a.y)/2:hy-2,dn=i<anc.length-1?(a.y+anc[i+1].y)/2:-1e9;return {k:a.k,up:up,dn:dn}});
+ var cell={};it.forEach(function(x){if(x.y>=hy-2||x.cx<left)return;if(/^\d+\s*\/\s*\d+$/.test(x.s))return;
+  var r=lim.filter(function(l){return x.y<=l.up&&x.y>l.dn})[0];if(!r)return;var ci=0;cols.forEach(function(c,i){if(Math.abs(c-x.cx)<Math.abs(cols[ci]-x.cx))ci=i});
+  if(Math.abs(cols[ci]-x.cx)>(cols[1]-cols[0])*0.75)return;(cell[r.k+'#'+ci]=cell[r.k+'#'+ci]||[]).push(x)});
+ var R=blank();Object.keys(cell).forEach(function(kk){var k=kk.split('#')[0],ci=+kk.split('#')[1],L=cell[kk].sort(function(a,b){return b.y-a.y||a.x-b.x});
+  var tm=(L.filter(function(x){return TIME.test(x.s)})[0]||{}).s||'',nm=names(L.filter(function(x){return !TIME.test(x.s)||x.s.replace(TIME,'').trim()}).map(function(x){return x.s}));
+  if(k.charAt(0)==='@'){var lb=k.slice(1);R.single[lb]=R.single[lb]||['','','','','','',''];R.single[lb][ci]=lb==='휴무자'?nm:L.map(function(x){return x.s}).join(' ').replace(/\s+/g,' ').trim();return}
+  if(!R.g[k])return;var mt=TIME.exec(tm);R.g[k][0][ci]=mt?mt[0].replace(/\s+/g,''):'';R.g[k][1][ci]=nm});
+ /* 이름이 없는 칸의 시간은 「-」 */
+ Object.keys(R.g).forEach(function(k){for(var i=0;i<7;i++)if(!R.g[k][1][i]){R.g[k][1][i]='';if(!R.g[k][0][i])R.g[k][0][i]='-'}});
+ return finish(R,period,heads)})}
+
+/* ---------- 워드(docx): 표 칸을 그대로 읽음 ---------- */
+function readDocx(buf){return jszip().then(function(Z){return Z.loadAsync(buf)}).then(function(z){var f=z.file('word/document.xml');if(!f)throw new Error('워드 파일 안에서 본문을 찾지 못했습니다');return f.async('string')}).then(function(xml){
+ var D=new DOMParser().parseFromString(xml,'application/xml'),W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ /* 칸 안 줄바꿈(w:br)·탭도 이름 구분으로 */ var ptx=function(p){var o='';(function walk(n){[].slice.call(n.childNodes).forEach(function(c){var l=c.localName;if(l==='t')o+=c.textContent;else if(l==='br'||l==='cr')o+='\n';else if(l==='tab')o+=' ';else if(c.childNodes&&c.childNodes.length)walk(c)})})(p);return o};
+ var tx=function(el){return [].slice.call(el.getElementsByTagNameNS(W,'p')).map(ptx).filter(function(s){return s.trim()})};
+ var all=[].slice.call(D.getElementsByTagNameNS(W,'p')).map(function(p){return [].slice.call(p.getElementsByTagNameNS(W,'t')).map(function(t){return t.textContent}).join('')}).join(' ');
+ var pm=/기간\s*[:：]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(all),period=pm?{mo:+pm[1],d0:+pm[2]}:null;
+ var tbls=[].slice.call(D.getElementsByTagNameNS(W,'tbl'));var R=blank(),heads=null,found=false;
+ tbls.forEach(function(tb){if(found)return;var rows=[].slice.call(tb.childNodes).filter(function(n){return n.localName==='tr'});
+  /* 가로 합치기(gridSpan)를 펼쳐 칸 번호를 맞춤 · 세로 합치기(vMerge)는 위 칸 글자를 이어받음 */
+  var grid=rows.map(function(tr){var out=[];[].slice.call(tr.childNodes).filter(function(n){return n.localName==='tc'}).forEach(function(tc){var pr=tc.getElementsByTagNameNS(W,'tcPr')[0],sp=1,vm=null;if(pr){var g=pr.getElementsByTagNameNS(W,'gridSpan')[0];if(g)sp=+g.getAttributeNS(W,'val')||+g.getAttribute('w:val')||1;var v=pr.getElementsByTagNameNS(W,'vMerge')[0];if(v)vm=v.getAttributeNS(W,'val')||v.getAttribute('w:val')||'continue'}
+    var t=tx(tc);for(var s=0;s<sp;s++)out.push({t:t,vm:vm})});return out});
+  for(var r=0;r<grid.length;r++)for(var c=0;c<grid[r].length;c++){var x=grid[r][c];if(x.vm==='continue'&&r>0&&grid[r-1][c])x.t=grid[r-1][c].t.slice(),x.cont=1}
+  var hr=-1,hc=[];grid.forEach(function(row,ri){if(hr>=0)return;var cs=[];row.forEach(function(x,ci){if(/^\d{1,2}\s*\((월|화|수|목|금|토|일)\)$/.test(x.t.join('').trim()))cs.push(ci)});if(cs.length>=7){hr=ri;hc=cs.slice(0,7)}});
+  if(hr<0)return;found=true;heads=hc.map(function(ci){return +/^\d+/.exec(grid[hr][ci].t.join('').trim())[0]});
+  var curMaj=null;for(var ri=hr+1;ri<grid.length;ri++){var row=grid[ri],lc=row.slice(0,hc[0]).map(function(x){return x.t.join(' ').trim()}).filter(Boolean);if(!lc.length&&!curMaj)continue;
+   var mj=null,sb=null;lc.forEach(function(s){var m=majOf(s),b=subOf(s);if(m)mj=m;if(b)sb=b;if(!m&&!b){var p=s.split(/\s+/);p.forEach(function(q){if(majOf(q))mj=majOf(q);if(subOf(q))sb=subOf(q)})}});
+   if(mj)curMaj=mj;var k;if(curMaj==='오전'||curMaj==='중간'||curMaj==='오후'){if(mj==='배합 오후'){k='@배합 오후'}else{if(!sb)continue;k=curMaj+'|'+sb}}else if(curMaj==='4층'||curMaj==='정상')k=curMaj+'|';else if(curMaj)k='@'+curMaj;else continue;
+   hc.forEach(function(ci,di){var c=row[ci];if(!c)return;var L=c.t;
+    if(k.charAt(0)==='@'){var lb=k.slice(1);R.single[lb]=R.single[lb]||['','','','','','',''];R.single[lb][di]=lb==='휴무자'?names(L):L.join(' ').trim();return}
+    if(!R.g[k])return;var tm=(L.filter(function(s){return TIME.test(s)})[0])||'';var mt=TIME.exec(tm);if(mt&&!R.g[k][0][di])R.g[k][0][di]=mt[0].replace(/\s+/g,'');var nm=names(L.filter(function(s){return s.replace(TIME,'').trim()}));if(nm)R.g[k][1][di]=R.g[k][1][di]?names([R.g[k][1][di],nm]):nm})}});
+ if(!found)throw new Error('워드 파일에서 요일 머리글(7(월) … 13(일))이 있는 표를 찾지 못했습니다');
+ Object.keys(R.g).forEach(function(k){for(var i=0;i<7;i++)if(!R.g[k][1][i]&&!R.g[k][0][i])R.g[k][0][i]='-'});
+ return finish(R,period,heads)})}
+
+/* ---------- 넣기: 주간근무계획표 + 근무 기록 + 휴무 개수 다시 계산 ---------- */
+var GL=[['오전','배합'],['오전','착즙'],['중간','배합'],['오후','배합'],['오후','착즙'],['4층',''],['정상','']];
+function apply(w,fname){
+ var WP=DB.data.weeklyPlans=DB.data.weeklyPlans||{},old=WP[w.key]||{},ST={},now=new Date().toISOString();try{(YSched._staff()||[]).forEach(function(p){ST[K(p.n)]=p.st})}catch(e){}
+ var groups=[['오전',['배합','착즙']],['중간',['배합']],['오후',['배합','착즙']],['4층',['']],['정상',['']]].map(function(g){return {label:g[0],rows:g[1].map(function(sub){var x=w.g[g[0]+'|'+sub];return {sub:sub,time:x[0].slice(),names:x[1].slice()}})}});
+ var dflt=function(lb,v){return (w.single[lb]||[]).some(Boolean)?w.single[lb].map(function(x){return x||'-'}):w.days.map(function(){return v})};
+ var single=[{label:'휴무자',values:w.off.slice()},{label:'배합 근무',values:w.single['배합 오후']?w.single['배합 오후'].map(function(x){return x||'-'}):dflt('배합 근무','주간 교대 2')},{label:'착즙 근무',values:dflt('착즙 근무','주간 교대 2')},{label:'1팀 지원',values:w.sup.slice()}];
+ var supMan={};w.sup.forEach(function(v,i){if(v&&v!=='-')supMan[i]=v});
+ WP[w.key]={range:w.range,dayLabels:w.days.map(function(d,i){return d+'('+WD[i]+')'}),groups:groups,single:single,supMan:supMan,
+  confirmed:{at:now,by:'근무표 파일'},edited:{at:now,by:'근무표 파일 올리기'},auto:old.auto,file:fname||'',pdf:'근무표 파일 '+(fname||'')+' 반영',_u:now};
+ try{if(DB.data.wpDel)delete DB.data.wpDel[w.key]}catch(e){}
+ /* 근무 기록: 그 날짜는 우리 인원 칸을 비우고 표대로 다시 */
+ var WS=DB.data.workSched=DB.data.workSched||{};WS.months=WS.months||{};var yms={},miss={};
+ w.ds.forEach(function(ds,i){var ym=ds.slice(0,7),d=+ds.slice(8),o=WS.months[ym];if(!o){miss[ym]=1;return}o.asg=o.asg||{};yms[ym]=yms[ym]||[];yms[ym].push(d);
+  var N=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  Object.keys(o.asg).forEach(function(n){if(ST[K(n)]!==undefined){var a=o.asg[n];if(a&&a.length>=d)a[d-1]=''}});
+  var put=function(n,v){var full=Object.keys(o.asg).filter(function(x){return K(x)===K(n)})[0]||n;var a=o.asg[full]=o.asg[full]||[];while(a.length<N)a.push('');a[d-1]=v};
+  GL.forEach(function(g){var nm=w.g[g[0]+'|'+g[1]][1][i]||'';String(nm).split(/[,\/]/).forEach(function(raw){var n=raw.trim();if(!n||n==='-')return;var st=ST[K(n)]||'',v;
+    if(/수련회/.test(n))v='수련회';else if(/\(대체\)/.test(n))v='4층대체';
+    else if(g[0]==='오전')v=(g[1]==='착즙'&&st!=='착즙')?'착즙지원':'오전';
+    else if(g[0]==='중간')v=(st==='착즙')?'배합지원':'정상';
+    else if(g[0]==='오후')v='오후';else if(g[0]==='4층')v=st==='4층'?'정상근무':'정상';else v=st==='4층'?'정상근무':'정상';
+    put(n,v)})});
+  String(w.off[i]||'').split(',').forEach(function(n){n=n.trim();if(n)put(n,'휴무')});
+  o.planned=o.planned||{};o.planned[d]=1;o._u=now});
+ Object.keys(yms).forEach(function(ym){try{WorkSched.recalc(ym,null,null,null)}catch(e){console.warn('[근무표 파일]',e)}});
+ try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}
+ return {miss:Object.keys(miss)}}
+
+/* ---------- 미리보기 ---------- */
+var LAST=null;
+function preview(w,fname){LAST={w:w,f:fname};var ex=(DB.data.weeklyPlans||{})[w.key];
+ var th='<tr><th>구분</th>'+w.days.map(function(d,i){return '<th>'+d+'('+WD[i]+')</th>'}).join('')+'</tr>';
+ var tr=GL.map(function(g){var x=w.g[g[0]+'|'+g[1]];return '<tr><th>'+esc(g[0]+(g[1]?' '+g[1]:''))+'</th>'+x[1].map(function(n,i){return '<td><small>'+esc(x[0][i]==='-'?'':x[0][i])+'</small><br>'+esc(n||'')+'</td>'}).join('')+'</tr>'}).join('');
+ var sx=[['휴무자',w.off]].concat(Object.keys(w.single).filter(function(k){return k!=='휴무자'}).map(function(k){return [k,w.single[k]]})).map(function(r){return '<tr><th>'+esc(r[0])+'</th>'+r[1].map(function(v){return '<td>'+esc(v||'')+'</td>'}).join('')+'</tr>'}).join('');
+ U.modal('근무표 파일 확인 — '+w.range,
+  '<style>.wpu-t{width:100%;border-collapse:collapse;font-size:12.5px}.wpu-t th,.wpu-t td{border:1px solid #E2E8F0;padding:4px 5px;text-align:center;vertical-align:top}.wpu-t th{background:#F8FAFC;white-space:nowrap}.wpu-t small{color:#64748B}</style>'+
+  '<p style="font-size:13px;margin:0 0 8px">파일 <b>'+esc(fname)+'</b>에서 읽은 내용입니다. 맞으면 「주간근무계획표에 넣기」를 누르세요.'+(ex?'<br><b style="color:#B45309">이 주('+esc(w.range)+') 주간근무계획표가 이미 있어 이 내용으로 바뀝니다.</b>':'')+'</p>'+
+  '<div style="overflow-x:auto"><table class="wpu-t">'+th+tr+sx+'</table></div>'+
+  '<p style="font-size:12px;color:#64748B;margin:8px 0 0">넣으면: 주간근무계획표 게시 · 그 주 근무 기록과 휴무 개수 · 휴일체크표 다시 계산 · 생산작업일보 근무현황 이름이 이 표대로 들어갑니다.</p>',
+  {size:'lg',foot:'<button class="btn btn-o btn-sm" onclick="U.closeModal()">취소</button><button class="btn btn-p btn-sm" onclick="yumWpUpload.ok()">주간근무계획표에 넣기</button>'})}
+function ok(){if(!LAST)return;if(!isSup()){U.toast('근무표 수정은 최고관리자만 할 수 있습니다','err');return}var r;try{r=apply(LAST.w,LAST.f)}catch(e){U.toast('넣지 못했습니다: '+e.message,'err');return}
+ U.closeModal();try{if(window.WeekPlan&&WeekPlan.goKey)WeekPlan.goKey(LAST.w.key)}catch(e){}try{App.render()}catch(e){}
+ U.toast(LAST.w.range+' 근무표를 넣었습니다'+(r.miss.length?' (근무 기록이 아직 없는 달 '+r.miss.join(', ')+'은 주간근무계획표만)':''),'ok')}
+function pick(){if(!isSup()){U.toast('근무표 수정은 최고관리자만 할 수 있습니다','err');return}var inp=document.createElement('input');inp.type='file';inp.accept='.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+ inp.onchange=function(){var f=inp.files&&inp.files[0];if(f)load(f)};inp.click()}
+function load(f){var nm=f.name||'',isPdf=/\.pdf$/i.test(nm)||f.type==='application/pdf',isDoc=/\.docx$/i.test(nm);
+ if(!isPdf&&!isDoc){U.toast('PDF 또는 워드(.docx) 파일을 올려 주세요 (예전 .doc는 워드에서 .docx로 저장해 주세요)','err');return Promise.resolve()}
+ U.toast('근무표 파일을 읽는 중…');
+ return f.arrayBuffer().then(function(b){return isPdf?readPdf(b):readDocx(b)}).then(function(w){preview(w,nm);return w}).catch(function(e){console.warn('[근무표 파일]',e);U.toast('근무표를 읽지 못했습니다: '+(e&&e.message||e),'err')})}
+window.yumWpUpload={pick:pick,load:load,ok:ok,readPdf:readPdf,readDocx:readDocx,apply:apply};
+/* 버튼: 주간근무계획표 화면 「PDF 다운로드」 옆 */
+function addBtn(){if(!isSup())return;var b=document.querySelector('#wp-root button[onclick="WeekPlan.pdfWeek()"]');if(!b||b.parentNode.querySelector('.wpu-btn'))return;
+ var x=document.createElement('button');x.className='btn btn-b btn-sm wpu-btn';x.textContent='📄 근무표 파일 올리기';x.title='주간근무계획표 PDF · 워드(.docx)를 올리면 이 주 근무표로 넣습니다';x.onclick=pick;b.parentNode.insertBefore(x,b.nextSibling)}
+setInterval(function(){try{if(/^#\/weekplan/.test(location.hash))addBtn()}catch(e){}},1200);
+})();
+</script>
+
 </body>
 </html>
