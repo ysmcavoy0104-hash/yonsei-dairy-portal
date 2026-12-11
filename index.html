@@ -9242,9 +9242,9 @@ function migrate(){try{var ch=false;(DB.data.docs||[]).forEach(function(d){
   if(d.status==='draft'){d.status='saved';ch=true}
   /* 예전 [보관(관리자)] 버튼으로 '보관' 상태가 된 문서 → 저장완료로 이동 */
   else if(d.status==='archived'){d.status='saved';d.updatedAt=new Date().toISOString();d.version=(d.version||1)+1;try{addAudit(d,'시스템','저장','보관 → 저장완료로 이동')}catch(e){}ch=true}
- });if(ch){DB.save()}}catch(e){}}
+ });if(ch){DB.save()}return ch}catch(e){return false}}
 window.yumMigrate=migrate;
-window.addEventListener('load',function(){setTimeout(function(){migrate();try{App.render()}catch(e){}},1500)});
+window.addEventListener('load',function(){setTimeout(function(){if(migrate())try{App.render()}catch(e){}},1500)});/* 2026-12-11 바뀐 게 있을 때만 다시 그림 (화면 깜빡임 · 스크롤 튐) */
 
 /* ---------- 8. 노션 실시간 (서버 프록시 notion-live 경유) ---------- */
 var NDB={delay:'27fbeba6-3141-8055-bc79-cc9dba5e46d5',delayDs:'27fbeba6-3141-80e9-b3e2-000b86ea8347',maint:'280beba6-3141-8068-a41c-f59078c7b9ba'};
@@ -21530,7 +21530,7 @@ function pkBundleItem(L){return [].concat(L||[]).some(function(x){return PKBUN.t
 /* 번들 포장기는 A · B호기에만 있음 (2026-12-10) → 다른 호기는 번들 작업 날로 보지 않음 */
 function pkBundleOn(D,h,items,L){try{if(h!=='A'&&h!=='B')return false;if(pkBundleDay(L))return true;if(pkBundleItem(items))return true;var P=(pkPlan(D)||{})[h]||[];return pkBundleItem(P.map(function(e){return e&&e.n}))}catch(e){return false}}
 /* 2026-12-10 (사용자 재결정 · E호기 12월 OEE 기록 정정 요청) 번들 포장기 정지 = ⑨ 하류 대기 · 번들 작업 날 그 호기 Traypacker 정지도 번들 포장기로 */
-function pkStopFix(code,t,m,bd,h){t=String(t||'');var bun=(!h||h==='A'||h==='B')&&(/번들/.test(t)||(bd&&/tray\s*packer|트레이\s*패커/i.test(t)));   /* 번들 포장기는 A · B호기만 */
+function pkStopFix(code,t,m,bd,h){t=String(t||'');var bun=(!h||h==='A'||h==='B')&&/번들/.test(t)/* 2026-12-10 요청서 개정: 내용이 번들 관련인 건만 ⑨ */;   /* 번들 포장기는 A · B호기만 */
  if(bun)return {c:'하류 대기',t:t.replace(/tray\s*packer|트레이\s*패커/ig,'번들 포장기')+' (번들 포장기 → ⑨ 하류 대기)',fix:1};
  var c=PKC2[+code]||codeDoc(t,m);if(c==='순간정지'&&+m>=10)return {c:'고장',t:t+' (⑤ 순간정지로 적혔으나 10분 이상 → ② 고장)',fix:1};
  return {c:c,t:t}}
@@ -21659,7 +21659,7 @@ function pkFixCip(m){try{if(!m)return m;var h=String(m.machine||'').toUpperCase(
    if(ce==null||!ok(ce)){var b=null;cands(m.ce).forEach(function(c){if(ok(c)&&(b==null||Math.abs(md(st,c)-T)<Math.abs(md(st,b)-T)))b=c});m.ce0=m.ce;if(b!=null)m.ce=hm(b);else delete m.ce;m.cipFix=1;
     try{console.warn('[포장 CIP 시각 확인] '+h+'호기 CIP '+(m.cs||'')+' ~ '+m.ce0+(b!=null?' → '+m.ce+' (오타로 보고 바로잡음)':' → 쓰지 않음 (평소 CIP 시간으로 추정)'))}catch(e){}}}
  }catch(e){}return m}
-/* 2026-12-02 이름이 위 pkNorm(제품명 정리)과 겹쳐 제품명 정리가 덮여 버리던 것 → pkNormM 으로 */function pkNormM(m){try{var tq=function(v){var x=/(\d{1,2}):(\d{2})/.exec(String(v||''));return x?(+x[1])*60+(+x[2]):null},md=function(a,b){return ((b-a)%1440+1440)%1440},a0=tq(m.ps),b0=tq(m.pe),pr=a0!=null&&b0!=null?md(a0,b0):null;
+/* 2026-12-02 이름이 위 pkNorm(제품명 정리)과 겹쳐 제품명 정리가 덮여 버리던 것 → pkNormM 으로 */function pkNormM(m){try{var tq=function(v){var x=/(\d{1,2}):(\d{2})/.exec(String(v||''));return x?(+x[1])*60+(+x[2]):null},md=function(a,b){return ((b-a)%1440+1440)%1440},a0=tq(m.ps),b0=tq(m.pe),pr=a0!=null&&b0!=null?md(a0,b0):null;try{var cpN=typeof pkCapa==='function'?pkCapa(String(m.machine||'').toUpperCase(),'2099-12-31'):0;if(pr!=null&&+m.qty>0&&cpN&&pr<(+m.qty/cpN*60)*0.9)pr+=1440}catch(_e){}/* 2026-12-10 자정 넘긴 생산: 끝 시각이 시작보다 이르면 다음 날 */
  m.stops=(m.stops||[]).map(function(x){var y={};Object.keys(x).forEach(function(k){y[k]=x[k]});var s0=tq(x.start||x.a),e0=tq(x.end||x.b),mm=+x.min||0;if(s0!=null&&e0!=null){var dd=md(s0,e0);if(!mm||Math.abs(mm-dd)>5){y.min=String(dd);y.min0=x.min}}return y}).filter(function(x){var s0=tq(x.start||x.a);if(pr==null||s0==null)return true;return md(a0,s0)<pr}).filter(function(x){return !(+x.min>600)});pkFixCip(m)}catch(e){}return m}
 var PKDT={};function pkDaily(D){/* 2026-11-26: 오늘 + 자료가 아직 없던 최근 3일은 5분마다 다시 받음 (포장팀이 다음날 아침에 올리면, 그 전에 연 화면은 「이 날 기록 없음」으로 남던 것) */var stale=(D===kst(0)||(PKD[D]===false&&D>=kst(-3)))&&Date.now()-(PKDT[D]||0)>(D===kst(0)?5:2)*60e3;if(PKD[D]!==undefined&&!stale)return PKD[D];if(PKDB[D])return PKD[D]||null;PKDB[D]=1;PKDT[D]=Date.now();
  fetch('https://firestore.googleapis.com/v1/projects/yonsei-portal/databases/(default)/documents/publicDaily/'+D,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
@@ -26257,6 +26257,40 @@ window.yumWpUpload={pick:pick,load:load,ok:ok,readPdf:readPdf,readDocx:readDocx,
 function addBtn(){if(!isSup())return;var b=document.querySelector('#wp-root button[onclick="WeekPlan.pdfWeek()"]');if(!b||b.parentNode.querySelector('.wpu-btn'))return;
  var x=document.createElement('button');x.className='btn btn-b btn-sm wpu-btn';x.textContent='📄 근무표 파일 올리기';x.title='주간근무계획표 PDF · 워드(.docx)를 올리면 이 주 근무표로 넣습니다';x.onclick=pick;b.parentNode.insertBefore(x,b.nextSibling)}
 setInterval(function(){try{if(/^#\/weekplan/.test(location.hash))addBtn()}catch(e){}},1200);
+})();
+</script>
+
+<script>
+/* 2026-12-11 화면 다시 그리기 한 번에 — 옛 모양이 잠깐 보이거나 스크롤이 튀는 문제
+   · App.render가 기본 화면을 먼저 그리고, 새 디자인 덧칠(setTimeout 0~200ms · 화면 감시 후 잠깐 기다렸다 하는 것 포함)을 다음 순간에 하던 것 → 덧칠까지 같은 순간에 끝내서 완성된 화면만 보이게
+   · 같은 화면을 다시 그릴 때(자료 동기화 등)는 스크롤 위치를 그대로 둠 */
+(function(){'use strict';if(window.__YUM_ATOMIC__)return;window.__YUM_ATOMIC__=1;
+var LAST=null;
+/* 브라우저의 스크롤 자동 맞춤이 화면을 통째로 다시 그릴 때 엉뚱한 곳을 기준으로 잡아 한 프레임 튀는 것 막기 */
+try{var cs=document.createElement('style');cs.textContent='html,body,#main,#page-app{overflow-anchor:none}';document.head.appendChild(cs)}catch(e){}
+function make(inner){
+ var f=function(){if(f.__busy)return inner.apply(this,arguments);
+  var hash=location.hash||'',same=(hash===LAST),sx=window.scrollX,sy=window.scrollY,M=document.getElementById('main'),my=M?M.scrollTop:0;
+  /* 다시 그리는 동안은 스크롤을 즉시 이동 (html의 부드러운 스크롤 때문에 '맨 위 → 제자리' 맞춤이 미끄러지듯 보이던 것) */
+  var HS=document.documentElement.style,sbOld=HS.scrollBehavior;HS.scrollBehavior='auto';
+  var Q=[],seq=0,st=window.setTimeout,ct=window.clearTimeout;f.__busy=1;
+  window.setTimeout=function(fn,d){if(typeof fn==='function'&&(+d||0)<=200){var id='q'+(++seq);Q.push({id:id,fn:fn,a:[].slice.call(arguments,2)});return id}return st.apply(window,arguments)};
+  window.clearTimeout=function(id){if(typeof id==='string'&&id.charAt(0)==='q'){Q=Q.filter(function(x){return x.id!==id});return}return ct.apply(window,arguments)};
+  var r,err=null;try{r=inner.apply(this,arguments)}catch(e){err=e}
+  /* 덧칠 작업: 그리는 동안(그리고 바로 뒤 화면 감시(MutationObserver)가 건) 짧은 예약을 화면에 보이기 전에 모두 실행 */
+  var round=0,done=function(){window.setTimeout=st;window.clearTimeout=ct;f.__busy=0;if(Q.length){var q=Q;Q=[];q.forEach(function(x){st(function(){x.fn.apply(window,x.a)},0)})}
+    if(same){try{var M2=document.getElementById('main');if(M2&&my&&M2.scrollTop!==my)M2.scrollTop=my;if(window.scrollY!==sy||window.scrollX!==sx)window.scrollTo(sx,sy)}catch(e){}}
+    /* 뒤따르는 제자리 맞춤(다른 모듈이 rAF · 60ms 뒤에 하는 것)까지 즉시로 한 뒤 원래대로 */
+    clearTimeout(window.__yumSbT);window.__yumSbT=st(function(){HS.scrollBehavior=sbOld||''},400)};
+  var flush=function(){if(round++>=4||!Q.length){done();return}var q=Q;Q=[];q.forEach(function(x){try{x.fn.apply(window,x.a)}catch(e){console.warn('[render 덧칠]',e)}});Promise.resolve().then(flush)};
+  Promise.resolve().then(function(){Promise.resolve().then(flush)});
+  LAST=location.hash||'';if(err)throw err;return r};
+ f.__outer=1;f.__inner=inner;['__q','__sg','__ap','__nf'].forEach(function(k){if(inner[k])f[k]=inner[k]});return f}
+/* App.render를 누가 언제 감싸도 맨 바깥에서 한 번에 그리도록: 속성으로 붙잡아 둠 */
+function install(){if(typeof App==='undefined'||!App||typeof App.render!=='function')return false;var d=Object.getOwnPropertyDescriptor(App,'render');if(d&&d.get&&d.get.__atom)return true;
+ var cur=App.render,cache=null,cacheFor=null;var get=function(){if(cacheFor!==cur){cacheFor=cur;cache=make(cur)}return cache};get.__atom=1;
+ try{Object.defineProperty(App,'render',{configurable:true,enumerable:true,get:get,set:function(v){if(typeof v==='function'&&v!==cache)cur=v}});return true}catch(e){return false}}
+if(!install()){var tries=0,it=setInterval(function(){if(install()||++tries>50)clearInterval(it)},200)}
 })();
 </script>
 
