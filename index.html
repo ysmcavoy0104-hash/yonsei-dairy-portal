@@ -25595,10 +25595,10 @@ function dropKwak70(){try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)retur
   d.m70s=1;d.m70k=1;d.updatedAt=new Date().toISOString();n++});
  if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}try{if(window.yumDocSync&&yumDocSync.upload)setTimeout(function(){yumDocSync.upload()},1500)}catch(e){}console.log('[계량반 근무일보] 곽노성 줄 없앰 · 일지 '+n+'건')}}catch(e){console.warn('[계량반 곽노성]',e)}}
 setTimeout(dropKwak70,12000);setInterval(dropKwak70,60000);
-/* 2026-12-11 포장 근무일보: 퇴사자(김시연) 줄 없애기 — 양식 기본 이름 칸과 이미 쓴 일지 모두
+/* 2026-12-11 포장 근무일보: 퇴사자(김시은) 줄 없애기 — 양식 기본 이름 칸과 이미 쓴 일지 모두
    · 그 사람 줄을 지우고 아래 줄(직급 · 이름 · 시간)을 한 칸씩 올려 빈칸 없이 · 결재 상태와 서명은 그대로
    · 포장1팀(FRM-068) · 업무지원팀(FRM-067) · 포장2팀(FRM-069) 근무일보에서 이름으로 찾음 */
-var GONE6X=['김시연'],GC6X={'FRM-067':'m67','FRM-068':'m68','FRM-069':'m69'};
+var GONE6X=['김시은'],GC6X={'FRM-067':'m67','FRM-068':'m68','FRM-069':'m69'};
 function isGone(v){v=String(v==null?'':v).replace(/\s/g,'');return !!v&&GONE6X.indexOf(v)>=0}
 function dropGoneTpl(){try{(DB.data.forms||[]).forEach(function(f){var p=f&&GC6X[f.code];if(!p||!f.wtpl)return;var cells={},re=new RegExp('^'+p+'_(rk|nm)(\\d+)$'),mx=0;
   (function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==='object'){var m=re.exec(x.k||'');if(m){cells[x.k]=x;mx=Math.max(mx,+m[2])}for(var k in x)if(x[k]&&typeof x[k]==='object')w(x[k])}})(f.wtpl);
