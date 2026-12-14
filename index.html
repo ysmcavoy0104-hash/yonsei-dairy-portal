@@ -25316,7 +25316,7 @@ wrapPersist();setTimeout(wrapPersist,2000);setTimeout(wrapPersist,8000);
 function can(d,u){u=u||me();if(!u||!d.ap2)return false;var A=d.ap2;if(isSup(u)&&(A.stage==='lead'||A.stage==='head'))return true;   /* 2026-12-06 최고관리자도 대리 결재 (代) */if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);if(A.stage==='lead')return K(A.lead.name)===K(u.name)||A.lead.uid===u.id||isDep(u,A.team);if(A.stage==='head')return isHead(u);return false}
 /* ───── 일괄 인쇄 (하루 · 팀) ───── */
 function signsOf(d){var s={};try{if(window.yumWordSigns)s=Object.assign({},yumWordSigns(d)||{})}catch(e){}var A=d.ap2;if(A){if(A.lead&&A.lead.st==='ok')s.review={name:window.yumAp2LeadName(A),at:A.lead.at||''};if(A.head&&A.head.st==='ok')s.approve={name:window.yumAp2HeadName(A),at:A.head.at||''}}return Object.assign({},d.signs||{},s)}
-function batchPrint(ids){var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
+function batchPrint(ids,opt){opt=opt||{};var L=ids.map(function(id){return docs().filter(function(x){return x.id===id})[0]}).filter(Boolean),pages=[],skip=[];
  L.forEach(function(d){if(d.ext&&window.yumExtPages){window.yumExtPages(d).forEach(function(p){pages.push(p)});return}var f=formOf(d);if(!f.wtpl||!window.yumWordHTMLTpl){skip.push(d);return}var html='';try{html=yumWordHTMLTpl(f,{data:d.data||{},signs:signsOf(d)})}catch(e){skip.push(d);return}pages.push({h:html,land:!(f.wtpl&&f.wtpl.land===0)})});
  if(!pages.length){try{U.toast('인쇄할 수 있는 일지가 없습니다.','bad')}catch(e){}return}
  var w=window.open('','_blank');if(!w){try{U.toast('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.','bad')}catch(e){}return}
@@ -25324,7 +25324,7 @@ function batchPrint(ids){var L=ids.map(function(id){return docs().filter(functio
   pages.map(function(p,i){return '<div class="pg '+(p.land?'l':'p')+'"><iframe id="f'+i+'"></iframe></div>'}).join('')+'</body></html>';
  w.document.open();w.document.write(out);w.document.close();var left=pages.length;
  pages.forEach(function(p,i){var fr=w.document.getElementById('f'+i);fr.onload=function(){if(--left===0)setTimeout(function(){try{w.focus();w.print()}catch(e){}},700)};fr.srcdoc=p.h});
- var at=nowIso();L.forEach(function(d){if(skip.indexOf(d)>=0)return;if(!d.ap2)return;/* 2026-12-09 결재 전 일지 인쇄는 기록만 하지 않음 (일지를 바꾸지 않음) */if(d.ap2){d.ap2.printedAt=at;d.ap2.printedBy=(me()||{}).name||''}d.printedAt=d.printedAt||at;d.updatedAt=at});save();
+ var at=nowIso();L.forEach(function(d){if(skip.indexOf(d)>=0)return;if(!d.ap2)return;if(opt.early&&d.ap2.stage!=='done')return;   /* 2026-12-14 팀장 「결재 + 인쇄」는 부문장 결재 전 인쇄 — 인쇄 완료로 기록하지 않아 부문장 결재 뒤 「인쇄 대기」에 다시 나옴 *//* 2026-12-09 결재 전 일지 인쇄는 기록만 하지 않음 (일지를 바꾸지 않음) */if(d.ap2){d.ap2.printedAt=at;d.ap2.printedBy=(me()||{}).name||''}d.printedAt=d.printedAt||at;d.updatedAt=at});save();
  if(skip.length)try{U.toast('양식 원본이 없는 일지 '+skip.length+'건은 따로 열어 인쇄해 주세요.','')}catch(e){}setTimeout(paint,300)}
 /* ───── 일지 누락 ───── */
 function habit(){var to=kst(-1),from=kst(-14),byT={},byU={};docs().forEach(function(d){var ds=dayOf(d);if(!ds||ds<from||ds>to)return;var t=teamOfDoc(d);if(t){var o=byT[t]=byT[t]||{days:{},f:{}};o.days[ds]=1;(o.f[d.formId]=o.f[d.formId]||{})[ds]=1}
@@ -25714,7 +25714,7 @@ try{var _r2=App.render;App.render=function(){var h=location.hash||'',p=h.split('
  var m=/^#\/doc-new\?(?:.*&)?edit=([^&]+)/.exec(location.hash||'');if(m){var d=docs().filter(function(x){return x.id===decodeURIComponent(m[1])})[0];if(d&&locked(d)){try{history.replaceState(null,'','#/doc/'+d.id)}catch(e){}deny()}}
  if((location.hash||'').split('?')[0]===ROUTE)this.baseRoute='#/journals';return _r2.apply(this,arguments)}}catch(e){}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-apokpr],[data-apt],[data-apok],[data-apno],[data-appr],[data-aptm],[data-apsub],[data-apckall],[data-apfile],[data-apsv]');if(!t)return;
- if(t.hasAttribute('data-apokpr')){var ii=t.getAttribute('data-apokpr').split(',').filter(Boolean),lb=t.getAttribute('data-aplb')||'';if(!ii.length)return;if(!confirm(lb+' 일지 '+ii.length+'건을 결재하고 바로 인쇄할까요?'))return;act(ii,true);setTimeout(function(){batchPrint(ii)},200);return}   /* 2026-12-14 함진식 요청: 포장팀은 호기별 결재 + 인쇄 */
+ if(t.hasAttribute('data-apokpr')){var ii=t.getAttribute('data-apokpr').split(',').filter(Boolean),lb=t.getAttribute('data-aplb')||'';if(!ii.length)return;if(!confirm(lb+' 일지 '+ii.length+'건을 결재하고 바로 인쇄할까요?'))return;act(ii,true);setTimeout(function(){batchPrint(ii,{early:1})},200);return}   /* 2026-12-14 함진식 요청: 포장팀은 호기별 결재 + 인쇄 */
  if(t.hasAttribute('data-apckall')){var sc=t.closest('.ap-day');if(sc)[].forEach.call(sc.querySelectorAll('.ap-ck'),function(c){c.checked=t.getAttribute('data-apckall')==='1'});return}
  if(t.hasAttribute('data-apfile')){openFile(t.getAttribute('data-apfile').split(',').filter(Boolean),t.getAttribute('data-apday')||'',t.getAttribute('data-apteam')||'',t.hasAttribute('data-apro'));if(t.hasAttribute('data-apsubf')){FV.sub=1;fvPaint()}return}
  if(t.hasAttribute('data-aptm')){S.tm=t.getAttribute('data-aptm');paint();return}
@@ -26890,7 +26890,7 @@ var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
  {d:'12.15',v:'v.15-5',tag:'ap',t:'포장 일지 결재 · 양식 변경 (요청서 12/14)',by:'상온포장팀 함진식',ds:'포장1팀 · 포장2팀 일지',
-  li:['결재함 「결재 대기」에서 포장팀은 호기마다 「X호기 N건 결재 + 인쇄」 버튼 · 누르면 그 호기 일지만 결재하고 바로 인쇄 화면','결재 파일도 호기마다 따로 열기 · 호기가 없는 일지(근무일보 등)는 「공통」 묶음','포장팀의 「이 날 N건 일괄 결재」 버튼은 없앰 (가공팀은 그대로)','포장 일지 양식의 「유통기한」 글자를 「소비기한」으로 (적어 둔 값은 그대로)','생산작업일보 「기타」 칸 자동 계산: 총가동시간 · 정지 횟수 · 정지 시간(그날 그 호기 기계 정지 현황) · 생산 시간 · 가동률 — 생산 종료가 비면 「계산 대기」','기계 정지 현황(FRM-064) 2번째 줄부터 시각 · 분 칸 가운데 정렬 (사유 칸은 왼쪽)','밀봉 공정 중간검사(FRM-048 · 065) Total · Total Fault · Total Production · % Loss · 두유 불량 Total · 생산량 자동 계산','자동으로 채운 칸은 초록 테두리 · 고치면 고친 값이 남음']},
+  li:['결재함 「결재 대기」에서 포장팀은 호기마다 「X호기 N건 결재 + 인쇄」 버튼 · 누르면 그 호기 일지만 결재하고 바로 인쇄 화면','결재 파일도 호기마다 따로 열기 · 호기가 없는 일지(근무일보 등)는 「공통」 묶음','포장팀의 「이 날 N건 일괄 결재」 버튼은 없앰 (가공팀은 그대로)','포장 일지 양식의 「유통기한」 글자를 「소비기한」으로 (적어 둔 값은 그대로)','생산작업일보 「기타」 칸 자동 계산: 총가동시간 · 정지 횟수 · 정지 시간(그날 그 호기 기계 정지 현황) · 생산 시간 · 가동률 — 생산 종료가 비면 「계산 대기」','기계 정지 현황(FRM-064) 2번째 줄부터 시각 · 분 칸 가운데 정렬 (사유 칸은 왼쪽)','밀봉 공정 중간검사(FRM-048 · 065) Total · Total Fault · Total Production · % Loss · 두유 불량 Total · 생산량 자동 계산','자동으로 채운 칸은 초록 테두리 · 고치면 고친 값이 남음','「결재 + 인쇄」는 부문장 결재 전 인쇄라 인쇄 완료로 기록하지 않음 → 부문장 결재 뒤 「인쇄 대기」에 다시 나옴','OEE 화면 애니메이션: 카드 떠오름 · OEE 원 채워짐 · 숫자 올라감 · 막대 늘어남 · 추이 선 그려짐 (처음 열 때와 누를 때만 — 자동 새로고침 때는 그대로)']},
  {d:'12.15',v:'v.15-4',tag:'oee',t:'OEE 제품 이름 · 대기 내역 · 탱크 채움 시간',by:'부문',ds:'포장기 OEE 화면 보완',
   li:['주별 · 월별 보기에서 제품 이름이 「—」로 나오던 것 → 기간 안 제품을 모아 표시','포장 자료에 이름이 없으면 멸균 업무일지(탱크 번호) → 멸균팀 포털 → 혼합수율 순서로 찾음','양품률이 안 나오는 호기는 카드에 이유 표시 (용량 · 적산량 등)','30일 추이 아래에 ⑦ 상류 · ⑨ 하류 대기 내역 (선물포장은 선물포장 정지 현황 사유까지)','멸균이 넘긴 뒤 아셉틱 탱크 10% 채움 · 에어파지 30분은 표준 시간 (손실 아님)'],imp:'숫자 영향 · 탱크 채움 30분이 손실에서 빠져 그 날 A(시간가동률)가 오를 수 있음'},
  {d:'12.15',v:'v.15-3',tag:'oee',t:'포장 SIP 표준시간 초과를 원인별로 나눔',by:'부문',ds:'멸균 업무일지(FRM-016) 송액 시각 기준',
@@ -27022,6 +27022,46 @@ document.addEventListener('input',function(e){var t=e.target;if(!t||!t.closest||
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.closest&&t.closest('#docpaper'))soon(250)},true);
 var last='';new MutationObserver(function(){var p=paper(),key=p?(window.__yumDocId||'')+'|'+((formOf()||{}).code||''):'';if(key&&key!==last){last=key;soon(400)}else if(!p)last=''}).observe(document.documentElement,{childList:true,subtree:true});
 window.yumCalc1214={run:run,stops64:stops64,goodEa:goodEa};
+})();
+</script>
+<script>
+/* ============ 2026-12-14 OEE 화면 애니메이션 ============
+   · 처음 열 때 · 호기/기간/날짜를 눌러 바꿀 때만 움직임 (자동 새로고침 때는 그대로 — 깜빡임 없음)
+   · 카드 차례로 떠오름 · OEE 원 채워짐 · 숫자 올라감 · 막대 늘어남 · 추이 선 그려짐
+   · 「동작 줄이기」를 켠 PC는 움직이지 않음 */
+(function(){
+if(window.__YUM_OEEANIM__)return;window.__YUM_OEEANIM__=1;
+var RM=false;try{RM=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+var st=document.createElement('style');st.id='yum-oee-anim';
+st.textContent='@keyframes p5up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'+
+ '.p5.p5-in .p5-big,.p5.p5-in .p5-ho,.p5.p5-in .p5-row>*{animation:p5up .45s cubic-bezier(.2,.7,.2,1) both}'+
+ '.p5.p5-in .p5-anb{transform-origin:left center;transition:transform .8s cubic-bezier(.2,.7,.2,1)}'+
+ '.p5 .p5-ho{transition:transform .18s ease,box-shadow .18s ease}.p5 .p5-ho:hover{transform:translateY(-2px);box-shadow:0 8px 20px -10px rgba(15,23,42,.35)}'+
+ '@media (prefers-reduced-motion: reduce){.p5.p5-in *{animation:none!important;transition:none!important}}'+
+ '@media print{.p5 *{animation:none!important;transition:none!important}}';
+document.head.appendChild(st);
+var lastUser=0,had=false,lastHash='',navAt=0,lastSig='';
+document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#main'))lastUser=Date.now()},true);
+document.addEventListener('change',function(e){if(e.target&&e.target.closest&&e.target.closest('#main'))lastUser=Date.now()},true);
+function count(el,to,dec,suf){var t0=null,D=900;function f(ts){if(t0==null)t0=ts;var k=Math.min(1,(ts-t0)/D),e=1-Math.pow(1-k,3);el.firstChild&&(el.lastChild.nodeValue=(to*e).toFixed(dec)+suf);if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
+function play(p){if(RM)return;p.classList.add('p5-in');
+ var cards=p.querySelectorAll('.p5-big,.p5-ho,.p5-row>*');[].forEach.call(cards,function(c,i){c.style.animationDelay=Math.min(i*45,500)+'ms'});
+ /* OEE 원 */
+ [].forEach.call(p.querySelectorAll('.p5-ring svg circle:nth-of-type(2)'),function(c){var d=c.getAttribute('stroke-dasharray');if(!d)return;var a=d.split(' ');c.style.transition='none';c.style.strokeDasharray='0 '+a[1];c.getBoundingClientRect();c.style.transition='stroke-dasharray 1s cubic-bezier(.2,.7,.2,1) .15s';requestAnimationFrame(function(){requestAnimationFrame(function(){c.style.strokeDasharray=a[0]+' '+a[1]})});setTimeout(function(){c.style.strokeDasharray='';c.style.transition=''},1900)});
+ /* 원 안 숫자 */
+ [].forEach.call(p.querySelectorAll('.p5-ring b'),function(b){var tn=b.lastChild;if(!tn||tn.nodeType!==3)return;var m=String(tn.nodeValue).match(/^(\d+(?:\.(\d+))?)(%?)$/);if(!m)return;count(b,+m[1],(m[2]||'').length,m[3])});
+ /* 막대 */
+ [].forEach.call(p.querySelectorAll('[style*="width:"]'),function(el){var w=el.style.width;if(!/%$/.test(w)||el.offsetHeight>26||el.offsetWidth===0)return;el.classList.add('p5-anb');el.style.transition='none';el.style.transform='scaleX(0)';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(function(){requestAnimationFrame(function(){el.style.transform='scaleX(1)'})})});
+ /* 추이 선 */
+ [].forEach.call(p.querySelectorAll('svg polyline'),function(l){var L=0;try{L=l.getTotalLength()}catch(e){}if(!L)return;l.style.strokeDasharray=L;l.style.strokeDashoffset=L;l.getBoundingClientRect();l.style.transition='stroke-dashoffset 1.1s ease-out .2s';requestAnimationFrame(function(){l.style.strokeDashoffset='0'})});
+ setTimeout(function(){p.classList.remove('p5-in');[].forEach.call(p.querySelectorAll('.p5-anb'),function(el){el.classList.remove('p5-anb');el.style.transform='';el.style.transition=''});[].forEach.call(p.querySelectorAll('svg polyline'),function(l){l.style.strokeDasharray='';l.style.strokeDashoffset='';l.style.transition=''})},1800)}
+var T=null;
+new MutationObserver(function(){clearTimeout(T);T=setTimeout(function(){var p=document.querySelector('.p5');if(!p){had=false;return}
+ if(p.__anim)return;p.__anim=1;var h=location.hash.split('?')[0];if(!had||h!==lastHash){navAt=Date.now();lastSig=''}had=true;lastHash=h;
+ var rb=p.querySelector('.p5-ring b'),num=rb&&rb.lastChild?String(rb.lastChild.nodeValue||''):'',data=/\d/.test(num),sig=num+'|'+((p.querySelector('.p5-ho.on,.p5-ho[aria-pressed="true"]')||{}).textContent||'').slice(0,20);
+ var user=Date.now()-lastUser<2500,early=Date.now()-navAt<15000;
+ if(!data)return;   /* 자료가 아직 안 왔으면 기다렸다가 자료가 온 화면에서 움직임 */
+ if(user||(early&&sig!==lastSig)){lastSig=sig;play(p)}},30)}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
