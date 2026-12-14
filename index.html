@@ -24425,17 +24425,17 @@ function autoDay(D){var out=[],seen={};
  /* 같은 날 · 같은 호기 일지가 여러 장이면 가장 최근 것 하나 */
  var L=docsOn(D).slice().sort(function(a,b){return String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||''))});
  L.forEach(function(d){var x=is11(d),hg=hogiOfDoc(d),sk=(x?'11|':'12|')+(hg||d.id);if(seen[sk])return;seen[sk]=1;
-  var B=[];for(var r=10;r<=24;r++){var lv,bx;
+  var B=[];for(var r=10;r<=24;r++){var lv,bx,ts=null,bp=null;
    if(x){var o=((r-10)%2===0)?1:0;lv=nv(g(d,'g2_'+r+'_'+(2+o)));bx=null}
-   else{lv=nv(g(d,'g2_'+r+'_9'));var b1=nv(g(d,'g2_'+r+'_8')),bp=nv(g(d,'g2_'+r+'_15'));bx=b1!=null?b1:bp}
-   if(lv!=null||bx!=null)B.push({lv:lv,bx:bx})}
+   else{lv=nv(g(d,'g2_'+r+'_9'));bx=nv(g(d,'g2_'+r+'_8'));ts=nv(g(d,'g2_'+r+'_2'));bp=nv(g(d,'g2_'+r+'_15'))}
+   if(lv!=null||bx!=null||ts!=null||bp!=null)B.push({lv:lv,bx:bx,ts:ts,bp:bp})}
   if(!B.length)return;
   var P=[],hs=hg?[hg]:(function(){var a=[];for(var k=1;k<=(x?3:5);k++)a.push(k);return a})();
   hs.forEach(function(h){var col=x?2*h+3:2*h;for(var rr=3;rr<=6;rr++){var it=String(g(d,'g2_'+rr+'_'+col)||'').trim(),n=nv(g(d,'g2_'+rr+'_'+(col+1)));if(!noProd(it))P.push({p:it,n:n,h:h})}});
   if(!P.length)P=[{p:'(품목 미기재)',n:null,h:hg}];
   var i=0;P.forEach(function(xp,pi){var take=pi===P.length-1?B.length-i:(xp.n&&xp.n>0?Math.round(xp.n):0);var Lb=B.slice(i,i+take);i+=take;if(!Lb.length)return;
-   var bb=Lb.map(function(b){return b.bx}).filter(function(v){return v!=null});
-   out.push({p:xp.p,h:xp.h||hg,lv:Lb.map(function(b){return b.lv}),T:bb.length?Math.round(bb.reduce(function(a,b){return a+b},0)/bb.length*1000)/1000:null,split:P.length>1,doc:d.id})})});
+   var bb=Lb.map(function(b){return b.bx}).filter(function(v){return v!=null}),av=function(k,d){var a=Lb.map(function(b){return b[k]}).filter(function(v){return v!=null});return a.length?Math.round(a.reduce(function(x,y){return x+y},0)/a.length*Math.pow(10,d))/Math.pow(10,d):null};
+   out.push({p:xp.p,h:xp.h||hg,lv:Lb.map(function(b){return b.lv}),T:bb.length?Math.round(bb.reduce(function(a,b){return a+b},0)/bb.length*1000)/1000:null,split:P.length>1,doc:d.id,TS:av('ts',3),BP:av('bp',3)})})});
  return out}
 /* ---------- 합치기: 엑셀 + 생산계획 + 제품생산일보 + 수정 ---------- */
 function store(){var s=DB.data.mixYield=DB.data.mixYield||{};s.ov=s.ov||{};s.add=s.add||[];s.del=s.del||{};s.alias=s.alias||{};return s}
@@ -24461,7 +24461,7 @@ function rowsOf(from,to){var S=store(),R=[],byD={};
    if(tw&&m.src!=='xls'){['h','code','codes','bat','planName','merged','names'].forEach(function(f){if(m[f]!=null&&tw[f]==null)tw[f]=m[f]});m._drop=1;m=tw}
    m._am=1;if(!(m.lv||[]).filter(function(v){return v!=null}).length&&a.lv.length){m.lv=a.lv;m.auto=1;m.split=a.split;if(m.src==='xls')m.src='auto'}
    /* 제품명은 제품생산일보에 적은 이름으로 */
-   m.logged=1;if(a.p&&a.p!=='(품목 미기재)'&&m.p!==a.p){m.otherName=m.p;m.p=a.p}if(a.T!=null&&(m.T==null||m.auto))m.T=a.T;if(!m.h&&a.h)m.h=a.h});
+   m.logged=1;if(a.p&&a.p!=='(품목 미기재)'&&m.p!==a.p){m.otherName=m.p;m.p=a.p}if(a.T!=null&&(m.T==null||m.auto))m.T=a.T;if(a.TS!=null&&m.TS==null)m.TS=a.TS;if(a.BP!=null&&m.BP==null)m.BP=a.BP;if(!m.h&&a.h)m.h=a.h});
   /* 지난 날짜인데 엑셀 기록이 이미 있는 날: 일지 · 엑셀 어느 쪽과도 맞지 않은 생산계획 줄은 빼서 두 번 나오지 않게 */
   if(D<today()&&L.some(function(r){return r.src==='xls'&&(r.lv||[]).some(function(v){return v!=null})}))L.forEach(function(r){if(r.src==='plan'&&!r.logged)r._drop=1});
   L.forEach(function(r){delete r._am;
@@ -24474,14 +24474,14 @@ function rowsOf(from,to){var S=store(),R=[],byD={};
   if(r.U==null||r.lo==null||r.Y==null){var h=histOf(r.p),ex=!!hist()[norm(r.p)];['lo','hi','U','X','Y'].forEach(function(f){if(r[f]==null&&h[f]!=null){r[f]=h[f];r['_h'+f]=1;if(!ex)r._fz=1}});
    /* 같은 이름 기록에 그 값이 없으면 이름이 비슷한 다른 엑셀 기록에서 (2026-11-30) */
    ['U','Y','lo','hi'].forEach(function(f){if(r[f]!=null)return;var H=hist(),bs=0,bv=null;Object.keys(H).forEach(function(x){if(H[x][f]==null)return;var v=sim(H[x].p||x,r.p);if(v>bs){bs=v;bv=H[x][f]}});if(bs>=0.7){r[f]=bv;r['_h'+f]=1;r._fz=1}})}
-  calc(r);if(r.V==null&&r.T==null)return;  /* 배치 탱크레벨도 Brix도 없는 빈 줄은 보이지 않게 */
+  calc(r);if(r.V==null&&r.T==null&&r.TS==null&&r.BP==null)return;  /* 배치 탱크레벨도 Brix도 없는 빈 줄은 보이지 않게 */
   /* 2026-11-30 혼합액 무게 · 계획 무게가 안 나오는 이유 */
-  r.why=[];if(r.W==null||!r.Y){if(r.V==null)r.why.push('배치 탱크레벨 없음 — 그날 제품생산일보(FRM-012) B별 탱크레벨 칸이 비어 있음');
-   if(r.U==null)r.why.push('기준탱크(혼합탱크 용량) 모름 — 생산계획에 이 제품 호기가 없고, 제품생산일보 · 엑셀 기록에서도 찾지 못함');
-   if(!r.Y){var cds=(r.codes&&r.codes.length?r.codes:(r.code?[r.code]:[]));r.why.push('계획 무게(배합비 기준량) 모름 — '+(cds.length?'품목코드 '+cds.join(', ')+'가 배합비에 연결되어 있지 않고':'생산계획에서 품목코드를 찾지 못했고')+', 배합비 · 엑셀 기록에서 이름이 비슷한 것도 없음')}}
+  /* 2026-12-14 일지에서 TS(농도) · 완제 BRIX(제품 Brix)를 못 찾은 줄 */
+  r.why=[];if((r.src!=='xls'||r.auto)&&r.TS==null&&r.BP==null)r.why.push('TS · 완제 BRIX 없음 — 그날 제품생산작업일보(FRM-012) 배치 칸의 농도 · 제품 Brix가 비어 있거나, 일지 품목 이름이 달라 연결하지 못함');
   R.push(r)})});
  return R}
 function calc(r){var L=(r.lv||[]).filter(function(v){return v!=null&&isFinite(v)});r.V=L.length?L.reduce(function(a,b){return a+b},0)/L.length:null;r.W=r.U!=null&&r.V!=null?r.U*r.V/100:null;r.Z=r.W!=null&&r.Y?r.W-r.Y:null;r.AA=r.W!=null&&r.Y?r.W/r.Y:null;r.out=r.T!=null&&((r.lo!=null&&r.T<r.lo)||(r.hi!=null&&r.T>r.hi));return r}
+function avgOf(L,k){var a=L.map(function(r){return r[k]}).filter(function(v){return v!=null&&isFinite(v)});return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null}
 function agg(L){var W=0,Y=0,n=0;L.forEach(function(r){if(r.W!=null&&r.Y){W+=r.W;Y+=r.Y;n++}});return {W:W,Y:Y,n:n,AA:Y?W/Y:null}}
 /* ---------- 화면 ---------- */
 var S={per:'week',day:null,wk:null,ym:null,from:null,to:null,q:'',mode:'list',det:false};
@@ -24503,8 +24503,8 @@ function prevRange(G){var n=Math.round((Date.parse(G.to)-Date.parse(G.from))/864
 function match(r){if(!S.q)return true;var q=norm(S.q),p=norm(r.p);if(!q)return true;if(p.indexOf(q)>=0)return true;return sim(r.p,S.q)>=0.6}
 function rowsF(from,to){return rowsOf(from,to).filter(match)}
 /* 제품별 묶기 */
-function byProd(L){var P={};L.forEach(function(r){var k=nm2(r.p)||r.p;var o=P[k]=P[k]||{k:k,names:{},n:0,b:0,W:0,Y:0,nW:0,lv:0,nl:0,out:0,last:'',T:0,nT:0};o.names[r.p]=(o.names[r.p]||0)+1;o.n++;var lv=(r.lv||[]).filter(function(v){return v!=null});o.b+=lv.length;lv.forEach(function(v){o.lv+=v;o.nl++});if(r.W!=null&&r.Y){o.W+=r.W;o.Y+=r.Y;o.nW++}if(r.out)o.out++;if(r.T!=null){o.T+=r.T;o.nT++}if(r.d>o.last)o.last=r.d;if(r._fz)o.fz=1;if(r.why&&r.why.length)(o.why=o.why||[]).push({d:r.d,p:r.p,h:r.h,why:r.why})});
- return Object.keys(P).map(function(k){var o=P[k];o.p=baseName(Object.keys(o.names).sort(function(a,b){return o.names[b]-o.names[a]})[0]);o.AA=o.Y?o.W/o.Y:null;o.V=o.nl?o.lv/o.nl:null;o.Tm=o.nT?o.T/o.nT:null;return o})}
+function byProd(L){var P={};L.forEach(function(r){var k=nm2(r.p)||r.p;var o=P[k]=P[k]||{k:k,names:{},n:0,b:0,W:0,Y:0,nW:0,lv:0,nl:0,out:0,last:'',T:0,nT:0};o.names[r.p]=(o.names[r.p]||0)+1;o.n++;var lv=(r.lv||[]).filter(function(v){return v!=null});o.b+=lv.length;lv.forEach(function(v){o.lv+=v;o.nl++});if(r.W!=null&&r.Y){o.W+=r.W;o.Y+=r.Y;o.nW++}if(r.out)o.out++;if(r.TS!=null){o.ts=(o.ts||0)+r.TS;o.nts=(o.nts||0)+1}if(r.BP!=null){o.bpS=(o.bpS||0)+r.BP;o.nbp=(o.nbp||0)+1}if(r.T!=null){o.T+=r.T;o.nT++}if(r.d>o.last)o.last=r.d;if(r._fz)o.fz=1;if(r.why&&r.why.length)(o.why=o.why||[]).push({d:r.d,p:r.p,h:r.h,why:r.why})});
+ return Object.keys(P).map(function(k){var o=P[k];o.p=baseName(Object.keys(o.names).sort(function(a,b){return o.names[b]-o.names[a]})[0]);o.AA=o.Y?o.W/o.Y:null;o.V=o.nl?o.lv/o.nl:null;o.Tm=o.nT?o.T/o.nT:null;o.TSm=o.nts?o.ts/o.nts:null;o.BPm=o.nbp?o.bpS/o.nbp:null;return o})}
 function trend(){var mon=monday(today()),P=[];for(var i=25;i>=0;i--){var m=addD(mon,-7*i),a=agg(rowsOf(m,addD(m,6)).filter(match));P.push({m:m,a:a.AA})}
  var W=760,H=200,l=44,r=12,t=14,b=26,v=P.map(function(o){return o.a}).filter(function(x){return x!=null}),mn=Math.min.apply(null,v.concat([0.95]))-0.01,mx=Math.max.apply(null,v.concat([1.03]))+0.01,X=function(i){return l+i*(W-l-r)/(P.length-1)},Y=function(x){return t+(H-t-b)*(1-(x-mn)/(mx-mn))},gr='';
  for(var k=0;k<=4;k++){var y=mn+(mx-mn)*k/4;gr+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(y)+'" y2="'+Y(y)+'" class="gl"/><text x="'+(l-6)+'" y="'+(Y(y)+4)+'" text-anchor="end" class="ax">'+fx(y*100,1)+'%</text>'}
@@ -24515,10 +24515,10 @@ function trend(){var mon=monday(today()),P=[];for(var i=25;i>=0;i--){var m=addD(
  return '<svg viewBox="0 0 '+W+' '+H+'" class="my-ch">'+gr+'</svg>'}
 function view(){
  if(!allowed())return '<div class="my"><div class="my-s"><b>혼합수율은 부문장 · 최고관리자만 볼 수 있습니다.</b></div></div>';
- var G=range(),R=rowsF(G.from,G.to),A=agg(R),PG=prevRange(G),PA=agg(rowsF(PG.from,PG.to)),td=today(),YA=agg(rowsF(td.slice(0,4)+'-01-01',td));
+ var G=range(),R=rowsF(G.from,G.to),td=today();
  var nOut=R.filter(function(r){return r.out}).length,nAuto=R.filter(function(r){return r.auto||r.src==='auto'}).length,nDone=R.filter(function(r){return r.W!=null}).length;
  var PER=[['day','오늘(일별)'],['week','주별'],['month','월별'],['range','기간 지정'],['all','전체']];
- var h='<div class="my"><div class="my-hd"><div><div class="my-eb">MIX YIELD · 부문장 · 최고관리자 전용</div><h1>혼합수율</h1><p>엑셀 혼합수율 기록(2021년 9월~)에 매일 자동으로 이어 씁니다 — 품목은 생산계획과 제품생산일보를 대조, 배치 칸은 B마다 적은 탱크레벨, 혼합성분평균은 B마다 적은 Brix 평균, 기준탱크는 생산계획 호기, 계획 무게는 배합비.</p></div></div>';
+ var h='<div class="my"><div class="my-hd"><div><div class="my-eb">MIX YIELD · 부문장 · 최고관리자 전용</div><h1>혼합수율</h1><p>엑셀 혼합수율 기록(2021년 9월~)에 매일 자동으로 이어 씁니다 — 품목은 생산계획과 제품생산작업일보를 대조, 배치 칸은 B마다 적은 탱크레벨, 혼합성분평균은 B마다 적은 최종 Brix 평균, TS 평균은 B마다 적은 농도 평균, 완제 BRIX는 B마다 적은 제품 Brix 평균.</p></div></div>';
  /* 필터 줄 */
  h+='<div class="my-flt"><div class="my-seg">'+PER.map(function(x){return '<button class="'+(S.per===x[0]?'on':'')+'" onclick="yumMixY.per(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'+
   '<div class="my-q"><input type="search" id="my-q" placeholder="제품 검색 (예: 뼈검은콩, 이롬)" value="'+E(S.q)+'" oninput="yumMixY.q(this.value)" list="my-pl">'+(S.q?'<button onclick="yumMixY.q(\'\',1)" title="검색 지우기">×</button>':'')+'</div>'+
@@ -24530,32 +24530,28 @@ function view(){
  /* 카드 */
  var card=function(lb,a,sub){return '<div class="my-c '+cls(a)+'"><small>'+lb+'</small><b>'+pc(a)+'</b><span>'+sub+'</span></div>'};
  var pl={day:'전날',week:'지난 주',month:'지난 달',range:'바로 앞 같은 길이',all:''}[S.per];
- h+='<button class="my-det'+(S.det?' on':'')+'" onclick="yumMixY.det()"><span>📊 달성율 · 그래프 '+(S.det?'접기 ▴':'자세히 보기 ▾')+'</span><em>선택 기간 달성율 <b class="'+cls(A.AA)+'">'+pc(A.AA)+'</b>'+(nOut?' · Brix 이탈 <b class="lo">'+nOut+'건</b>':'')+'</em></button>';
- if(S.det){h+='<div class="my-cs">'+card('선택 기간 달성율',A.AA,'혼합액 '+fx(A.W)+' / 계획 '+fx(A.Y)+' kg')+(pl?card(pl,PA.AA,'혼합액 '+fx(PA.W)+' kg'):'<div class="my-c"><small>기록 줄</small><b>'+fx(R.length)+'<em>줄</em></b><span>계산된 줄 '+fx(nDone)+'</span></div>')+card(td.slice(0,4)+'년 누계'+(S.q?' (검색 품목)':''),YA.AA,YA.n+'건')+
-  '<div class="my-c"><small>생산 · 배치</small><b>'+fx(R.length)+'<em>건</em></b><span>배치 '+fx(R.reduce(function(a,r){return a+(r.lv||[]).filter(function(v){return v!=null}).length},0))+' · 일지 자동 '+nAuto+'</span></div>'+
-  '<div class="my-c '+(nOut?'lo':'')+'"><small>Brix 규격 이탈</small><b>'+nOut+'<em>건</em></b><span>혼합성분평균이 규격(저~고) 밖</span></div></div>';
- if(S.per!=='day')h+='<section class="my-s my-trend"><div class="my-sh"><h2>'+(S.q?'「'+E(S.q)+'」 ':'')+'주별 달성율 (최근 26주)</h2><span>빨간 점선 = 100%</span></div>'+trend()+'</section>'}
+ h+='<div class="my-det on" style="cursor:default"><span>📊 선택 기간</span><em>TS 평균 <b>'+(avgOf(R,'TS')!=null?fx(avgOf(R,'TS'),2):'—')+'</b> · 완제 BRIX 평균 <b>'+(avgOf(R,'BP')!=null?fx(avgOf(R,'BP'),2):'—')+'</b> · 혼합성분평균 <b>'+(avgOf(R,'T')!=null?fx(avgOf(R,'T'),2):'—')+'</b>'+(nOut?' · Brix 규격 이탈 <b class="lo">'+nOut+'건</b>':'')+'</em></div>';
  var dl='<datalist id="my-pl">'+byProd(rowsOf(addD(td,-365),addD(td,14))).sort(function(a,b){return b.n-a.n}).slice(0,300).map(function(o){return '<option value="'+E(o.p)+'">'}).join('')+'</datalist>';
  if(S.mode==='prod')h+=prodTable(R,G);else h+=listTable(R,G);
  return h+dl+'</div>'}
-var WHY={};function prodTable(R,G){var P=byProd(R).sort(function(a,b){return (a.AA==null)-(b.AA==null)||(a.AA||0)-(b.AA||0)});WHY={};P.forEach(function(o){WHY[o.k]=o});
- var h='<section class="my-s"><div class="my-sh"><h2>제품별 혼합수율 · '+E(G.lb)+'</h2><span>달성율 낮은 순 · 제품을 누르면 그 제품 줄만 봅니다</span></div><div class="my-tw"><table class="my-t my-tp"><thead><tr><th>제품</th><th>생산 횟수</th><th>배치</th><th>혼합성분평균</th><th>탱크레벨평균</th><th>혼합액무게</th><th>계획 무게</th><th>계획대비</th><th>달성율</th><th>Brix 이탈</th><th>최근 생산</th></tr></thead><tbody>';
- if(!P.length)h+='<tr><td colspan="11" class="none">기록이 없습니다</td></tr>';
- P.forEach(function(o){h+='<tr onclick="yumMixY.pick(\''+E(o.p).replace(/'/g,"\\'")+'\')"><td class="pn">'+(o.why&&o.why.length||o.fz?'<button type="button" class="my-warn" title="눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mgp(\''+E(o.p).replace(/'/g,"\\'")+'\')">▲</button>':'')+E(o.p)+'</td><td>'+o.n+'</td><td>'+o.b+'</td><td>'+fx(o.Tm,2)+'</td><td>'+fx(o.V,1)+'</td><td>'+fx(o.W)+'</td><td>'+fx(o.Y)+'</td><td class="'+(o.W-o.Y<0?'neg':'')+'">'+(o.nW?fx(o.W-o.Y):'')+'</td><td class="aa '+cls(o.AA)+'"><b>'+pc(o.AA)+'</b>'+(o.why&&o.why.length?'<button type="button" class="my-why" onclick="event.stopPropagation();yumMixY.why(\''+E(o.k).replace(/'/g,"\\'")+'\')">표기 누락 사유</button>':'')+'</td><td class="'+(o.out?'bad':'')+'">'+(o.out||'')+'</td><td class="dt">'+o.last.slice(2).replace(/-/g,'.')+'</td></tr>'});
- var A=agg(R);h+='<tr class="sum"><td>합계 · '+P.length+'개 제품</td><td>'+R.length+'</td><td></td><td></td><td></td><td>'+fx(A.W)+'</td><td>'+fx(A.Y)+'</td><td>'+fx(A.W-A.Y)+'</td><td class="aa '+cls(A.AA)+'"><b>'+pc(A.AA)+'</b></td><td></td><td></td></tr></tbody></table></div></section>';return h}
+var WHY={};function prodTable(R,G){var P=byProd(R).sort(function(a,b){return b.n-a.n||(a.p<b.p?-1:1)});WHY={};P.forEach(function(o){WHY[o.k]=o});
+ var h='<section class="my-s"><div class="my-sh"><h2>제품별 혼합수율 · '+E(G.lb)+'</h2><span>생산 횟수 많은 순 · 제품을 누르면 그 제품 줄만 봅니다</span></div><div class="my-tw"><table class="my-t my-tp"><thead><tr><th>제품</th><th>생산 횟수</th><th>배치</th><th>혼합성분평균</th><th>TS 평균</th><th>완제 BRIX</th><th>Brix 이탈</th><th>최근 생산</th></tr></thead><tbody>';
+ if(!P.length)h+='<tr><td colspan="8" class="none">기록이 없습니다</td></tr>';
+ P.forEach(function(o){h+='<tr onclick="yumMixY.pick(\''+E(o.p).replace(/'/g,"\\'")+'\')"><td class="pn">'+(o.why&&o.why.length||o.fz?'<button type="button" class="my-warn" title="눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mgp(\''+E(o.p).replace(/'/g,"\\'")+'\')">▲</button>':'')+E(o.p)+'</td><td>'+o.n+'</td><td>'+o.b+'</td><td>'+fx(o.Tm,2)+'</td><td>'+fx(o.TSm,2)+'</td><td>'+fx(o.BPm,2)+'</td><td class="'+(o.out?'bad':'')+'">'+(o.out||'')+'</td><td class="dt">'+o.last.slice(2).replace(/-/g,'.')+'</td></tr>'});
+ h+='<tr class="sum"><td>합계 · '+P.length+'개 제품</td><td>'+R.length+'</td><td></td><td>'+fx(avgOf(R,'T'),2)+'</td><td>'+fx(avgOf(R,'TS'),2)+'</td><td>'+fx(avgOf(R,'BP'),2)+'</td><td></td><td></td></tr></tbody></table></div></section>';return h}
 function listTable(R,G){var LIM=600,cut=R.length>LIM,L=cut?R.slice(-LIM):R;
  var mxB=Math.max.apply(null,L.map(function(r){return (r.lv||[]).length}).concat([10]));mxB=Math.min(15,Math.max(mxB,10));
- var h='<section class="my-s"><div class="my-sh"><h2>혼합수율 · '+E(G.lb)+'</h2><span>파랑 = 제품생산일보에서 자동 · 노랑 = 수정 · 회색 기울임 = 같은 품목 이전 기록 · 칸을 누르면 수정'+(cut?' · 최근 '+LIM+'줄만 표시 (CSV는 전체)':'')+'</span><div class="my-act"><button onclick="yumMixY.add()">＋ 행 추가</button></div></div><div class="my-tw"><table class="my-t"><thead><tr><th>일자</th><th>품명</th><th>규격(저)</th><th>규격(고)</th>';
+ var h='<section class="my-s"><div class="my-sh"><h2>혼합수율 · '+E(G.lb)+'</h2><span>파랑 = 제품생산작업일보에서 자동 · 노랑 = 수정 · 회색 기울임 = 이름이 비슷한 다른 품목 값 · ▲ = 값 없음 · 눌러서 병합 · 칸을 누르면 수정'+(cut?' · 최근 '+LIM+'줄만 표시 (CSV는 전체)':'')+'</span><div class="my-act"><button onclick="yumMixY.add()">＋ 행 추가</button></div></div><div class="my-tw"><table class="my-t"><thead><tr><th>일자</th><th>품명</th><th>규격(저)</th><th>규격(고)</th>';
  for(var i=1;i<=mxB;i++)h+='<th class="b">'+i+'</th>';
- h+='<th>혼합성분평균</th><th>기준탱크</th><th>탱크레벨평균</th><th>혼합액무게</th><th>계획 부피</th><th>계획 무게</th><th>계획대비</th><th>달성율</th><th></th></tr></thead><tbody>';
+ h+='<th>혼합성분평균</th><th>TS 평균</th><th>완제 BRIX</th><th></th></tr></thead><tbody>';
  var c=function(r,f,txt,extra){return '<td class="'+(extra||'')+(r['_h'+f]&&r._fz?' hv':'')+'" onclick="yumMixY.ed(\''+r.key+'\',\''+f+'\')">'+txt+'</td>'};
- var sumRow=function(lb,X){var A=agg(X);return '<tr class="sum"><td colspan="'+(4+mxB+3)+'">'+lb+'</td><td>'+fx(A.W)+'</td><td></td><td>'+fx(A.Y)+'</td><td>'+fx(A.W-A.Y)+'</td><td class="aa '+cls(A.AA)+'"><b>'+pc(A.AA)+'</b></td><td></td></tr>'};
- if(!L.length)h+='<tr><td colspan="'+(13+mxB)+'" class="none">'+(S.q?'「'+E(S.q)+'」 기록이 이 기간에 없습니다 — 기간을 「전체」로 바꿔 보세요':'이 기간에는 기록이 없습니다')+'</td></tr>';
+ var sumRow=function(lb,X){return '<tr class="sum"><td colspan="'+(4+mxB)+'">'+lb+'</td><td>'+fx(avgOf(X,'T'),3)+'</td><td>'+fx(avgOf(X,'TS'),3)+'</td><td>'+fx(avgOf(X,'BP'),3)+'</td><td></td></tr>'};
+ if(!L.length)h+='<tr><td colspan="'+(8+mxB)+'" class="none">'+(S.q?'「'+E(S.q)+'」 기록이 이 기간에 없습니다 — 기간을 「전체」로 바꿔 보세요':'이 기간에는 기록이 없습니다')+'</td></tr>';
  var multiWk=S.per!=='week'&&S.per!=='day',cw=null,wkRows=[];
  L.forEach(function(r){var mw=monday(r.d);if(multiWk&&cw&&mw!==cw){h+=sumRow(wkLabel(cw)+' 계',wkRows);wkRows=[]}cw=mw;wkRows.push(r);
   h+='<tr class="'+(r.auto||r.src==='auto'?'au':'')+(r.edited?' ed':'')+'"><td class="dt">'+(S.per==='all'||S.per==='range'?r.d.slice(2).replace(/-/g,'.'):(+r.d.slice(5,7))+'/'+(+r.d.slice(8)))+'('+'일월화수목금토'[dow(r.d)]+')</td>'+c(r,'p',(r._fz||(r.why&&r.why.length)?'<button type="button" class="my-warn" title="'+(r._fz?'이름이 비슷한 다른 품목 값으로 채움':'값이 없어 계산 못 함')+' — 눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mg(\''+r.key+'\')">▲</button>':'')+E(r.p)+(r.p0?' <small class="hg" title="원래 이름: '+E(r.p0)+'">병합</small>':'')+(r.h?' <small class="hg">'+r.h+'호기</small>':'')+(r.otherName?' <small class="hg" title="생산계획 · 엑셀 이름: '+E(r.otherName)+'">일보명</small>':'')+(r.merged?' <small class="hg" title="생산계획에서 합친 품목: '+E(r.merged.join(' / '))+'">'+r.merged.length+'개 합침</small>':'')+(r.split?' <i title="한 일지에 품목이 여러 개라 배치 수 순서대로 나눔 — 확인 필요">⚠</i>':''),'pn')+c(r,'lo',fx(r.lo,4))+c(r,'hi',fx(r.hi,4));
   for(var i=0;i<mxB;i++)h+=c(r,'lv'+i,r.lv&&r.lv[i]!=null?fx(r.lv[i],1):'','b');
-  h+=c(r,'T',fx(r.T,4),r.out?'bad':'')+c(r,'U',fx(r.U))+'<td>'+fx(r.V,2)+'</td><td>'+fx(r.W)+'</td>'+c(r,'X',fx(r.X,1))+c(r,'Y',fx(r.Y))+'<td class="'+(r.Z!=null&&r.Z<0?'neg':'')+'">'+fx(r.Z)+'</td><td class="aa '+cls(r.AA)+'"><b>'+pc(r.AA)+'</b></td><td class="x"><button title="이 줄 숨기기" onclick="event.stopPropagation();yumMixY.del(\''+r.key+'\')">×</button></td></tr>'});
+  h+=c(r,'T',fx(r.T,4),r.out?'bad':'')+c(r,'TS',fx(r.TS,3))+c(r,'BP',fx(r.BP,3))+'<td class="x"><button title="이 줄 숨기기" onclick="event.stopPropagation();yumMixY.del(\''+r.key+'\')">×</button></td></tr>'});
  if(multiWk&&wkRows.length)h+=sumRow(wkLabel(cw)+' 계',wkRows);
  if(L.length)h+=sumRow((S.q?'「'+E(S.q)+'」 ':'')+G.lb+' 합계',R);
  return h+'</tbody></table></div></section>'}
@@ -24580,15 +24576,15 @@ window.yumMixY={per:function(p){S.per=p;if(p==='range'&&!S.from){S.from=addD(tod
  det:function(){S.det=!S.det;keep();paint()},
  wk:function(k){S.per='week';this.mv(k===0?0:k/7)},
  ed:function(key,f){if(!allowed())return;var r=findRow(key);if(!r)return;var st=store();var cur=/^lv\d+$/.test(f)?(r.lv||[])[+f.slice(2)]:r[f];
-  var lb={p:'품명',lo:'규격(저)',hi:'규격(고)',T:'혼합성분평균(Brix)',U:'기준탱크(kg)',X:'계획 부피',Y:'계획 무게(kg)'}[f]||((+f.slice(2)+1)+'번 배치 탱크레벨(%)');
+  var lb={p:'품명',lo:'규격(저)',hi:'규격(고)',T:'혼합성분평균(Brix)',U:'기준탱크(kg)',X:'계획 부피',Y:'계획 무게(kg)',TS:'TS 평균(농도)',BP:'완제 BRIX'}[f]||((+f.slice(2)+1)+'번 배치 탱크레벨(%)');
   var v=prompt(lb+' — 비우면 지움',cur==null?'':cur);if(v==null)return;v=String(v).trim();
   var o=st.ov[key]=st.ov[key]||{};if(r.src==='add'){var a=st.add.find(function(x){return 'n'+(x.id)===key});if(a)o=a}
   if(/^lv\d+$/.test(f)){var L=(r.lv||[]).slice(),i=+f.slice(2);while(L.length<=i)L.push(null);L[i]=v===''?null:nv(v);while(L.length&&L[L.length-1]==null)L.pop();o.lv=L}
   else o[f]=f==='p'?v:(v===''?null:nv(v));o._u=new Date().toISOString();o._by=(me()||{}).name||'';persist()},
  add:function(){if(!allowed())return;var G=range(),t=today(),d=prompt('일자 (예: '+t+')',t>=G.from&&t<=G.to?t:G.from);if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return;var p=prompt('품명');if(!p)return;var h=histOf(p);store().add.push({id:Date.now().toString(36),d:d,p:p,lo:h.lo,hi:h.hi,U:h.U,X:h.X,Y:h.Y,lv:[],_u:new Date().toISOString(),_by:(me()||{}).name||''});persist()},
  del:function(key){if(!allowed())return;if(!confirm('이 줄을 숨길까요? (엑셀 원본은 그대로, 이 화면에서만 빠집니다)'))return;store().del[key]=new Date().toISOString();persist()},
- csv:function(){if(!allowed())return;var G=range(),R=rowsF(G.from,G.to),hd=['일자','품명','규격(저)','규격(고)'];for(var i=1;i<=15;i++)hd.push(i);hd=hd.concat(['혼합성분평균','기준탱크','탱크레벨평균','혼합액무게','계획 부피','계획 무게','계획대비','달성율']);
-  var L=[hd].concat(R.map(function(r){var a=[r.d,r.p,r.lo,r.hi];for(var i=0;i<15;i++)a.push((r.lv||[])[i]);return a.concat([r.T,r.U,r.V!=null?Math.round(r.V*100)/100:'',r.W!=null?Math.round(r.W):'',r.X,r.Y,r.Z!=null?Math.round(r.Z):'',r.AA!=null?Math.round(r.AA*10000)/10000:''])}));
+ csv:function(){if(!allowed())return;var G=range(),R=rowsF(G.from,G.to),hd=['일자','품명','규격(저)','규격(고)'];for(var i=1;i<=15;i++)hd.push(i);hd=hd.concat(['혼합성분평균','TS 평균','완제 BRIX']);
+  var L=[hd].concat(R.map(function(r){var a=[r.d,r.p,r.lo,r.hi];for(var i=0;i<15;i++)a.push((r.lv||[])[i]);return a.concat([r.T,r.TS,r.BP])}));
   var t='\ufeff'+L.map(function(a){return a.map(function(x){x=x==null?'':String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(',')}).join('\n');var b=new Blob([t],{type:'text/csv'}),el=document.createElement('a');el.href=URL.createObjectURL(b);el.download='혼합수율_'+G.from+'_'+G.to+(S.q?'_'+S.q:'')+'.csv';document.body.appendChild(el);el.click();setTimeout(function(){URL.revokeObjectURL(el.href);el.remove()},500)},
  mg:function(key){var r=findRow(key);if(r)this.mgp(r.p0||r.p,r)},
  mgp:function(from,r){if(!allowed())return;MGF=from;var cand={},td=today();Object.keys(hist()).forEach(function(k){var x=hist()[k];if(x&&x.p)cand[x.p]=1});try{byProd(rowsOf(addD(td,-400),td)).forEach(function(o){cand[o.p]=1})}catch(e){}
