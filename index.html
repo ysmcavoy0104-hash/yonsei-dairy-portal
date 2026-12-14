@@ -24577,7 +24577,7 @@ function rowsOf(from,to){var S=store(),R=[],byD={};
   calc(r);if(r.V==null&&r.T==null&&r.TS==null&&r.BP==null)return;  /* 배치 탱크레벨도 Brix도 없는 빈 줄은 보이지 않게 */
   /* 2026-11-30 혼합액 무게 · 계획 무게가 안 나오는 이유 */
   /* 2026-12-14 일지에서 TS(농도) · 완제 BRIX(제품 Brix)를 못 찾은 줄 */
-  r.why=[];if((r.src!=='xls'||r.auto)&&r.TS==null&&r.BP==null)r.why.push('TS · 완제 BRIX 없음 — 그날 제품생산작업일보(FRM-012) 배치 칸의 농도 · 제품 Brix가 비어 있거나, 일지 품목 이름이 달라 연결하지 못함');
+  r.why=[];if((r.src!=='xls'||r.auto)&&r.TS==null&&r.BP==null)r.why.push('분리유액 · 완제품 값 없음 — 그날 제품생산작업일보(FRM-012) 배치 칸의 농도 · 제품 Brix가 비어 있거나, 일지 품목 이름이 달라 연결하지 못함');
   R.push(r)})});
  return R}
 function calc(r){var L=(r.lv||[]).filter(function(v){return v!=null&&isFinite(v)});r.V=L.length?L.reduce(function(a,b){return a+b},0)/L.length:null;r.W=r.U!=null&&r.V!=null?r.U*r.V/100:null;r.Z=r.W!=null&&r.Y?r.W-r.Y:null;r.AA=r.W!=null&&r.Y?r.W/r.Y:null;r.out=r.T!=null&&((r.lo!=null&&r.T<r.lo)||(r.hi!=null&&r.T>r.hi));return r}
@@ -24618,7 +24618,7 @@ function view(){
  var G=range(),R=rowsF(G.from,G.to),td=today();
  var nOut=R.filter(function(r){return r.out}).length,nAuto=R.filter(function(r){return r.auto||r.src==='auto'}).length,nDone=R.filter(function(r){return r.W!=null}).length;
  var PER=[['day','오늘(일별)'],['week','주별'],['month','월별'],['range','기간 지정'],['all','전체']];
- var h='<div class="my"><div class="my-hd"><div><div class="my-eb">MIX YIELD · 부문장 · 최고관리자 전용</div><h1>혼합수율</h1><p>엑셀 혼합수율 기록(2021년 9월~)에 매일 자동으로 이어 씁니다 — 품목은 생산계획과 제품생산작업일보를 대조, 배치 칸은 B마다 적은 탱크레벨, 혼합성분평균은 B마다 적은 최종 Brix 평균, TS 평균은 B마다 적은 농도 평균, 완제 BRIX는 B마다 적은 제품 Brix 평균.</p></div></div>';
+ var h='<div class="my"><div class="my-hd"><div><div class="my-eb">MIX YIELD · 부문장 · 최고관리자 전용</div><h1>혼합수율</h1><p>엑셀 혼합수율 기록(2021년 9월~)에 매일 자동으로 이어 씁니다 — 품목은 생산계획과 제품생산작업일보를 대조, 배치 칸은 B마다 적은 탱크레벨, 혼합물 = B마다 적은 최종 Brix 평균, 분리유액 = B마다 적은 농도(TS) 평균, 완제품 = B마다 적은 제품 Brix 평균 (소수점 둘째 자리).</p></div></div>';
  /* 필터 줄 */
  h+='<div class="my-flt"><div class="my-seg">'+PER.map(function(x){return '<button class="'+(S.per===x[0]?'on':'')+'" onclick="yumMixY.per(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>'+
   '<div class="my-q"><input type="search" id="my-q" placeholder="제품 검색 (예: 뼈검은콩, 이롬)" value="'+E(S.q)+'" oninput="yumMixY.q(this.value)" list="my-pl">'+(S.q?'<button onclick="yumMixY.q(\'\',1)" title="검색 지우기">×</button>':'')+'</div>'+
@@ -24630,12 +24630,12 @@ function view(){
  /* 카드 */
  var card=function(lb,a,sub){return '<div class="my-c '+cls(a)+'"><small>'+lb+'</small><b>'+pc(a)+'</b><span>'+sub+'</span></div>'};
  var pl={day:'전날',week:'지난 주',month:'지난 달',range:'바로 앞 같은 길이',all:''}[S.per];
- h+='<div class="my-det on" style="cursor:default"><span>📊 선택 기간</span><em>TS 평균 <b>'+(avgOf(R,'TS')!=null?fx(avgOf(R,'TS'),2):'—')+'</b> · 완제 BRIX 평균 <b>'+(avgOf(R,'BP')!=null?fx(avgOf(R,'BP'),2):'—')+'</b> · 혼합성분평균 <b>'+(avgOf(R,'T')!=null?fx(avgOf(R,'T'),2):'—')+'</b>'+(nOut?' · Brix 규격 이탈 <b class="lo">'+nOut+'건</b>':'')+'</em></div>';
+ h+='<div class="my-det on" style="cursor:default"><span>📊 선택 기간</span><em>혼합물 <b>'+(avgOf(R,'T')!=null?fx(avgOf(R,'T'),2):'—')+'</b> · 분리유액 <b>'+(avgOf(R,'TS')!=null?fx(avgOf(R,'TS'),2):'—')+'</b> · 완제품 <b>'+(avgOf(R,'BP')!=null?fx(avgOf(R,'BP'),2):'—')+'</b>'+(nOut?' · Brix 규격 이탈 <b class="lo">'+nOut+'건</b>':'')+'</em></div>';
  var dl='<datalist id="my-pl">'+byProd(rowsOf(addD(td,-365),addD(td,14))).sort(function(a,b){return b.n-a.n}).slice(0,300).map(function(o){return '<option value="'+E(o.p)+'">'}).join('')+'</datalist>';
  if(S.mode==='prod')h+=prodTable(R,G);else h+=listTable(R,G);
  return h+dl+'</div>'}
 var WHY={};function prodTable(R,G){var P=byProd(R).sort(function(a,b){return b.n-a.n||(a.p<b.p?-1:1)});WHY={};P.forEach(function(o){WHY[o.k]=o});
- var h='<section class="my-s"><div class="my-sh"><h2>제품별 혼합수율 · '+E(G.lb)+'</h2><span>생산 횟수 많은 순 · 제품을 누르면 그 제품 줄만 봅니다</span></div><div class="my-tw"><table class="my-t my-tp"><thead><tr><th>제품</th><th>생산 횟수</th><th>배치</th><th>혼합성분평균</th><th>TS 평균</th><th>완제 BRIX</th><th>Brix 이탈</th><th>최근 생산</th></tr></thead><tbody>';
+ var h='<section class="my-s"><div class="my-sh"><h2>제품별 혼합수율 · '+E(G.lb)+'</h2><span>생산 횟수 많은 순 · 제품을 누르면 그 제품 줄만 봅니다</span></div><div class="my-tw"><table class="my-t my-tp"><thead><tr><th>제품</th><th>생산 횟수</th><th>배치</th><th>혼합물</th><th>분리유액</th><th>완제품</th><th>Brix 이탈</th><th>최근 생산</th></tr></thead><tbody>';
  if(!P.length)h+='<tr><td colspan="8" class="none">기록이 없습니다</td></tr>';
  P.forEach(function(o){h+='<tr onclick="yumMixY.pick(\''+E(o.p).replace(/'/g,"\\'")+'\')"><td class="pn">'+(o.why&&o.why.length||o.fz?'<button type="button" class="my-warn" title="눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mgp(\''+E(o.p).replace(/'/g,"\\'")+'\')">▲</button>':'')+E(o.p)+'</td><td>'+o.n+'</td><td>'+o.b+'</td><td>'+fx(o.Tm,2)+'</td><td>'+fx(o.TSm,2)+'</td><td>'+fx(o.BPm,2)+'</td><td class="'+(o.out?'bad':'')+'">'+(o.out||'')+'</td><td class="dt">'+o.last.slice(2).replace(/-/g,'.')+'</td></tr>'});
  h+='<tr class="sum"><td>합계 · '+P.length+'개 제품</td><td>'+R.length+'</td><td></td><td>'+fx(avgOf(R,'T'),2)+'</td><td>'+fx(avgOf(R,'TS'),2)+'</td><td>'+fx(avgOf(R,'BP'),2)+'</td><td></td><td></td></tr></tbody></table></div></section>';return h}
@@ -24643,15 +24643,15 @@ function listTable(R,G){var LIM=600,cut=R.length>LIM,L=cut?R.slice(-LIM):R;
  var mxB=Math.max.apply(null,L.map(function(r){return (r.lv||[]).length}).concat([10]));mxB=Math.min(15,Math.max(mxB,10));
  var h='<section class="my-s"><div class="my-sh"><h2>혼합수율 · '+E(G.lb)+'</h2><span>파랑 = 제품생산작업일보에서 자동 · 노랑 = 수정 · 회색 기울임 = 이름이 비슷한 다른 품목 값 · ▲ = 값 없음 · 눌러서 병합 · 칸을 누르면 수정'+(cut?' · 최근 '+LIM+'줄만 표시 (CSV는 전체)':'')+'</span><div class="my-act"><button onclick="yumMixY.add()">＋ 행 추가</button></div></div><div class="my-tw"><table class="my-t"><thead><tr><th>일자</th><th>품명</th><th>규격(저)</th><th>규격(고)</th>';
  for(var i=1;i<=mxB;i++)h+='<th class="b">'+i+'</th>';
- h+='<th>혼합성분평균</th><th>TS 평균</th><th>완제 BRIX</th><th></th></tr></thead><tbody>';
+ h+='<th>혼합물</th><th>분리유액</th><th>완제품</th><th></th></tr></thead><tbody>';
  var c=function(r,f,txt,extra){return '<td class="'+(extra||'')+(r['_h'+f]&&r._fz?' hv':'')+'" onclick="yumMixY.ed(\''+r.key+'\',\''+f+'\')">'+txt+'</td>'};
- var sumRow=function(lb,X){return '<tr class="sum"><td colspan="'+(4+mxB)+'">'+lb+'</td><td>'+fx(avgOf(X,'T'),3)+'</td><td>'+fx(avgOf(X,'TS'),3)+'</td><td>'+fx(avgOf(X,'BP'),3)+'</td><td></td></tr>'};
+ var sumRow=function(lb,X){return '<tr class="sum"><td colspan="'+(4+mxB)+'">'+lb+'</td><td>'+fx(avgOf(X,'T'),2)+'</td><td>'+fx(avgOf(X,'TS'),2)+'</td><td>'+fx(avgOf(X,'BP'),2)+'</td><td></td></tr>'};
  if(!L.length)h+='<tr><td colspan="'+(8+mxB)+'" class="none">'+(S.q?'「'+E(S.q)+'」 기록이 이 기간에 없습니다 — 기간을 「전체」로 바꿔 보세요':'이 기간에는 기록이 없습니다')+'</td></tr>';
  var multiWk=S.per!=='week'&&S.per!=='day',cw=null,wkRows=[];
  L.forEach(function(r){var mw=monday(r.d);if(multiWk&&cw&&mw!==cw){h+=sumRow(wkLabel(cw)+' 계',wkRows);wkRows=[]}cw=mw;wkRows.push(r);
-  h+='<tr class="'+(r.auto||r.src==='auto'?'au':'')+(r.edited?' ed':'')+'"><td class="dt">'+(S.per==='all'||S.per==='range'?r.d.slice(2).replace(/-/g,'.'):(+r.d.slice(5,7))+'/'+(+r.d.slice(8)))+'('+'일월화수목금토'[dow(r.d)]+')</td>'+c(r,'p',(r._fz||(r.why&&r.why.length)?'<button type="button" class="my-warn" title="'+(r._fz?'이름이 비슷한 다른 품목 값으로 채움':'값이 없어 계산 못 함')+' — 눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mg(\''+r.key+'\')">▲</button>':'')+E(r.p)+(r.p0?' <small class="hg" title="원래 이름: '+E(r.p0)+'">병합</small>':'')+(r.h?' <small class="hg">'+r.h+'호기</small>':'')+(r.otherName?' <small class="hg" title="생산계획 · 엑셀 이름: '+E(r.otherName)+'">일보명</small>':'')+(r.merged?' <small class="hg" title="생산계획에서 합친 품목: '+E(r.merged.join(' / '))+'">'+r.merged.length+'개 합침</small>':'')+(r.split?' <i title="한 일지에 품목이 여러 개라 배치 수 순서대로 나눔 — 확인 필요">⚠</i>':''),'pn')+c(r,'lo',fx(r.lo,4))+c(r,'hi',fx(r.hi,4));
+  h+='<tr class="'+(r.auto||r.src==='auto'?'au':'')+(r.edited?' ed':'')+'"><td class="dt">'+(S.per==='all'||S.per==='range'?r.d.slice(2).replace(/-/g,'.'):(+r.d.slice(5,7))+'/'+(+r.d.slice(8)))+'('+'일월화수목금토'[dow(r.d)]+')</td>'+c(r,'p',(r._fz||(r.why&&r.why.length)?'<button type="button" class="my-warn" title="'+(r._fz?'이름이 비슷한 다른 품목 값으로 채움':'값이 없어 계산 못 함')+' — 눌러서 같은 품목과 병합" onclick="event.stopPropagation();yumMixY.mg(\''+r.key+'\')">▲</button>':'')+E(r.p)+(r.p0?' <small class="hg" title="원래 이름: '+E(r.p0)+'">병합</small>':'')+(r.h?' <small class="hg">'+r.h+'호기</small>':'')+(r.otherName?' <small class="hg" title="생산계획 · 엑셀 이름: '+E(r.otherName)+'">일보명</small>':'')+(r.merged?' <small class="hg" title="생산계획에서 합친 품목: '+E(r.merged.join(' / '))+'">'+r.merged.length+'개 합침</small>':'')+(r.split?' <i title="한 일지에 품목이 여러 개라 배치 수 순서대로 나눔 — 확인 필요">⚠</i>':''),'pn')+c(r,'lo',fx(r.lo,2))+c(r,'hi',fx(r.hi,2));
   for(var i=0;i<mxB;i++)h+=c(r,'lv'+i,r.lv&&r.lv[i]!=null?fx(r.lv[i],1):'','b');
-  h+=c(r,'T',fx(r.T,4),r.out?'bad':'')+c(r,'TS',fx(r.TS,3))+c(r,'BP',fx(r.BP,3))+'<td class="x"><button title="이 줄 숨기기" onclick="event.stopPropagation();yumMixY.del(\''+r.key+'\')">×</button></td></tr>'});
+  h+=c(r,'T',fx(r.T,2),r.out?'bad':'')+c(r,'TS',fx(r.TS,2))+c(r,'BP',fx(r.BP,2))+'<td class="x"><button title="이 줄 숨기기" onclick="event.stopPropagation();yumMixY.del(\''+r.key+'\')">×</button></td></tr>'});
  if(multiWk&&wkRows.length)h+=sumRow(wkLabel(cw)+' 계',wkRows);
  if(L.length)h+=sumRow((S.q?'「'+E(S.q)+'」 ':'')+G.lb+' 합계',R);
  return h+'</tbody></table></div></section>'}
@@ -24676,14 +24676,14 @@ window.yumMixY={per:function(p){S.per=p;if(p==='range'&&!S.from){S.from=addD(tod
  det:function(){S.det=!S.det;keep();paint()},
  wk:function(k){S.per='week';this.mv(k===0?0:k/7)},
  ed:function(key,f){if(!allowed())return;var r=findRow(key);if(!r)return;var st=store();var cur=/^lv\d+$/.test(f)?(r.lv||[])[+f.slice(2)]:r[f];
-  var lb={p:'품명',lo:'규격(저)',hi:'규격(고)',T:'혼합성분평균(Brix)',U:'기준탱크(kg)',X:'계획 부피',Y:'계획 무게(kg)',TS:'TS 평균(농도)',BP:'완제 BRIX'}[f]||((+f.slice(2)+1)+'번 배치 탱크레벨(%)');
+  var lb={p:'품명',lo:'규격(저)',hi:'규격(고)',T:'혼합물(최종 Brix 평균)',U:'기준탱크(kg)',X:'계획 부피',Y:'계획 무게(kg)',TS:'분리유액(농도 평균)',BP:'완제품(제품 Brix 평균)'}[f]||((+f.slice(2)+1)+'번 배치 탱크레벨(%)');
   var v=prompt(lb+' — 비우면 지움',cur==null?'':cur);if(v==null)return;v=String(v).trim();
   var o=st.ov[key]=st.ov[key]||{};if(r.src==='add'){var a=st.add.find(function(x){return 'n'+(x.id)===key});if(a)o=a}
   if(/^lv\d+$/.test(f)){var L=(r.lv||[]).slice(),i=+f.slice(2);while(L.length<=i)L.push(null);L[i]=v===''?null:nv(v);while(L.length&&L[L.length-1]==null)L.pop();o.lv=L}
   else o[f]=f==='p'?v:(v===''?null:nv(v));o._u=new Date().toISOString();o._by=(me()||{}).name||'';persist()},
  add:function(){if(!allowed())return;var G=range(),t=today(),d=prompt('일자 (예: '+t+')',t>=G.from&&t<=G.to?t:G.from);if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return;var p=prompt('품명');if(!p)return;var h=histOf(p);store().add.push({id:Date.now().toString(36),d:d,p:p,lo:h.lo,hi:h.hi,U:h.U,X:h.X,Y:h.Y,lv:[],_u:new Date().toISOString(),_by:(me()||{}).name||''});persist()},
  del:function(key){if(!allowed())return;if(!confirm('이 줄을 숨길까요? (엑셀 원본은 그대로, 이 화면에서만 빠집니다)'))return;store().del[key]=new Date().toISOString();persist()},
- csv:function(){if(!allowed())return;var G=range(),R=rowsF(G.from,G.to),hd=['일자','품명','규격(저)','규격(고)'];for(var i=1;i<=15;i++)hd.push(i);hd=hd.concat(['혼합성분평균','TS 평균','완제 BRIX']);
+ csv:function(){if(!allowed())return;var G=range(),R=rowsF(G.from,G.to),hd=['일자','품명','규격(저)','규격(고)'];for(var i=1;i<=15;i++)hd.push(i);hd=hd.concat(['혼합물','분리유액','완제품']);
   var L=[hd].concat(R.map(function(r){var a=[r.d,r.p,r.lo,r.hi];for(var i=0;i<15;i++)a.push((r.lv||[])[i]);return a.concat([r.T,r.TS,r.BP])}));
   var t='\ufeff'+L.map(function(a){return a.map(function(x){x=x==null?'':String(x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(',')}).join('\n');var b=new Blob([t],{type:'text/csv'}),el=document.createElement('a');el.href=URL.createObjectURL(b);el.download='혼합수율_'+G.from+'_'+G.to+(S.q?'_'+S.q:'')+'.csv';document.body.appendChild(el);el.click();setTimeout(function(){URL.revokeObjectURL(el.href);el.remove()},500)},
  mg:function(key){var r=findRow(key);if(r)this.mgp(r.p0||r.p,r)},
@@ -26788,6 +26788,8 @@ var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'�
 var LOG=[
  {d:'12.15',v:'v.15',tag:'dash',t:'팀별 대시보드 상태판 방식 · OEE 산출 기준서 · 업데이트 내역',by:'부문',ds:'착즙 · 배합 · 멸균 · 포장 대시보드',
   li:['맨 위에 「지금 조치가 필요한 것 N건」 표시','지표 칸: 정상은 회색, 주의는 노랑, 위험은 빨강','오른쪽에 「조치 필요」 목록 · 정지 손실 TOP','OEE 화면에 「산출 기준서」 버튼 (A4 인쇄)','접속할 때마다 뜨던 11월 근무표 안내 알림 정리'],imp:'숫자 영향 · 없음 (보이는 방식만 바뀜)'},
+ {d:'12.15',v:'v.15',tag:'mix',t:'혼합수율 이름 간단히 · 소수점 둘째 자리',by:'부문',ds:'',
+  li:['혼합성분평균 → 혼합물, TS 평균 → 분리유액, 완제 BRIX → 완제품','숫자는 모두 소수점 둘째 자리까지','칸 폭을 줄이고 글씨를 키움'],imp:'숫자 영향 · 없음 (표시 자릿수만 바뀜)'},
  {d:'12.14',v:'v.14-3',tag:'oee',t:'멸균팀 OEE 산출 기준(26.12.14) 반영',by:'멸균팀',ds:'손실 구성표도 월 합계로 계산',
   li:['멸균 · CIP는 호기별 기준시간까지 계획, 넘은 만큼만 손실','중간 CIP 이유가 포장 · 배합 등이면 해당 대기 코드로','같은 호기 · 같은 달이면 설비 카드와 손실 구성표가 같은 OEE'],imp:'숫자 영향 · 11월 멸균 평균 OEE 56.0% → 75.1% (기준 변경 · 실제 변화 아님)',big:1},
  {d:'12.14',v:'v.14-2',tag:'oee',t:'OEE 통합 현황 첫 화면 · 시간 폭포 · 호기 선택',by:'상온포장팀 함진식',ds:'OEE 화면 변경 요청서 1~11번',
@@ -26817,5 +26819,15 @@ window.yumChangelog={view:view,log:LOG,ver:VER};
 })();
 </script>
 
+<style id="yum-1215-my">
+/* 2026-12-15 혼합수율 표: 칸 줄이고 글씨 키움 */
+.my-t{font-size:14px!important;min-width:0!important}
+.my-t th{font-size:13px!important;padding:8px 6px!important}
+.my-t td{padding:7px 8px!important}
+.my-t th.b,.my-t td.b{width:38px;min-width:38px;padding:7px 2px!important;font-size:13px}
+.my-t td.pn{white-space:normal!important;min-width:150px}
+.my-tp{min-width:0!important}
+@media(max-width:1100px){.my-t{min-width:980px!important}}
+</style>
 </body>
 </html>
