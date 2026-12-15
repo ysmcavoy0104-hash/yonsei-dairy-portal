@@ -18941,6 +18941,10 @@ function render(D){
  /* 2026-12-15 받는 배합 호기를 아직 몰라도 같은 제품을 만드는 배합 호기가 있으면 그 호기 색 (착즙 초록 · 배합 분홍처럼 갈리던 것) */
  var pcol=function(pr){if(!pr)return null;var bh=null,bs=0;M.forEach(function(m){if(!m||!m.prod)return;var q=same(pr,m.prod)?3:sim(pr,m.prod);if(q>=0.45&&q>bs){bs=q;bh=m.h}});return bh&&COL[bh]?COL[bh]:null};
  var wcol=function(wi){var c=null;(WJ[wi]||[]).some(function(pp){c=pcol(pp);return !!c});return c};
+ /* 2026-12-15 받는 배합 호기를 일지로 못 정한 WT도 같은 제품을 만드는 배합 호기와 이음 (빈쿠커→WT 초록 · WT→배합 흰색으로 갈리던 것) */
+ WN.forEach(function(w,wi){if(wU[wi]||wi===dX0||!w.on)return;var bm=-1,bs=0;(WJ[wi]||[]).forEach(function(pp){M.forEach(function(m,mi){if(mU[mi]||!m||!m.prod)return;var q=same(pp,m.prod)?3:sim(pp,m.prod);if(q>=0.45&&q>bs){bs=q;bm=mi}})});if(bm>=0){wm.push([wi,bm]);wU[wi]=1;mU[bm]=1}});
+ /* 공용 배관은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞에 점선이 생기던 것) */
+ var busOK=function(mi){var m=M[mi];if(!m||!m.prod)return false;return WN.some(function(w,wi){return !wU[wi]&&wi!==dX0&&w.on&&(WJ[wi]||[]).some(function(pp){return same(pp,m.prod)||sim(pp,m.prod)>=0.45})})};
  /* 빈쿠커 → WT 선도 그 WT가 보내는 배합 호기 색으로 (한 호기로만 갈 때) */
  /* 빈쿠커 → WT 선: 빈쿠커가 지금 가동 중이거나, 오늘 가동했고 그 WT가 보내는 배합 호기가 지금 진행(혼합 · 이송) 중이면 흐름 */
  /* 흐르는 선은 마지막에 그려서 다른 선 위로 */
@@ -18952,9 +18956,9 @@ function render(D){
  var hdrRun=WN.some(function(w,i){return !wU[i]&&w.run&&i!==dX0});
  
  /* 공용 배관도 흐르게: 짝 없이 가동 중인 WT ↔ 받는 배합 호기 사이 세로 구간 */
- if(hdrRun){var ys2=[];WN.forEach(function(w,i){if(!wU[i]&&w.run&&i!==dX0)ys2.push(Y.w[i]+NH/2)});M.forEach(function(m,i){if(!mU[i]&&m.soy&&(m.run||m.mv))ys2.push(Y.m[i]+NH/2)});
+ if(hdrRun){var ys2=[];WN.forEach(function(w,i){if(!wU[i]&&w.run&&i!==dX0)ys2.push(Y.w[i]+NH/2)});M.forEach(function(m,i){if(!mU[i]&&m.soy&&(m.run||m.mv)&&busOK(i))ys2.push(Y.m[i]+NH/2)});
   if(ys2.length>1){var y0=Math.min.apply(null,ys2),y9=Math.max.apply(null,ys2);links+=link('M'+busX+' '+y0+' V'+y9,SOY,'flow',null)}}
- M.forEach(function(m,i){var y=Y.m[i]+NH/2;if(mU[i])return;if(hdrRun&&m.soy&&(m.run||m.mv))links+=link('M'+busX+' '+y+' H'+gapR,SOY,'flow',null)+vlv(busX+18,y,true,SOY);});
+ M.forEach(function(m,i){var y=Y.m[i]+NH/2;if(mU[i])return;if(hdrRun&&m.soy&&(m.run||m.mv)&&busOK(i))links+=link('M'+busX+' '+y+' H'+gapR,SOY,'flow',null)+vlv(busX+18,y,true,SOY);});
  wm.forEach(function(q,k){var w=WN[q[0]],F0=J.filter(function(j){return j.wt===w.wk&&j.on}),fin0=F0.length&&F0.every(function(j){return j.fstat&&j.fstat!=='run'}),fl=w.run||(w.on&&(M[q[1]].mv||(M[q[1]].run&&!fin0))),x=laneX(k),dy=nP>1?5:0,ya=Y.w[q[0]]+NH/2-dy,yb=Y.m[q[1]]+NH/2+dy,d='M'+gapL+' '+ya+' H'+x+' V'+yb+' H'+gapR;
   var c=COL[M[q[1]].h]||SOY;if(fl)links+='<path d="'+d+'" fill="none" stroke="#0E1714" stroke-width="9" stroke-linejoin="round"/>'+link(d,c,fl?'flow':'on',M[q[1]].h,x,(ya+yb)/2)+vlv(gapL+14,ya,true,c)+vlv(gapR-14,yb,true,c)});
  /* 선이 흐르는 착즙 구간은 노드도 가동 중으로 (테두리 · 오른쪽 위 불) */
@@ -26022,7 +26026,7 @@ setTimeout(dropKwak70,12000);setInterval(dropKwak70,60000);
 /* 2026-12-11 포장 근무일보: 퇴사자(김시은) 줄 없애기 — 양식 기본 이름 칸과 이미 쓴 일지 모두
    · 그 사람 줄을 지우고 아래 줄(직급 · 이름 · 시간)을 한 칸씩 올려 빈칸 없이 · 결재 상태와 서명은 그대로
    · 포장1팀(FRM-068) · 업무지원팀(FRM-067) · 포장2팀(FRM-069) 근무일보에서 이름으로 찾음 */
-var GONE6X=['김시은'],GC6X={'FRM-067':'m67','FRM-068':'m68','FRM-069':'m69'};
+var GONE6X=['김시은','안수현'],GC6X={'FRM-066':'m66','FRM-067':'m67','FRM-068':'m68','FRM-069':'m69'};   /* 2026-12-15 가공1팀(FRM-066) 안수현 퇴사 */
 function isGone(v){v=String(v==null?'':v).replace(/\s/g,'');return !!v&&GONE6X.indexOf(v)>=0}
 function dropGoneTpl(){try{(DB.data.forms||[]).forEach(function(f){var p=f&&GC6X[f.code];if(!p||!f.wtpl)return;var cells={},re=new RegExp('^'+p+'_(rk|nm)(\\d+)$'),mx=0;
   (function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==='object'){var m=re.exec(x.k||'');if(m){cells[x.k]=x;mx=Math.max(mx,+m[2])}for(var k in x)if(x[k]&&typeof x[k]==='object')w(x[k])}})(f.wtpl);
@@ -26924,7 +26928,8 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
- {d:'12.15',v:'v.15-9',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍)'},
+ {d:'12.15',v:'v.15-9',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍) · 그런 WT는 그 배합 호기와 바로 이어 빈쿠커→WT→배합 점선이 한 색 · 공용 배관 점선은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞 점선 없앰)'},
+ {d:'12.15',v:'v.15-10',tag:'doc',t:'가공1팀 근무일보 · 안수현 줄 없앰',by:'부문',ds:'퇴사 · 양식 기본 이름과 이미 쓴 일지 모두, 아래 줄을 올려 빈칸 없이 (김시은과 같은 방식)'},
  {d:'12.15',v:'v.15-8',tag:'oee',t:'겹친 정지 시간은 한 번만 계산 · 제목 「포장기 OEE」',by:'부문',ds:'P 100% 초과 원인 정리 · 포털 기계 정지 현황(FRM-064) · 생산작업일보 정지 칸에도 같은 계산 적용 (12/7 A호기 11:25~11:56 세 줄 → 31분) · 생산 시작 전에 적힌 정지는 SIP · 준비 시간에 들어 있어 뺌 (12/5 E호기 07:15 팩 터짐) · 겹친 줄은 뒤 줄 시각을 앞 정지 끝으로 옮겨 표시, 「겹침」은 정리 못 한 것만',
   li:['같은 정지가 두 번 이상 적힌 줄(예: A호기 12/5 선물포장기 트러블 2~4번 중복)은 한 번만','긴 정지 안에 들어간 짧은 정지(예: B호기 12/5 19:31~22:35 고장 안의 20:06~20:24)는 겹친 분을 빼고 계산','정지 내역에는 「겹침」 표시와 뺀 분을 그대로 보여 줌','호기 카드의 「10분 이상 ⑤ 입력 N건」 표시는 뺌 (기계 정지 현황 입력 안내는 그대로)','제목 「포장기 OEE」'],imp:'숫자 영향 · A호기 12/5 OEE 87.9% → 91.0% (P 103.6% → 99.3%) · B호기 12/5 69.0% → 70.4% (P 102.1% → 99.1%) · P가 100%를 넘지 않던 날은 A · P만 나뉘고 OEE는 같음'},
  {d:'12.15',v:'v.15-7',tag:'oee',t:'포장기 OEE 화면 배치 v3 (요청서 12/14)',by:'상온포장팀 함진식',ds:'아래 줄 배치 · 그래프 기간',
