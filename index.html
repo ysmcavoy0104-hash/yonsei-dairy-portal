@@ -22637,12 +22637,14 @@ function p5hos(D){var L=p3pack(D),P0=p4prev(D,'pack'),h=ST.p4h||'',FL=p5flags(D)
   var o0=P0.filter(function(x){return x.id==='P'+k})[0],d=o0&&o0.O!=null?(o.O-o0.O)*100:null,nm=p5name(D,k)||'제품명 없음',qw=p5qWhy(o);
   return '<button class="p5-ho'+(h===k?' sel':'')+'" type="button" data-p4h="'+k+'" aria-pressed="'+(h===k)+'"><div class="n"><span>'+k+'호기</span>'+(d==null?'':'<small class="'+(d>=0?'up':'dn')+'">'+(d>=0?'+':'')+d.toFixed(1)+'</small>')+'</div><div class="v" style="color:'+p5col(o.O)+'">'+pc(o.O)+'</div><i><s style="width:'+Math.min(100,o.O*100).toFixed(1)+'%;background:'+p5col(o.O)+'"></s></i><div class="p" title="'+E(nm)+'">'+E(nm)+'</div><div class="mini">'+[['A',o.A],['P',o.P],['Q',o.qAssumed?null:o.Q]].map(function(x){return '<div'+(x[0]==='Q'&&qw?' title="Q 대기 이유: '+E(qw)+'"':'')+'><span>'+x[0]+'</span><u><s style="width:'+(x[1]==null?0:Math.min(100,x[1]*100)).toFixed(1)+'%"></s></u><em>'+(x[1]==null?'대기':pc(x[1]))+'</em></div>'}).join('')+'</div>'+(qw?'<div class="qw">Q 대기 · '+E(qw)+'</div>':'')+xw+'</button>'}).join('')+'</div></section>'}
 /* 2026-12-14 요청서 v3 — 추이 = 호기별 작은 그래프 6개 · 기간 = 보기(일별 · 주별 · 월별)를 따름 */
-function p5span(D){var a=ST.rng==='week'?wkF(D):D.slice(0,8)+'01',L=[],d=a;while(d<=D&&L.length<40){L.push(d);d=addD(d,1)}return L}
+/* 2026-12-15 그래프 가로축은 그 달(주별은 그 주) 전체 · 자료는 오늘까지 */
+function p5span(D){var a=ST.rng==='week'?wkF(D):D.slice(0,8)+'01',z=ST.rng==='week'?addD(a,6):(function(){var y=+D.slice(0,4),m=+D.slice(5,7);return D.slice(0,8)+('0'+new Date(Date.UTC(y,m,0)).getUTCDate()).slice(-2)})(),L=[],d=a;while(d<=z&&L.length<40){L.push(d);d=addD(d,1)}return L}
+function p5today(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10)}
 function p5wkN(D){var f=wkF(D);if(f.slice(0,7)!==D.slice(0,7))return 1;return Math.floor((+f.slice(8)-1)/7)+(+f.slice(8)>1?2:1)}
-function p5plab(D,lng){var a=p5span(D)[0],r=md(a)+(a<D?'~'+md(D):'');return lng?'OEE 추이 · 호기별 ('+r+')':'추이 '+r}
+function p5plab(D,lng){var S=p5span(D),a=S[0],z=S[S.length-1],r=md(a)+(a<z?'~'+md(z):'');return lng?'OEE 추이 · 호기별 ('+r+')':'추이 '+r}
 function p5trend(D){var h=ST.p4h||'',days=p5span(D),n=days.length,one=ST.rng!=='week'&&ST.rng!=='month',SER={},UP={},DN={},OB={},EV=[];
  P3H.forEach(function(k){SER[k]=[];UP[k]=[];DN[k]=[]});
- days.forEach(function(d){var L=[];try{L=eqDay0(d).filter(function(o){return o.team==='pack'})}catch(e){}var by={};L.forEach(function(o){by[o.id.slice(1)]=o});
+ days.forEach(function(d){var L=[];if(d<=p5today()||d<=D)try{L=eqDay0(d).filter(function(o){return o.team==='pack'})}catch(e){}var by={};L.forEach(function(o){by[o.id.slice(1)]=o});
   P3H.forEach(function(k){var o=by[k],u=0,w=0;if(o){var sh=o.pk&&o.pk.sl&&o.pk.sl.h;p3L(o).forEach(function(x){var kk=p4key(x);if(kk==='상류(유액) 대기'){u+=+x.m||0;EV.push({d:d,h:k,x:x,sh:sh,k:7})}else if(kk==='하류 대기'){w+=+x.m||0;EV.push({d:d,h:k,x:x,sh:sh,k:9})}});if(d===D)OB[k]=o}
    SER[k].push(o&&o.O!=null?o.O:null);UP[k].push(Math.round(u));DN[k].push(Math.round(w))})});
  var W=360,Hh=128,l=26,r=8,t=8,lb=78,y=function(v){return t+(1-Math.max(.5,Math.min(1,v)))/.5*(lb-t)},X=function(i){return n<2?(l+W-r)/2:l+i*(W-l-r)/(n-1)},bw=Math.max(3,Math.min(18,(W-l-r)/Math.max(n,1)-3)),b0=Hh-16,mx=150;
@@ -26937,7 +26939,7 @@ var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'�
 var LOG=[
  {d:'12.15',v:'v.15-9',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍) · 그런 WT는 그 배합 호기와 바로 이어 빈쿠커→WT→배합 점선이 한 색 · 공용 배관 점선은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞 점선 없앰)'},
  {d:'12.15',v:'v.15-12',tag:'ap',t:'결재함 「하나로 합치기」 · 날짜 칸 확인',by:'함진식',ds:'저장한 날과 일지 날짜가 2일 이상 차이 나는 일지에 「⚠ 일지 날짜 12/3 · 저장 12/14 — 날짜 칸 확인」 · 그런 묶음은 「하나로 합치기」 대신 「열어서 날짜 고치기」와 「그래도 합치기」(한 번 더 확인) · 결재 올릴 때 경고창과 일지 위 안내에도 같은 문구'},
- {d:'12.15',v:'v.15-13',tag:'oee',t:'포장기 OEE 아래 줄 세 칸 (1 : 1 : 1.5)',by:'함진식',ds:'손실 비교 | 정지 · 대기 내역 | 호기별 작은 그래프 6개 · 1400px 이하는 두 칸 + 그래프 아래 한 줄 · 정지 · 대기 내역은 시작 시각 순 (00:00~07:29 시작은 그날 뒤쪽, 구분 칩 순서는 그대로)'},
+ {d:'12.15',v:'v.15-14',tag:'oee',t:'OEE 추이 그래프 · 그 달 전체',x:'그래프 가로축을 그 달 1일~말일(주별은 월~일)로 고정. 자료는 오늘까지만, 남은 날은 빈칸'},{d:'12.15',v:'v.15-13',tag:'oee',t:'포장기 OEE 아래 줄 세 칸 (1 : 1 : 1.5)',by:'함진식',ds:'손실 비교 | 정지 · 대기 내역 | 호기별 작은 그래프 6개 · 1400px 이하는 두 칸 + 그래프 아래 한 줄 · 정지 · 대기 내역은 시작 시각 순 (00:00~07:29 시작은 그날 뒤쪽, 구분 칩 순서는 그대로)'},
  {d:'12.15',v:'v.15-11',tag:'mix',t:'혼합수율 · 「N월 N주차 계」 줄 없앰',by:'부문',ds:'월별 · 기간 보기 표 사이에 끼던 주별 소계 줄을 뺌 (맨 아래 합계는 그대로) · 생산 현황: 제품이 안 맞는 WT와 먼저 짝지어진 배합 호기는 제품이 맞는 WT로 다시 이음'},
  {d:'12.15',v:'v.15-10',tag:'doc',t:'가공1팀 근무일보 · 안수현 줄 없앰',by:'부문',ds:'퇴사 · 양식 기본 이름과 이미 쓴 일지 모두, 아래 줄을 올려 빈칸 없이 (김시은과 같은 방식)'},
  {d:'12.15',v:'v.15-8',tag:'oee',t:'겹친 정지 시간은 한 번만 계산 · 제목 「포장기 OEE」',by:'부문',ds:'P 100% 초과 원인 정리 · 포털 기계 정지 현황(FRM-064) · 생산작업일보 정지 칸에도 같은 계산 적용 (12/7 A호기 11:25~11:56 세 줄 → 31분) · 생산 시작 전에 적힌 정지는 SIP · 준비 시간에 들어 있어 뺌 (12/5 E호기 07:15 팩 터짐) · 겹친 줄은 뒤 줄 시각을 앞 정지 끝으로 옮겨 표시, 「겹침」은 정리 못 한 것만',
