@@ -22716,7 +22716,7 @@ function p5sum(D){var h=ST.p4h||'',L=p4L(D),S=p3sum(L),P0=p4prev(D,'pack').filte
 function p5ws(op,ld,run){var mg=Math.max(0,op-ld),st=Math.max(0,ld-run);
  var seg=[['가동',run,'#1D4E89'],['계획정지',mg,'#94A3B8'],['정지손실',st,'#F97316']],sm={};
  var fit=function(x){return x/op*300>=String(p5h(x)).length*7+16};
- var bar=seg.map(function(g){var w=g[1]/op*100;if(w<0.2)return '';var f=fit(g[1]);if(!f)sm[g[0]]=1;return '<span style="width:'+w.toFixed(2)+'%;background:'+g[2]+'" title="'+g[0]+' '+p5h(g[1])+'h">'+(f?p5h(g[1])+'h':'')+'</span>'}).join('');
+ var bar=seg.map(function(g){var w=g[1]/op*100;if(w<0.2)return '';var f=fit(g[1]);return '<span style="width:'+w.toFixed(2)+'%;background:'+g[2]+(f?'':';flex:0 0 auto;min-width:'+(String(p5h(g[1])).length*7+14)+'px')+'" title="'+g[0]+' '+p5h(g[1])+'h">'+p5h(g[1])+'h</span>'}).join('');
  var num=function(n,x){return '<span><small>'+n+'</small><b>'+p5h(x)+'h</b></span>'};
  return '<div class="p5-t3">'+num('조업',op)+'<i>→</i>'+num('부하',ld)+'<i>→</i>'+num('가동',run)+'</div>'+
   '<div class="p5-bar">'+bar+'</div>'+
