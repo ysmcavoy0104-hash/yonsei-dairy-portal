@@ -24409,6 +24409,7 @@ function day(x,k,ds){var e=(BK().d[ds]||{})[k]||{},s=seedOf(k,ds)||{},a=auto(x,k
  else{r.n=null;r.H=null}
  /* 2026-12-17 포장팀 팀장: 근무일보에 안 적지만 보고방 엑셀에는 평일(월~금)마다 1명 · 8시간이 들어감 → 근무일보 자동 값에 더함 (그날 직접 적으면 그 값이 우선) */
  if(r.auto&&PKLEAD[k]&&ds<=today()){var wd=new Date(ds+'T00:00:00').getDay();if(wd>=1&&wd<=5){r.H+=PKLEAD[k];r.n=(r.n||0)+1;r.lead=1;src='근무일보+팀장'}}
+ var hf=(PK_HFIX[ds]||{})[k];if(hf&&!(e.H!=null&&e.H!=='')){r.H=hf.H;r.n=hf.n;r.lead=0;r.auto=0;src='보고방 엑셀'}
  if(e.n!=null&&e.n!=='')r.n=+e.n;
  r.nwH=v.nw!=null?v.nw*8+(v.nwot||0):(a&&r.auto?a.nwh:null);r.H2=r.H!=null&&r.nwH!=null?r.H-r.nwH:null;r.src=src;return r}
 function prodOf(ds){var P=(BK().d[ds]||{}).P;if(P&&P.prod!=null&&P.prod!=='')return {v:+P.prod,src:'입력'};var s=(SEED.d2||{})[ds];if(s&&s.prod!=null&&(s.off!=null||s.prod))return {v:s.prod,src:'엑셀'};
@@ -24417,6 +24418,8 @@ function prodOf(ds){var P=(BK().d[ds]||{}).P;if(P&&P.prod!=null&&P.prod!=='')ret
 function pkProd(ds){var P=(BK().d[ds]||{}).PQ;if(P&&P.qty!=null&&P.qty!=='')return {v:+P.qty,src:'입력'};if(PK_FIX[ds])return {v:PK_FIX[ds],src:'실적마감'};var z=(PKS.p1||{})[ds]||(PKS.p2||{})[ds]||(PKS.pt||{})[ds];if(z&&z.q!=null)return {v:z.q,src:'엑셀'};
  if(ds>today())return {v:null,src:''};try{var D=window.yumPkDaily?yumPkDaily(ds):null;if(D){var t=0,g=false;Object.keys(D).forEach(function(h){var q=+String((D[h]||{}).qty||'').replace(/,/g,'');if(q>0){t+=q;g=true}});if(g)return {v:t,src:'포장팀 포털'}}}catch(e){}return {v:null,src:''}}
 /* 2026-12-17 포장팀 포털에 빠진 11월 생산수량 — 호기별 11월 실적마감 시트(A·B·D·E·F호기 합계) */
+/* 2026-12-17 근무일보 날짜가 밀리거나 빠진 날 — 보고방 엑셀(11월 3주차 실 인시생산성) 값 */
+var PK_HFIX={'2026-11-17':{'포장1팀':{H:167,n:20},'포장2팀':{H:118.5,n:14}},'2026-11-18':{'포장1팀':{H:180,n:21},'포장2팀':{H:139,n:16}}};
 var PK_FIX={'2026-11-16':1734576,'2026-11-17':1591128,'2026-11-18':1687412,'2026-11-19':1733134,'2026-11-20':1585968,'2026-11-21':1661688,'2026-11-23':1482630,'2026-11-24':1709336,'2026-11-25':1765696,'2026-11-26':1714886,'2026-11-27':1460096,'2026-11-28':966992,'2026-11-29':1341856};
 function pkMonth(x,ym){var N=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),yd=addD(today(),-1),last=ym===yd.slice(0,7)?+yd.slice(8):N,o={q:0,h1:0,h2:0,q1:0,q2:0,qs:0,hs:0,ht:0};
  for(var d=1;d<=last;d++){var ds=ym+'-'+pad(d),q=pkProd(ds).v||0,a=day(x,'포장1팀',ds),b=day(x,'포장2팀',ds),t=(PKS.pt||{})[ds];o.q+=q;if(a.H){o.h1+=a.H;o.q1+=q}if(b.H){o.h2+=b.H;o.q2+=q}if(t&&t.h){o.qs+=q;o.hs+=t.h;o.ht+=t.h}else if(a.H&&b.H){o.qs+=q;o.hs+=a.H+b.H}}o.ym=ym;o.last=last;return o}
