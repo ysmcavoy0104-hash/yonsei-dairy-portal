@@ -24414,8 +24414,8 @@ function day(x,k,ds){var e=(BK().d[ds]||{})[k]||{},s=seedOf(k,ds)||{},a=auto(x,k
 function prodOf(ds){var P=(BK().d[ds]||{}).P;if(P&&P.prod!=null&&P.prod!=='')return {v:+P.prod,src:'입력'};var s=(SEED.d2||{})[ds];if(s&&s.prod!=null&&(s.off!=null||s.prod))return {v:s.prod,src:'엑셀'};
  var a=((SEED.w||{}).act||{})[ds];if(a&&a.prod!=null)return {v:a.prod,src:'엑셀'};if(ds>today())return {v:null,src:''};var p=prodAuto(ds);return {v:p,src:p!=null?'멸균 일지':''}}
 /* 포장 생산수량(개): 직접 입력 > 받은 엑셀 > 포장팀 포털 날짜별 기록 */
-function pkProd(ds){var P=(BK().d[ds]||{}).PQ;if(P&&P.qty!=null&&P.qty!=='')return {v:+P.qty,src:'입력'};var z=(PKS.p1||{})[ds]||(PKS.p2||{})[ds]||(PKS.pt||{})[ds];if(z&&z.q!=null)return {v:z.q,src:'엑셀'};
- if(ds>today())return {v:null,src:''};try{var D=window.yumPkDaily?yumPkDaily(ds):null;if(D){var t=0,g=false;Object.keys(D).forEach(function(h){var q=+String((D[h]||{}).qty||'').replace(/,/g,'');if(q>0){t+=q;g=true}});if(g)return {v:t,src:'포장팀 포털'}}}catch(e){}var F=PK_FIX[ds];if(F)return {v:F,src:'실적마감'};return {v:null,src:''}}
+function pkProd(ds){var P=(BK().d[ds]||{}).PQ;if(P&&P.qty!=null&&P.qty!=='')return {v:+P.qty,src:'입력'};if(PK_FIX[ds])return {v:PK_FIX[ds],src:'실적마감'};var z=(PKS.p1||{})[ds]||(PKS.p2||{})[ds]||(PKS.pt||{})[ds];if(z&&z.q!=null)return {v:z.q,src:'엑셀'};
+ if(ds>today())return {v:null,src:''};try{var D=window.yumPkDaily?yumPkDaily(ds):null;if(D){var t=0,g=false;Object.keys(D).forEach(function(h){var q=+String((D[h]||{}).qty||'').replace(/,/g,'');if(q>0){t+=q;g=true}});if(g)return {v:t,src:'포장팀 포털'}}}catch(e){}return {v:null,src:''}}
 /* 2026-12-17 포장팀 포털에 빠진 11월 생산수량 — 호기별 11월 실적마감 시트(A·B·D·E·F호기 합계) */
 var PK_FIX={'2026-11-16':1734576,'2026-11-17':1591128,'2026-11-18':1687412,'2026-11-19':1733134,'2026-11-20':1585968,'2026-11-21':1661688,'2026-11-23':1482630,'2026-11-24':1709336,'2026-11-25':1765696,'2026-11-26':1714886,'2026-11-27':1460096,'2026-11-28':966992,'2026-11-29':1341856};
 function pkMonth(x,ym){var N=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(),yd=addD(today(),-1),last=ym===yd.slice(0,7)?+yd.slice(8):N,o={q:0,h1:0,h2:0,q1:0,q2:0,qs:0,hs:0,ht:0};
