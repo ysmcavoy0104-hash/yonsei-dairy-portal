@@ -289,6 +289,20 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
 .nw-t span{font-size:11.5px;color:#64748B;font-weight:800}.nw-t b{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;color:#0F172A}.nw-t small{font-size:11px;color:#94A3B8;font-weight:600;white-space:nowrap}
 .nw-a{list-style:none;margin:0;padding:8px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#334155}
 .nw-a li{display:flex;align-items:center;gap:7px}.nw-a i{width:8px;height:8px;border-radius:50%;flex:none}.nw-a .nw-n{color:#94A3B8}
+
+.nw-c{animation:nwIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms);transition:box-shadow .25s,transform .25s}.nw-c:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.08)}
+@keyframes nwIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.nw-bar>div{width:var(--w,0%);animation:nwGrow 1s cubic-bezier(.2,.8,.2,1) both;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+@keyframes nwGrow{from{width:0}to{width:var(--w,0%)}}
+.nw-c.run .nw-bar>div{background-image:linear-gradient(90deg,#86EFAC,#22C55E),repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 8px,transparent 8px 16px);background-blend-mode:overlay;background-size:100% 100%,32px 32px;animation:nwGrow 1s cubic-bezier(.2,.8,.2,1) both,nwFlow 1.2s linear infinite}
+@keyframes nwFlow{from{background-position:0 0,0 0}to{background-position:0 0,32px 0}}
+.nw-st{display:inline-flex;align-items:center;gap:5px}.nw-dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:nwPulse 1.4s ease-in-out infinite}
+@keyframes nwPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+.nw-a i.pl{position:relative}.nw-a i.pl::after{content:'';position:absolute;inset:-4px;border-radius:50%;background:inherit;opacity:.45;animation:nwRing 1.8s ease-out infinite}
+@keyframes nwRing{from{transform:scale(.4);opacity:.55}to{transform:scale(1.6);opacity:0}}
+.nw-t b{animation:nwNum .6s ease both}@keyframes nwNum{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#now.seen .nw-c,#now.seen .nw-t b{animation:none}#now.seen .nw-bar>div{animation-name:none}#now.seen .nw-c.run .nw-bar>div{animation:nwFlow 1.2s linear infinite}
+@media (prefers-reduced-motion:reduce){.nw-c,.nw-bar>div,.nw-dot,.nw-a i.pl::after,.nw-t b{animation:none!important}.nw-bar>div{width:var(--w,0%)}}
 </style>
 </head>
 <body>
@@ -770,14 +784,14 @@ function renderNow(){var box=document.getElementById('now');if(!box)return;var V
   var mixTile=fb?tile('혼합 Brix',fb,'brix','최종'):ib?tile('혼합 Brix',ib,'brix0','초기'):tile('혼합 Brix',null);
   var pl=P.planned||0,done=x.moved||0,pg=pl?Math.max(0,Math.min(1,done/pl)):0;
   var act=[];
-  if(R&&rb)act.push('<li><i style="background:#C8955B"></i>분리 투입 중 <b>'+esc(rb.label)+'</b>'+(rb.tin!=null?' · '+hh(rb.tin)+'부터':'')+'</li>');
-  if(M&&mb)act.push('<li><i style="background:var(--mix)"></i>혼합 중 <b>'+esc(mb.label)+'</b>'+(M.eta!=null?' · '+hh(M.eta)+' 완료 예상':'')+'</li>');
-  if(mv&&mv.batch)act.push('<li><i style="background:var(--move)"></i>이송 중 <b>'+esc(mv.batch.label)+'</b>'+(mv.eta!=null?' · '+hh(mv.eta)+' 종료 예상':'')+'</li>');
-  return '<div class="nw-c"><div class="nw-h"><b>'+L.h+'호기</b><span class="nw-p" title="'+esc(P.product||'')+'">'+(P.product?esc(P.product):'품목 없음')+'</span><span class="nw-st" style="background:'+st[1]+'">'+st[0]+'</span></div>'+
-   '<div class="nw-tm"><div><small>시작</small><b>'+(t0!=null?hh(t0):'—')+'</b></div><div class="nw-bar"><div style="width:'+Math.round(pg*100)+'%"></div><span>'+(pl?'이송 '+done+' / '+pl+'B · 남은 '+x.remain+'B':'계획 배치 없음')+'</span></div><div style="text-align:right"><small>종료 예상</small><b>'+(endE!=null?hh(endE):'—')+'</b></div></div>'+
+  if(R&&rb)act.push('<li><i class="pl" style="background:#C8955B"></i>분리 투입 중 <b>'+esc(rb.label)+'</b>'+(rb.tin!=null?' · '+hh(rb.tin)+'부터':'')+'</li>');
+  if(M&&mb)act.push('<li><i class="pl" style="background:var(--mix)"></i>혼합 중 <b>'+esc(mb.label)+'</b>'+(M.eta!=null?' · '+hh(M.eta)+' 완료 예상':'')+'</li>');
+  if(mv&&mv.batch)act.push('<li><i class="pl" style="background:var(--move)"></i>이송 중 <b>'+esc(mv.batch.label)+'</b>'+(mv.eta!=null?' · '+hh(mv.eta)+' 종료 예상':'')+'</li>');
+  return '<div class="nw-c'+(moving?' run':'')+'" style="--d:'+(L.h%3)*80+'ms"><div class="nw-h"><b>'+L.h+'호기</b><span class="nw-p" title="'+esc(P.product||'')+'">'+(P.product?esc(P.product):'품목 없음')+'</span><span class="nw-st" style="background:'+st[1]+'">'+(moving?'<i class="nw-dot"></i>':'')+st[0]+'</span></div>'+
+   '<div class="nw-tm"><div><small>시작</small><b>'+(t0!=null?hh(t0):'—')+'</b></div><div class="nw-bar"><div style="--w:'+Math.round(pg*100)+'%"></div><span>'+(pl?'이송 '+done+' / '+pl+'B · 남은 '+x.remain+'B':'계획 배치 없음')+'</span></div><div style="text-align:right"><small>종료 예상</small><b>'+(endE!=null?hh(endE):'—')+'</b></div></div>'+
    '<div class="nw-ts">'+tile('분리 TS',rc,'conc')+mixTile+tile('제품 Brix',pb,'pbrix')+'</div>'+
    (act.length?'<ul class="nw-a">'+act.join('')+'</ul>':'<ul class="nw-a"><li class="nw-n">진행 중인 작업 없음</li></ul>')+'</div>'}).join('');
- box.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><h2>'+(ROOM()?'신규 배합실':'구 배합실')+' 실시간 생산 요약</h2><span class="note">제품생산작업일보 기준 · '+hh(m)+'</span></div><div class="nw">'+cards+'</div></section>'}
+ var html='<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><h2>'+(ROOM()?'신규 배합실':'구 배합실')+' 실시간 생산 요약</h2><span class="note">제품생산작업일보 기준 · '+hh(m)+'</span></div><div class="nw">'+cards+'</div></section>';if(box.__h===html)return;if(box.__h)box.classList.add('seen');box.__h=html;box.innerHTML=html}
 function renderHandover(){
  var V=LIVE,all=[],LL=V.lines.filter(function(l){return l.L.room===ROOM()}),notes=V.notes.filter(inRoom).map(function(n){return n.t});LL.forEach(function(l){all=all.concat(l.tanks)});
  function c(s){return all.filter(function(t){return t.state===s}).length}
@@ -950,6 +964,8 @@ function summerUI(){var b=document.getElementById('summerBtn');b.textContent=SUM
 document.getElementById('summerBtn').onclick=function(){SUMMER=!SUMMER;try{localStorage.setItem('mix_summer',SUMMER?'1':'0')}catch(e){}summerUI();document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''});render()};
 function render(){if(!DATA)return;try{if(TAB==='old'||TAB==='new')renderLive();else if(TAB==='silo'){LIVE=computeLive();headAlert(LIVE);renderSilo()}else if(TAB==='mgr')renderMgr()}catch(e){console.error(e)}}
 function session(){var s=null;try{s=JSON.parse(sessionStorage.getItem('yum_sess')||localStorage.getItem('yum_sess')||'null')}catch(e){}if(!s)return null;if(s.exp&&Date.now()>s.exp)return null;return s}
+/* 2026-12-22 켜 두는 동안 로그인 유지 (안쪽 화면 생산계획표 변환 · 근무 · 지연/정비가 다시 로그인하지 않게) */
+setInterval(function(){try{['sessionStorage','localStorage'].forEach(function(k){var st=window[k],raw=st.getItem('yum_sess');if(!raw)return;var x=JSON.parse(raw);if(!x||!x.uid)return;var now=Date.now(),span=x.span||12*3600e3;x.span=span;x.ref=now;x.exp=now+span;st.setItem('yum_sess',JSON.stringify(x))})}catch(e){}},60000);
 function gate(msg){var g=document.getElementById('gate');g.innerHTML='<h1 style="margin:0;font-size:22px">배합팀 업무포털</h1><p style="margin:0;color:#475569;line-height:1.7">'+msg+'</p><a class="btn dark" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="index.html">부문포털로 가기</a>';g.classList.remove('hide');document.getElementById('app').classList.add('hide')}
 function checkUser(){var s=session();if(!s){gate('부문포털에 로그인한 뒤, 홈 화면의 <b>배합팀 업무포털</b> 배너를 눌러 열어 주세요.');return false}
  var u=(DATA&&DATA.users||[]).find(function(x){return x.id===s.uid});if(DATA&&DATA.users&&(!u||u.status!=='active')){gate('승인된 사용자만 볼 수 있습니다. 부문포털에서 다시 로그인해 주세요.');return false}
