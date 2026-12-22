@@ -281,7 +281,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
 .nw-h{display:flex;justify-content:space-between;align-items:center}.nw-h b{font-size:18px}.nw-st{color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px}
 .nw-p{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nw-p i,.nw-r i{color:#94A3B8;font-style:normal}
 .nw-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nw-s{background:#F8FAFC;border-radius:10px;padding:8px 9px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.nw-s h4{margin:0;font-size:12px;color:#64748B;font-weight:800}.nw-r{display:flex;justify-content:space-between;gap:6px;font-size:12.5px}.nw-r span{color:#64748B;white-space:nowrap}.nw-r b{text-align:right;white-space:nowrap}.nw-r small{color:#94A3B8;font-weight:600}.nw-e{font-size:12px;color:#94A3B8}
+.nw-s h4{margin:0;font-size:12px;color:#64748B;font-weight:800;display:flex;justify-content:space-between;gap:4px}.nw-s h4 em{font-style:normal;color:var(--mix);font-weight:700;font-size:11px}.nw-r{display:flex;justify-content:space-between;gap:6px;font-size:12.5px}.nw-r span{color:#64748B;white-space:nowrap}.nw-r b{text-align:right;white-space:nowrap}.nw-r small{color:#94A3B8;font-weight:600}.nw-e{font-size:12px;color:#94A3B8}
 </style>
 </head>
 <body>
@@ -757,14 +757,15 @@ function renderNow(){var box=document.getElementById('now');if(!box)return;var V
   var movEnd=null;bs.forEach(function(b){if(b.tmov!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,b.tmov+mm)});if(mv&&mv.eta!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,mv.eta);
   var endE=x.remain>0?Math.max(m,movEnd==null?m:movEnd)+x.remain*mm:(movEnd!=null?movEnd:null);
   var pb=last(bs,'pbrix'),st=moving?['생산 중','var(--move)']:(x.recvT||x.mixT)?['준비 중','var(--mix)']:x.pstat?[x.pstat,'#94A3B8']:(bs.length&&!x.remain?['생산 종료','#94A3B8']:['대기','#94A3B8']);
-  var R=x.recvT,rb=R&&R.batch,rc=rb&&(String(rb.conc||'').trim()?rb:last(bs.filter(function(b){return b.i<=rb.i}),'conc'));
-  var M=x.mixT,mb=M&&M.batch;
-  var row=function(k,val){return '<div class="nw-r"><span>'+k+'</span><b>'+val+'</b></div>'};
+  var R=x.recvT,rb=R&&R.batch,rc=last(bs,'conc'),rcur=rb&&String(rb.conc||'').trim()?rb:null;
+  var M=x.mixT,mb=M&&M.batch,fb=last(bs,'brix'),ib=last(bs,'brix0'),mcur=mb&&!mb.est&&(String(mb.brix||'').trim()||String(mb.brix0||'').trim())?mb:null;
+  var row=function(k,val){return '<div class="nw-r"><span>'+k+'</span><b>'+val+'</b></div>'},lb=function(b){return b?' <small>'+b.label+'</small>':''};
+  var mixB=mcur||fb||ib,mixDone=M&&M.eta!=null?hh(M.eta):(fb&&fb.tmix!=null?hh(fb.tmix):null);
   return '<div class="nw-c"><div class="nw-h"><b>'+L.h+'호기</b><span class="nw-st" style="background:'+st[1]+'">'+st[0]+'</span></div>'+
    '<div class="nw-p" title="'+esc(P.product||'')+'">'+(P.product?esc(P.product):'<i>품목 없음</i>')+'</div>'+
-   '<div class="nw-g"><div class="nw-s"><h4>생산</h4>'+row('시작',t0!=null?hh(t0):'—')+row('예상 종료',endE!=null?hh(endE):'—')+(x.remain?row('남은 배치',x.remain+'B'):'')+row('제품 Brix',pb?v(pb.pbrix)+' <small>'+pb.label+'</small>':'—')+'</div>'+
-   '<div class="nw-s"><h4>분리유액</h4>'+(R&&rb?row('배치',esc(rb.label)+(rb.est?' <small>예상</small>':''))+row('TS',rc?v(rc.conc):'—')+row('투입 시작',rb.tin!=null?hh(rb.tin):'—'):'<div class="nw-e">투입 없음</div>')+'</div>'+
-   '<div class="nw-s"><h4>혼합</h4>'+(M&&mb?row('배치',esc(mb.label)+(mb.est?' <small>예상</small>':''))+row('Brix',String(mb.brix||'').trim()?v(mb.brix):(String(mb.brix0||'').trim()?v(mb.brix0)+' <small>초기</small>':'—'))+row('완료 예상',M.eta!=null?hh(M.eta):'—'):'<div class="nw-e">혼합 없음</div>')+'</div></div></div>'}).join('');
+   '<div class="nw-g"><div class="nw-s"><h4>생산</h4>'+row('시작',t0!=null?hh(t0):'—')+row('예상 종료',endE!=null?hh(endE):'—')+(x.remain?row('남은 배치',x.remain+'B'):'')+row('제품 Brix',pb?v(pb.pbrix)+lb(pb):'—')+'</div>'+
+   '<div class="nw-s"><h4>분리'+(R&&rb?' <em>투입 중 '+esc(rb.label)+'</em>':'')+'</h4>'+row('TS',rcur?v(rcur.conc)+lb(rcur):rc?v(rc.conc)+lb(rc):'—')+row('투입 시작',rb&&rb.tin!=null?hh(rb.tin):(rc&&rc.tin!=null?hh(rc.tin)+lb(rc):'—'))+'</div>'+
+   '<div class="nw-s"><h4>혼합'+(M&&mb?' <em>혼합 중 '+esc(mb.label)+'</em>':'')+'</h4>'+row('최종 Brix',(mcur&&String(mcur.brix||'').trim())?v(mcur.brix)+lb(mcur):fb?v(fb.brix)+lb(fb):'—')+row('초기 Brix',(mcur&&String(mcur.brix0||'').trim())?v(mcur.brix0)+lb(mcur):ib?v(ib.brix0)+lb(ib):'—')+row('완료'+(M&&M.eta!=null?' 예상':''),mixDone||'—')+'</div></div></div>'}).join('');
  box.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><h2>'+(ROOM()?'신규 배합실':'구 배합실')+' 실시간 생산 요약</h2><span class="note">제품생산작업일보 기준 · '+hh(m)+'</span></div><div class="nw">'+cards+'</div></section>'}
 function renderHandover(){
  var V=LIVE,all=[],LL=V.lines.filter(function(l){return l.L.room===ROOM()}),notes=V.notes.filter(inRoom).map(function(n){return n.t});LL.forEach(function(l){all=all.concat(l.tanks)});
