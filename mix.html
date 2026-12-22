@@ -294,15 +294,20 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
 @keyframes nwIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .nw-bar>div{width:var(--w,0%);animation:nwGrow 1s cubic-bezier(.2,.8,.2,1) both;transition:width .8s cubic-bezier(.2,.8,.2,1)}
 @keyframes nwGrow{from{width:0}to{width:var(--w,0%)}}
-.nw-c.run .nw-bar>div{background-image:linear-gradient(90deg,#86EFAC,#22C55E),repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 8px,transparent 8px 16px);background-blend-mode:overlay;background-size:100% 100%,32px 32px;animation:nwGrow 1s cubic-bezier(.2,.8,.2,1) both,nwFlow 1.2s linear infinite}
+.run .nw-bar>div{background-image:linear-gradient(90deg,#86EFAC,#22C55E),repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 8px,transparent 8px 16px);background-blend-mode:overlay;background-size:100% 100%,32px 32px;animation:nwGrow 1s cubic-bezier(.2,.8,.2,1) both,nwFlow 1.2s linear infinite}
 @keyframes nwFlow{from{background-position:0 0,0 0}to{background-position:0 0,32px 0}}
 .nw-st{display:inline-flex;align-items:center;gap:5px}.nw-dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:nwPulse 1.4s ease-in-out infinite}
 @keyframes nwPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
 .nw-a i.pl{position:relative}.nw-a i.pl::after{content:'';position:absolute;inset:-4px;border-radius:50%;background:inherit;opacity:.45;animation:nwRing 1.8s ease-out infinite}
 @keyframes nwRing{from{transform:scale(.4);opacity:.55}to{transform:scale(1.6);opacity:0}}
 .nw-t b{animation:nwNum .6s ease both}@keyframes nwNum{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-#now.seen .nw-c,#now.seen .nw-t b{animation:none}#now.seen .nw-bar>div{animation-name:none}#now.seen .nw-c.run .nw-bar>div{animation:nwFlow 1.2s linear infinite}
+#now.seen .nw-c,#now.seen .nw-t b{animation:none}#now.seen .nw-bar>div{animation-name:none}#now.seen .run .nw-bar>div{animation:nwFlow 1.2s linear infinite}
 @media (prefers-reduced-motion:reduce){.nw-c,.nw-bar>div,.nw-dot,.nw-a i.pl::after,.nw-t b{animation:none!important}.nw-bar>div{width:var(--w,0%)}}
+
+.nw-in{margin-top:0;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:8px}
+.nw-in:empty{display:none}.nw-in .nw-t{padding:5px 6px;gap:0}.nw-in .nw-t b{font-size:19px}
+.line{gap:9px!important;padding:14px 16px 14px!important}.room{gap:8px}#v-live{gap:12px!important}
+#crewbar{display:none!important}
 </style>
 </head>
 <body>
@@ -701,11 +706,10 @@ function renderLive(){
   /* 카드 머리: 호기 · 상태 / 품목 / 기준 / 공정 단계 */
   var stp=x.mixT?['배합 중','mix']:x.recvT?['분리유액 투입 중','soy']:(!x.P.product&&x.pstat)?[x.pstat,x.pstat==='정비'?'mt':'no']:x.doc?['배치 '+x.moved+' / '+(x.P.planned||'?')+'B','doc']:x.sim?['배합 대기','wait']:['일지 없음','no'];
   var pills=(x.doc&&x.doc.live?'<span class="lst live" title="부문포털에서 지금 작성 중인 내용 (저장 전)">실시간 · '+esc(x.doc.liveBy||'작성 중')+'</span>':'')+'<span class="lst '+stp[1]+'">'+stp[0]+'</span>'+(x.mixT&&x.recvT?'<span class="lst soy">분리유액 투입 중</span>':'');
-  var prodTxt=x.P.product?'<i class="pdot" style="background:'+liq(x.P.product)+'"></i><b>'+esc(x.P.product)+'</b>'+(x.P.fromPlan?'<em>생산계획</em>':'')+(x.off&&x.doc?'<em class="y">어제 일지</em>':''):'<b class="none">'+(x.pstat?'오늘 '+x.pstat:'품목 미입력')+'</b>';
+  var prodTxt=x.P.product?'<i title="'+esc(x.cat.name+' · 추가 검사 '+dur(x.cat.insp)+' · 냉각 이송 '+dur(x.cat.silo)+(L.note?' · '+L.note:''))+'" class="pdot" style="background:'+liq(x.P.product)+'"></i><b>'+esc(x.P.product)+'</b>'+(x.P.fromPlan?'<em>생산계획</em>':'')+(x.off&&x.doc?'<em class="y">어제 일지</em>':''):'<b class="none">'+(x.pstat?'오늘 '+x.pstat:'품목 미입력')+'</b>';
   var head='<div class="lhw"><div class="lh"><div class="lt"><span class="nm">'+L.h+'호기</span><span class="sp">'+L.tk[0][0]+',000TK · '+L.cap.toLocaleString()+'kg · 이송 '+L.rate.toLocaleString()+'kg/h'+(L.pump?' · '+L.pump:'')+'</span></div><div class="pills">'+pills+'</div></div>'+
    '<div class="prod">'+prodTxt+'</div>'+
-   (x.P.product?'<div class="crit"><span>'+esc(x.cat.name)+'</span><span>추가 검사 <b>'+dur(x.cat.insp)+'</b></span><span>냉각 이송 <b>'+dur(x.cat.silo)+'</b></span></div>':'')+
-   (L.note?'<div class="lnote">'+esc(L.note)+'</div>':'')+
+
    ''+'</div>';
   var pct=x.P.planned?Math.min(100,Math.round(x.moved/x.P.planned*100)):0;
   var plan=x.plan.length?'<div class="plan"><span class="pl">오늘 계획</span>'+x.plan.map(function(p){return '<span class="pi"><b>'+p.batch+'B</b>'+(p.time?' · '+esc(p.time):'')+(x.plan.length>1?' · '+esc(p.name):'')+'</span>'}).join('')+'</div>':'';
@@ -715,16 +719,15 @@ function renderLive(){
   else if(!x.doc)body=x.pstat&&!x.plan.length?'<div class="nodoc" style="'+(x.pstat==='정비'?'background:#FFF7ED;color:#9A3412':'')+'"><b style="font-size:15px">'+x.pstat+'</b><br>'+(x.pstat==='정비'?'생산계획표에 오늘 '+L.h+'호기 정비가 잡혀 있습니다.':'생산계획표에 오늘 '+L.h+'호기 생산 계획이 없습니다.')+'</div>':'<div class="nodoc">오늘 '+L.h+'호기 생산작업일보가 아직 없습니다.<br>일지를 작성하면서 <b>임시저장</b>하면 바로 여기에 나타납니다.</div>';
   if(x.pstat==='정비'&&x.plan.length)body+='<div class="nodoc" style="background:#FFF7ED;color:#9A3412">생산계획표에 오늘 <b>정비</b>도 함께 적혀 있습니다.</div>';
   if(el.dataset.sig!==sig){
-   el.innerHTML=head+'<div class="prog" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100" aria-label="배치 진행률 '+pct+'%"><div style="--pw:'+pct+'%"></div></div>'+plan+
+   el.innerHTML=head+plan+
     '<div class="lf">'+lfTop(x)+'</div><div class="tanks">'+x.tanks.map(function(t){var border=t.off?'#CBD5E1':t.lv==='red'?'var(--redb)':t.lv==='amber'||t.lv==='pred'?'var(--amb)':t.color;
      return '<button type="button" class="tank '+(t.lv==='red'?'alert':t.lv==='amber'?'warn':'')+(t.off?' off':'')+(SEL===t.id?' sel':'')+'" style="--tc:'+border+'" data-t="'+t.id+'" aria-label="'+t.id+' 탱크 '+t.state+'">'+
      '<span class="id">'+t.id+'</span>'+(!(t.prog!=null&&!t.off)?'<span class="tbar ph" aria-hidden="true"></span>':'')+(t.prog!=null&&!t.off?'<span class="tbar'+(t.prog>=1?' done':'')+'" title="이송 진행 '+Math.round(t.prog*100)+'%"><i style="--p:'+Math.max(8,Math.round(t.prog*100))+'%"></i><b>'+(t.progTxt?t.progTxt+' '+Math.round(t.prog*100)+'%':t.prog>=1?'이송 완료':Math.round(t.prog*100)+'%')+'</b></span>':'')+tankSvg(t,x.P.product)+'<span class="st" style="color:'+(t.off?'var(--mute)':t.color)+'">'+t.state+'</span><span class="bt">'+(t.batch?t.batch.label:'-')+'</span><span class="sb" data-sub style="color:'+(t.lv==='red'?'var(--red)':t.lv?'var(--ready)':'var(--mute)')+'">'+esc(t.sub)+'</span></button>'}).join('')+'</div><div class="lf lfb">'+lfBot(x)+'</div>'+body+
-    '<div class="steps"><span class="t">다음 할 일</span><div data-steps></div><span class="f" data-foot></span></div>';
+    '<div class="nw-in" data-now></div>';
    el.dataset.sig=sig}
-  else{el.querySelector('.lhw').outerHTML=head;el.querySelector('.prog div').style.setProperty('--pw',pct+'%');
+  else{el.querySelector('.lhw').outerHTML=head;
    x.tanks.forEach(function(t){var b=el.querySelector('[data-t="'+t.id+'"]');if(!b)return;b.querySelector('[data-sub]').textContent=t.sub;var p=b.querySelector('[data-wave]');if(p&&t.level)p.setAttribute('d',wave(80-66*t.level,t.sp===1?2.6:1.4,74))})}
-  el.querySelector('[data-steps]').innerHTML=x.steps.length?x.steps.map(function(s){return '<div class="r"><b style="color:'+(s.u?'var(--red)':'var(--ink)')+'">'+(s.at<=V.m+.5?'지금':hh(s.at))+'</b><span style="color:'+(s.u?'var(--red)':'var(--ink)')+'">'+esc(s.text)+'</span></div>'}).join(''):'<div class="r"><span class="note">진행 중인 작업이 없습니다.</span></div>';
-  el.querySelector('[data-foot]').textContent=x.foot});
+  var nw=nowIn(x,V.m),nb=el.querySelector('[data-now]');if(nb.__h!==nw.h){if(nb.__h)nb.classList.add('seen');nb.__h=nw.h;nb.innerHTML=nw.h}nb.classList.toggle('run',nw.run)});
  renderNow();renderDetail();alignTanks();
 }
 /* 나란히 놓인 호기 카드끼리 탱크 그림 높이를 맞춤 (카드 머리 글 줄 수가 달라도 반듯하게) */
@@ -769,29 +772,20 @@ function renderCrew(){var box=document.getElementById('crew');if(!box)return;
   (off&&off!=='-'?'<div class="cr off"><div class="ch"><b>휴무자</b></div><div class="cn">'+off.split(/\s*,\s*/).filter(Boolean).map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div></div>':'')+'</div></section>';
 }
 /* 2026-12-22 실시간 생산 요약 — 호기마다 생산 중 제품 · 분리유액 투입 · 혼합 중 배치를 제품생산작업일보에서 (TS = 분리유액 농도 칸) */
-function renderNow(){var box=document.getElementById('now');if(!box)return;var V=LIVE;if(!V){box.innerHTML='';return}var m=V.m,LL=V.lines.filter(function(l){return l.L.room===ROOM()});
- function v(x){x=String(x==null?'':x).trim();return x?esc(x):'<i>—</i>'}
- function last(bs,k){for(var i=bs.length-1;i>=0;i--)if(String(bs[i][k]||'').trim())return bs[i];return null}
- var cards=LL.map(function(x){var L=x.L,P=x.P,bs=P.batches||[],mm=moveMinOf(L),T=x.tanks.filter(function(t){return !t.off});
-  var mv=T.filter(function(t){return t.state==='이송 중'})[0],moving=!!mv;
-  var t0=null;bs.forEach(function(b){if(b.tmov!=null&&(t0==null||b.tmov<t0))t0=b.tmov});
-  var movEnd=null;bs.forEach(function(b){if(b.tmov!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,b.tmov+mm)});if(mv&&mv.eta!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,mv.eta);
-  var endE=x.remain>0?Math.max(m,movEnd==null?m:movEnd)+x.remain*mm:(movEnd!=null?movEnd:null);
-  var pb=last(bs,'pbrix'),st=moving?['생산 중','var(--move)']:(x.recvT||x.mixT)?['준비 중','var(--mix)']:x.pstat?[x.pstat,'#94A3B8']:(bs.length&&!x.remain?['생산 종료','#94A3B8']:['대기','#94A3B8']);
-  var R=x.recvT,rb=R&&R.batch,rc=last(bs,'conc');
-  var M=x.mixT,mb=M&&M.batch,fb=last(bs,'brix'),ib=last(bs,'brix0');
-  var tile=function(k,b,f,sub){var val=b?String(b[f]).trim():'';return '<div class="nw-t"><span>'+k+'</span><b>'+(val?esc(val):'—')+'</b><small>'+(b?esc(b.label)+(sub?' · '+sub:''):'기록 없음')+'</small></div>'};
-  var mixTile=fb?tile('혼합 Brix',fb,'brix','최종'):ib?tile('혼합 Brix',ib,'brix0','초기'):tile('혼합 Brix',null);
-  var pl=P.planned||0,done=x.moved||0,pg=pl?Math.max(0,Math.min(1,done/pl)):0;
-  var act=[];
-  if(R&&rb)act.push('<li><i class="pl" style="background:#C8955B"></i>분리 투입 중 <b>'+esc(rb.label)+'</b>'+(rb.tin!=null?' · '+hh(rb.tin)+'부터':'')+'</li>');
-  if(M&&mb)act.push('<li><i class="pl" style="background:var(--mix)"></i>혼합 중 <b>'+esc(mb.label)+'</b>'+(M.eta!=null?' · '+hh(M.eta)+' 완료 예상':'')+'</li>');
-  if(mv&&mv.batch)act.push('<li><i class="pl" style="background:var(--move)"></i>이송 중 <b>'+esc(mv.batch.label)+'</b>'+(mv.eta!=null?' · '+hh(mv.eta)+' 종료 예상':'')+'</li>');
-  return '<div class="nw-c'+(moving?' run':'')+'" style="--d:'+(L.h%3)*80+'ms"><div class="nw-h"><b>'+L.h+'호기</b><span class="nw-p" title="'+esc(P.product||'')+'">'+(P.product?esc(P.product):'품목 없음')+'</span><span class="nw-st" style="background:'+st[1]+'">'+(moving?'<i class="nw-dot"></i>':'')+st[0]+'</span></div>'+
-   '<div class="nw-tm"><div><small>시작</small><b>'+(t0!=null?hh(t0):'—')+'</b></div><div class="nw-bar"><div style="--w:'+Math.round(pg*100)+'%"></div><span>'+(pl?'이송 '+done+' / '+pl+'B · 남은 '+x.remain+'B':'계획 배치 없음')+'</span></div><div style="text-align:right"><small>종료 예상</small><b>'+(endE!=null?hh(endE):'—')+'</b></div></div>'+
-   '<div class="nw-ts">'+tile('분리 TS',rc,'conc')+mixTile+tile('제품 Brix',pb,'pbrix')+'</div>'+
-   (act.length?'<ul class="nw-a">'+act.join('')+'</ul>':'<ul class="nw-a"><li class="nw-n">진행 중인 작업 없음</li></ul>')+'</div>'}).join('');
- var html='<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><h2>'+(ROOM()?'신규 배합실':'구 배합실')+' 실시간 생산 요약</h2><span class="note">제품생산작업일보 기준 · '+hh(m)+'</span></div><div class="nw">'+cards+'</div></section>';if(box.__h===html)return;if(box.__h)box.classList.add('seen');box.__h=html;box.innerHTML=html}
+/* 2026-12-22 호기 카드 안 생산 요약 (시작 → 종료 예상 · 분리 TS · 혼합 Brix · 제품 Brix) — 따로 있던 요약 카드를 호기 카드에 합침 */
+function nowIn(x,m){var L=x.L,P=x.P,bs=P.batches||[],mm=moveMinOf(L),T=x.tanks.filter(function(t){return !t.off});
+ if(!x.doc&&!bs.length)return {run:false,h:''};
+ function last(k){for(var i=bs.length-1;i>=0;i--)if(String(bs[i][k]||'').trim())return bs[i];return null}
+ var mv=T.filter(function(t){return t.state==='이송 중'})[0];
+ var t0=null;bs.forEach(function(b){if(b.tmov!=null&&(t0==null||b.tmov<t0))t0=b.tmov});
+ var movEnd=null;bs.forEach(function(b){if(b.tmov!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,b.tmov+mm)});if(mv&&mv.eta!=null)movEnd=Math.max(movEnd==null?-1e9:movEnd,mv.eta);
+ var endE=x.remain>0?Math.max(m,movEnd==null?m:movEnd)+x.remain*mm:(movEnd!=null?movEnd:null);
+ var tile=function(k,b,f,sub){var val=b?String(b[f]).trim():'';return '<div class="nw-t"><span>'+k+'</span><b>'+(val?esc(val):'—')+'</b><small>'+(b?esc(b.label)+(sub?' · '+sub:''):'기록 없음')+'</small></div>'};
+ var fb=last('brix'),ib=last('brix0');
+ var pl=P.planned||0,done=x.moved||0,pg=pl?Math.max(0,Math.min(1,done/pl)):0;
+ return {run:!!mv,h:'<div class="nw-tm"><div><small>생산 시작</small><b>'+(t0!=null?hh(t0):'—')+'</b></div><div class="nw-bar"><div style="--w:'+Math.round(pg*100)+'%"></div><span>'+(pl?'이송 '+done+' / '+pl+'B · 남은 '+x.remain+'B':'계획 배치 없음')+'</span></div><div style="text-align:right"><small>종료 예상</small><b>'+(endE!=null?hh(endE):'—')+'</b></div></div>'+
+  '<div class="nw-ts">'+tile('분리 TS',last('conc'),'conc')+(fb?tile('혼합 Brix',fb,'brix','최종'):ib?tile('혼합 Brix',ib,'brix0','초기'):tile('혼합 Brix',null))+tile('제품 Brix',last('pbrix'),'pbrix')+'</div>'}}
+function renderNow(){var box=document.getElementById('now');if(box)box.innerHTML=''}
 function renderHandover(){
  var V=LIVE,all=[],LL=V.lines.filter(function(l){return l.L.room===ROOM()}),notes=V.notes.filter(inRoom).map(function(n){return n.t});LL.forEach(function(l){all=all.concat(l.tanks)});
  function c(s){return all.filter(function(t){return t.state===s}).length}
