@@ -338,7 +338,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
   <button type="button" role="tab" id="tab-mgr" onclick="setTab('mgr')" style="display:none">관리 분석</button>
   <button type="button" role="tab" id="tab-plan" onclick="setTab('plan')">생산계획표 변환</button>
   <button type="button" role="tab" id="tab-delay" onclick="setTab('delay')">지연 · 정비 기록</button>
-  <button type="button" role="tab" id="tab-kpi" onclick="setTab('kpi')">배합 지표</button>
+  <button type="button" role="tab" id="tab-kpi" onclick="setTab('kpi')">FPY 배합 합격률</button>
   <button type="button" role="tab" id="tab-work" onclick="setTab('work')">근무</button>
  </div>
  <div id="v-live" style="display:flex;flex-direction:column;gap:16px">
@@ -356,7 +356,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
   <div id="rooms" style="display:flex;flex-direction:column;gap:16px"></div>
   <div id="detail"></div>
  </div>
-<div id="v-kpi" class="hide" style="flex-direction:column;gap:10px">   <iframe id="kpiFrame" title="배합 지표" style="width:100%;height:calc(100vh - 170px);min-height:680px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>  </div> <div id="v-delay" class="hide" style="flex-direction:column;gap:10px">
+<div id="v-kpi" class="hide" style="flex-direction:column;gap:16px"></div> <div id="v-delay" class="hide" style="flex-direction:column;gap:10px">
   <div class="note">생산 지연 · 정비 기록을 여기서 바로 작성합니다 (가공2팀 · 배합 · 착즙 공용) · 저장하면 부문포털과 같은 서버에 반영되고 OEE · 보고서에도 쓰입니다</div>
   <iframe id="delayFrame" title="지연 · 정비 기록" style="width:100%;height:calc(100vh - 210px);min-height:680px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>
  </div>
@@ -930,20 +930,63 @@ function frameWatch(f,keep){if(!f)return;var W=FW[f.id]||(FW[f.id]={tries:0});if
    · 다시 그 탭을 누르면 새로 불러옴 · SILO 현황판용 숨은 창은 계획을 읽어 온 뒤 바로 닫음 (5분마다 새로 읽음) */
 var FUNL={};
 function frameUnload(id){var f=document.getElementById(id);if(!f||!f.getAttribute('src'))return;try{f.removeAttribute('src');f.src='about:blank';f.removeAttribute('src')}catch(e){}if(FW&&FW[id]){clearInterval(FW[id].t);FW[id]={tries:0}}frameNote(f,'');if(id==='planFrame'){clearInterval(SFT);SFT=null}}
-function frameSchedule(){var keep={plan:'planFrame',delay:'delayFrame',work:'workFrame',kpi:'kpiFrame'}[TAB];['planFrame','delayFrame','workFrame','kpiFrame'].forEach(function(id){clearTimeout(FUNL[id]);if(id===keep)return;if(id==='planFrame'&&TAB==='silo'&&!SILOFR)return;FUNL[id]=setTimeout(function(){var k2={plan:'planFrame',delay:'delayFrame',work:'workFrame',kpi:'kpiFrame'}[TAB];if(k2===id)return;if(id==='planFrame'&&TAB==='silo'&&SFT)return;frameUnload(id)},id==='planFrame'&&TAB==='silo'?3000:40000)})}
+function frameSchedule(){var keep={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[TAB];['planFrame','delayFrame','workFrame'].forEach(function(id){clearTimeout(FUNL[id]);if(id===keep)return;if(id==='planFrame'&&TAB==='silo'&&!SILOFR)return;FUNL[id]=setTimeout(function(){var k2={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[TAB];if(k2===id)return;if(id==='planFrame'&&TAB==='silo'&&SFT)return;frameUnload(id)},id==='planFrame'&&TAB==='silo'?3000:40000)})}
 setInterval(function(){if(TAB==='silo'&&SILOFR&&Date.now()-SILOFR.at>5*60e3){var f=document.getElementById('planFrame');if(f&&!f.getAttribute('src'))siloFrameLoad()}},30000);
 function setTab(t){if(t==='live')t='old';TAB=t;var view={old:'live',new:'live',silo:'silo',mgr:'mgr',plan:'plan',delay:'delay',work:'work',kpi:'kpi'};
  ['old','new','silo','mgr','plan','delay','work','kpi'].forEach(function(k){document.getElementById('tab-'+k).classList.toggle('on',k===t)});
  if(t==='work'){var wf=document.getElementById('workFrame');if(!wf.getAttribute('src'))workGo('weekplan')}
  if(t==='delay'){var df=document.getElementById('delayFrame');if(!df.getAttribute('src'))df.setAttribute('src','index.html?embed=1&team=mix#/ndash')}
- if(t==='kpi'){var kf=document.getElementById('kpiFrame');if(!kf.getAttribute('src'))kf.setAttribute('src','index.html?embed=1&team=mix#/ckpi')}
  ['live','silo','mgr','plan','delay','work','kpi'].forEach(function(v){var e=document.getElementById('v-'+v),on=view[t]===v;e.classList.toggle('hide',!on);e.style.display=on?'flex':'none'});
  if(t==='plan'){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1#/planconv')}
- try{var wfid={plan:'planFrame',delay:'delayFrame',work:'workFrame',kpi:'kpiFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
+ try{var wfid={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
  if(t==='silo'){if(!SILOFR)siloFrameLoad();else siloFrameCalc()}
  if(t==='old'||t==='new'){var tk=SEL&&LINES.filter(function(L){return L.tk.indexOf(SEL)>=0})[0];if(tk&&tk.room!==ROOM())SEL=null;document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''})}
  try{localStorage.setItem('mix_tab',t)}catch(e){}render();try{frameSchedule()}catch(e){}}
 
+
+/* ───────── FPY (First Pass Yield · 일발 합격률) ─────────
+   2026-12-23 배합 배치가 Brix 재조정 없이 한 번에 맞은 비율 — 제조업에서 쓰는 FPY(First Pass Yield) · RFT(Right First Time)와 같은 뜻
+   · 자료: 제품생산작업일보(FRM-012) 배치 표의 초기 Brix · 조정 · 최종 Brix · 유입 · 혼합 완료 시각 (적힌 값만 · 빈 칸은 채우지 않음)
+   · 1회 합격 = Brix를 적은 배치 중 조정 칸이 비었거나 「-」 「0」 「없음」인 배치 */
+var KP=30;
+function kpNoAdj(v){return !v||/^(-+|0+(\.0+)?|x|없음|무|해당\s*없음|n\/?a)$/i.test(String(v).trim())}
+function kpData(days){var end=today(),t=new Date(end+'T00:00:00');t.setDate(t.getDate()-(days-1));var start=dstr(t),B=[],seen={};
+ var all=docsOf('FRM-012');LINES.forEach(function(L){all.forEach(function(d){if(seen[d.id+'|'+L.h])return;var ds=docDate(d);if(!ds||ds<start||ds>end||hogiOf(d)!==L.h)return;seen[d.id+'|'+L.h]=1;var P;try{P=parseLineDoc(d,L,0)}catch(e){return}
+  (P.batches||[]).forEach(function(b){var a=num(b.brix0),f=num(b.brix);if(a==null&&f==null)return;B.push({d:ds,h:L.h,b:b.label,prod:b.prod||'',a:a,f:f,adj:String(b.adj||'').trim(),ok:kpNoAdj(b.adj),cyc:(b.tin!=null&&b.tmix!=null&&b.tmix>=b.tin&&b.tmix-b.tin<600)?b.tmix-b.tin:null})})})});
+ var days_=[];for(var i=0;i<days;i++){var x=new Date(start+'T00:00:00');x.setDate(x.getDate()+i);days_.push(dstr(x))}
+ return {B:B,start:start,end:end,days:days_}}
+function kpPct(k,n){return n?Math.round(k/n*1000)/10:null}
+function kpFmt(v){return v==null?'—':v.toFixed(1)+'%'}
+function kpLine(pts){var W=760,H=220,l=40,r=12,t=14,b=30,iw=W-l-r,ih=H-t-b,n=pts.length,x=function(i){return l+(n<=1?iw/2:i*iw/(n-1))},y=function(v){return t+ih-(v/100)*ih};
+ var g='';[0,25,50,75,100].forEach(function(v){g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#E5E7EB" stroke-width="1"/><text x="'+(l-6)+'" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="#64748B">'+v+'%</text>'});
+ var step=Math.max(1,Math.ceil(n/10));pts.forEach(function(p,i){if(i%step===0||i===n-1)g+='<text x="'+x(i)+'" y="'+(H-10)+'" text-anchor="middle" font-size="11" fill="#64748B">'+(+p.d.slice(5,7))+'/'+(+p.d.slice(8,10))+'</text>'});
+ var seg=[],cur=[];pts.forEach(function(p,i){if(p.v==null){if(cur.length)seg.push(cur);cur=[]}else cur.push(x(i).toFixed(1)+','+y(p.v).toFixed(1))});if(cur.length)seg.push(cur);
+ seg.forEach(function(c){if(c.length>1)g+='<polyline points="'+c.join(' ')+'" fill="none" stroke="#2563EB" stroke-width="2" stroke-linejoin="round"/>'});
+ pts.forEach(function(p,i){if(p.v==null)return;g+='<g><circle cx="'+x(i)+'" cy="'+y(p.v)+'" r="10" fill="transparent"><title>'+p.d+' · FPY '+p.v.toFixed(1)+'% ('+p.k+' / '+p.n+' 배치)</title></circle><circle cx="'+x(i)+'" cy="'+y(p.v)+'" r="4" fill="#2563EB" stroke="#fff" stroke-width="2" pointer-events="none"/></g>'});
+ return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="날짜별 FPY">'+g+'</svg>'}
+function kpBars(rows,max,fmt,color){if(!rows.length)return '<div class="empty">기록 없음</div>';return rows.map(function(r){var w=max?Math.max(0,r.v)/max*100:0;return '<div class="kp-br" title="'+esc(r.tip||'')+'"><b>'+esc(r.k)+'</b><div class="track"><div class="fill" style="width:'+w.toFixed(1)+'%;background:'+(color||'var(--mix)')+'"></div></div><span><b>'+fmt(r.v)+'</b>'+(r.sub?' <small>'+esc(r.sub)+'</small>':'')+'</span></div>'}).join('')}
+function renderKpi(){var box=document.getElementById('v-kpi');if(!box)return;var X=kpData(KP),B=X.B,ok=B.filter(function(x){return x.ok}),adj=B.filter(function(x){return !x.ok});
+ var dB=B.filter(function(x){return x.a!=null&&x.f!=null}).map(function(x){return Math.abs(x.f-x.a)}),cyc=B.filter(function(x){return x.cyc!=null}).map(function(x){return x.cyc});
+ var avg=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null};
+ var head='<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><div><h2 style="margin:0;font-size:20px;font-weight:800">FPY <small style="font-size:13px;color:var(--mute);font-weight:600">First Pass Yield · 배합 일발 합격률</small></h2><span class="note">'+X.start+' ~ '+X.end+' · 제품생산작업일보 배치 기준 · 조정 없이 Brix가 한 번에 맞은 배치 비율</span></div><div class="tabs">'+[[7,'최근 7일'],[30,'최근 30일'],[90,'최근 90일']].map(function(p){return '<button type="button" class="'+(KP===p[0]?'on':'')+'" onclick="KP='+p[0]+';renderKpi()">'+p[1]+'</button>'}).join('')+'</div></div>';
+ var K=[['FPY (일발 합격률)',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치'],['착즙 고형분 수율','자료 부족','분리유액 투입량(kg) 기록 없음']];
+ var h=head+'<div class="kp">'+K.map(function(k,i){return '<div style="background:#fff"><span>'+k[0]+'</span><b'+(i===4?' style="color:var(--empty)"':'')+'>'+k[1]+'</b><small>'+k[2]+'</small></div>'}).join('')+'</div>';
+ if(!B.length){box.innerHTML=h+'<div class="card"><div class="empty">이 기간 제품생산작업일보에 Brix를 적은 배치가 없습니다.</div></div>';return}
+ var byD={};B.forEach(function(x){var o=byD[x.d]=byD[x.d]||{n:0,k:0};o.n++;if(x.ok)o.k++});
+ var pts=X.days.map(function(d){var o=byD[d];return {d:d,v:o?kpPct(o.k,o.n):null,k:o?o.k:0,n:o?o.n:0}});
+ h+='<section class="card"><h2>날짜별 FPY 추이</h2><span class="note">점에 마우스를 올리면 그날 배치 수 · 일지가 없는 날은 비움</span>'+kpLine(pts)+'</section>';
+ var byH=LINES.map(function(L){var a=B.filter(function(x){return x.h===L.h}),k=a.filter(function(x){return x.ok}).length;return {k:L.h+'호기',v:a.length?kpPct(k,a.length):0,n:a.length,sub:k+'/'+a.length,tip:L.h+'호기 FPY '+(a.length?kpPct(k,a.length).toFixed(1)+'%':'기록 없음')}}).filter(function(r){return r.n});
+ var P={};B.forEach(function(x){var nm=x.prod||'품목 미기재',o=P[nm]=P[nm]||{n:0,k:0};o.n++;if(x.ok)o.k++});
+ var byP=Object.keys(P).map(function(nm){var o=P[nm];return {k:nm,v:kpPct(o.k,o.n),n:o.n,sub:o.k+'/'+o.n,tip:nm+' · '+o.n+'배치'}}).sort(function(a,b){return b.n-a.n}).slice(0,10).sort(function(a,b){return a.v-b.v});
+ h+='<div class="kp-2"><section class="card"><h2>호기별 FPY</h2>'+kpBars(byH,100,kpFmt)+'</section><section class="card"><h2>제품별 FPY <small class="note">배치 많은 10개 · 낮은 순</small></h2>'+kpBars(byP,100,kpFmt).replace(/<div class="kp-br"/g,'<div class="kp-br kp-wide"')+'</section></div>';
+ var BK=[['0',function(v){return v===0}],['0.1 이하',function(v){return v>0&&v<=0.1}],['0.1 ~ 0.3',function(v){return v>0.1&&v<=0.3}],['0.3 ~ 0.5',function(v){return v>0.3&&v<=0.5}],['0.5 ~ 1.0',function(v){return v>0.5&&v<=1}],['1.0 초과',function(v){return v>1}]];
+ var hist=BK.map(function(b){var c=dB.filter(function(v){return b[1](Math.round(v*100)/100)}).length;return {k:b[0],v:c,sub:'',tip:'보정폭 '+b[0]+' · '+c+'배치'}}),hm=Math.max.apply(null,hist.map(function(r){return r.v}).concat([1]));
+ var cH=LINES.map(function(L){var a=B.filter(function(x){return x.h===L.h&&x.cyc!=null}).map(function(x){return x.cyc});return {k:L.h+'호기',v:avg(a)||0,n:a.length,sub:a.length+'배치',tip:L.h+'호기 평균 '+(a.length?dur(avg(a)):'기록 없음')}}).filter(function(r){return r.n}),cm=Math.max.apply(null,cH.map(function(r){return r.v}).concat([1]));
+ h+='<div class="kp-2"><section class="card"><h2>Brix 보정폭 분포 <small class="note">|최종 − 초기 Brix|</small></h2>'+kpBars(hist.map(function(r){r.sub='';return r}),hm,function(v){return v+'배치'},'#0891B2').replace(/<div class="kp-br"/g,'<div class="kp-br kp-wide"')+'</section><section class="card"><h2>호기별 평균 배합 시간 <small class="note">분리유액 유입 → 혼합 완료</small></h2>'+kpBars(cH,cm,dur,'#7C3AED')+'</section></div>';
+ if(adj.length)h+='<section class="card"><h2>재조정한 배치 <small class="note">'+adj.length+'배치 · 최근 30개</small></h2><div class="tw"><table><thead><tr><th>날짜</th><th>호기</th><th>배치</th><th>제품</th><th>초기 Brix</th><th>조정 내용</th><th>최종 Brix</th></tr></thead><tbody>'+
+  adj.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:a.h-b.h}).slice(0,30).map(function(x){return '<tr><td>'+(+x.d.slice(5,7))+'/'+(+x.d.slice(8,10))+'</td><td>'+x.h+'호기</td><td>'+esc(x.b)+'</td><td>'+esc(x.prod||'-')+'</td><td>'+(x.a==null?'-':x.a)+'</td><td>'+esc(x.adj)+'</td><td>'+(x.f==null?'-':x.f)+'</td></tr>'}).join('')+'</tbody></table></div></section>';
+ box.innerHTML=h}
+(function(){var st=document.createElement('style');st.textContent='.kp-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.kp-br{display:grid;grid-template-columns:56px 1fr 130px;gap:10px;align-items:center;font-size:13px;margin:3px 0}.kp-br.kp-wide{grid-template-columns:170px 1fr 120px}.kp-br>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kp-br small{color:var(--mute)}@media(max-width:900px){.kp-2{grid-template-columns:1fr}}';document.head.appendChild(st)})();
 /* 플립 시계 */
 var FL=null;
 function flipBuild(){var f=document.getElementById('flip');if(!f)return;var h='';['h','h','m','m','s','s'].forEach(function(g,i){if(i===2||i===4)h+='<i class="fsep">:</i>';h+='<span class="fd'+(g==='s'?' sm':'')+'" data-i="'+i+'"><span class="t"><b></b></span><span class="b"><b></b></span></span>'});f.innerHTML=h;FL=[].slice.call(f.querySelectorAll('.fd'))}
@@ -958,7 +1001,7 @@ function tick(){if(!FL)flipBuild();if(!FL)return;var n=new Date(),s=pad(n.getHou
 function goPortal(){location.href='index.html#/overview'}
 function summerUI(){var b=document.getElementById('summerBtn');b.textContent=SUMMER?'하절기 기준 적용 중':'하절기 기준 꺼짐';b.setAttribute('aria-pressed',SUMMER?'true':'false')}
 document.getElementById('summerBtn').onclick=function(){SUMMER=!SUMMER;try{localStorage.setItem('mix_summer',SUMMER?'1':'0')}catch(e){}summerUI();document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''});render()};
-function render(){if(!DATA)return;try{if(TAB==='old'||TAB==='new')renderLive();else if(TAB==='silo'){LIVE=computeLive();headAlert(LIVE);renderSilo()}else if(TAB==='mgr')renderMgr()}catch(e){console.error(e)}}
+function render(){if(!DATA)return;try{if(TAB==='old'||TAB==='new')renderLive();else if(TAB==='silo'){LIVE=computeLive();headAlert(LIVE);renderSilo()}else if(TAB==='mgr')renderMgr();else if(TAB==='kpi')renderKpi()}catch(e){console.error(e)}}
 function session(){var s=null;try{s=JSON.parse(sessionStorage.getItem('yum_sess')||localStorage.getItem('yum_sess')||'null')}catch(e){}if(!s)return null;if(s.exp&&Date.now()>s.exp)return null;return s}
 /* 2026-12-22 켜 두는 동안 로그인 유지 (안쪽 화면 생산계획표 변환 · 근무 · 지연/정비가 다시 로그인하지 않게) */
 setInterval(function(){try{['sessionStorage','localStorage'].forEach(function(k){var st=window[k],raw=st.getItem('yum_sess');if(!raw)return;var x=JSON.parse(raw);if(!x||!x.uid)return;var now=Date.now(),span=x.span||12*3600e3;x.span=span;x.ref=now;x.exp=now+span;st.setItem('yum_sess',JSON.stringify(x))})}catch(e){}},60000);
