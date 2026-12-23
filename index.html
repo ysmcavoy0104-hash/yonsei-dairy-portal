@@ -28270,15 +28270,28 @@ function actSegs(D,h){/* 2026-12-16 지난 날도 실적 막대(멸균 · 생산
 function tbl(head,rows){return '<table class="ydq-t"><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
 /* 2026-12-23 근무 표 이름 순서: 직급 높은 사람이 앞 → 같은 직급이면 입사 순(먼저 입사한 사람 앞)
    직급 = 사용자 계정의 직급 · 입사 순 = 근무 집계표(엑셀 근무일보) 명단 순서(회사 명단이 직급 · 입사 순으로 정리돼 있음) */
-var RK=['공장장','본부장','부문장','부장','차장','팀장','과장','대리','반장','조장','주임','기사','사원','수습'];
+var RK=['공장장','본부장','부문장','부장','차장','팀장','파트장','과장','계장','직장','대리','반장','조장','주임','기장','기사','사원','수습'];
 function nameRank(){var now=Date.now();if(nameRank.c&&now-nameRank.t<5000)return nameRank.c;var M={},K=function(q){return String(q||'').replace(/\s+/g,'')};
  try{var A=DB.data.attSheet||{};Object.keys(A).forEach(function(tm){var ym=Object.keys(A[tm]||{}).sort().pop(),P=ym&&A[tm][ym]&&A[tm][ym].people||[];P.forEach(function(o,i){var k=K(o&&o.n);if(k&&!(k in M))M[k]={i:i,r:99}})})}catch(e){}
  try{(DB.data.users||[]).forEach(function(u){var k=K(u.name);if(!k||k==='-')return;var t=String(u.title||'')+' '+String(u.pos||''),r=99;RK.some(function(x,j){if(t.indexOf(x)>=0){r=j;return true}});if(!M[k])M[k]={i:9999,r:r};else M[k].r=Math.min(M[k].r,r);var j=Date.parse(u.hired||u.hireDate||'');if(!isNaN(j))M[k].h=j})}catch(e){}
+ try{(window.YSched&&YSched._staff?YSched._staff():[]).forEach(function(p){if(!p||!p.lead)return;var k=K(p.n);if(!M[k])M[k]={i:9999,r:99};M[k].r=Math.min(M[k].r,RK.indexOf('조장'))})}catch(e){}
+ /* 「이름 순서」에서 직접 정한 순서가 있으면 그것이 먼저 */
+ try{(DB.data.nameOrder||[]).forEach(function(n,i){var k=K(n);if(!k)return;if(!M[k])M[k]={i:9999,r:99};M[k].o=i})}catch(e){}
  nameRank.c=M;nameRank.t=now;return M}
+window.yumNameRankReset=function(){nameRank.c=null};
 function byRank(L){var M=nameRank(),K=function(q){return String(q&&q.n!=null?q.n:q||'').replace(/\s+/g,'')},o=function(q){return M[K(q)]||{i:9999,r:99}};
- return (L||[]).map(function(q,i){return {q:q,i:i}}).sort(function(a,b){var A=o(a.q),B=o(b.q);return (A.r-B.r)||((A.h||0)&&(B.h||0)?A.h-B.h:0)||(A.i-B.i)||(a.i-b.i)}).map(function(z){return z.q})}
+ return (L||[]).map(function(q,i){return {q:q,i:i}}).sort(function(a,b){var A=o(a.q),B=o(b.q),ao=A.o!=null?A.o:1e9,bo=B.o!=null?B.o:1e9;return (ao-bo)||(A.r-B.r)||((A.h||0)&&(B.h||0)?A.h-B.h:0)||(A.i-B.i)||(a.i-b.i)}).map(function(z){return z.q})}
 window.yumByRank=byRank;
-function crewBox(title,x,tot,miss,key){var h='<section class="ydq-c"><h3>'+title+' 근무 · '+(x?x.n:0)+'명'+(tot?'('+tot+'명)':'')+(canUp()&&key?'<button type="button" class="ydq-ed" data-dqe="'+key+'">편집</button>':'')+'</h3>';
+/* 이름 순서 직접 정하기: 근무 표의 이름을 한 줄에 한 명씩, 위에서부터 앞에 나올 순서로 (모든 팀 근무 표에 공통) */
+document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('[data-dqo]');if(!b)return;ev.preventDefault();ev.stopPropagation();
+ var sec=b.closest('.ydq-c'),cur=[];if(sec)sec.querySelectorAll('.ydq-nm span').forEach(function(x){var n=x.textContent.trim();if(n&&cur.indexOf(n)<0)cur.push(n)});
+ var saved=(DB.data.nameOrder||[]).slice(),L=saved.concat(byRank(cur).filter(function(n){return saved.indexOf(n)<0}));
+ U.modal('이름 순서 — '+b.getAttribute('data-dqo')+' 근무','<div style="font-size:13.5px;color:#374151;margin-bottom:8px">위에서부터 앞에 나올 순서로 한 줄에 한 명씩 적어 주세요 (직급 높은 사람 → 같은 직급은 입사 순). 모든 팀 근무 표에 똑같이 적용됩니다.</div><textarea id="dqo-ta" style="width:100%;height:340px;font-size:15px;line-height:1.6">'+E(L.join('\n'))+'</textarea>',
+  {size:'sm',foot:'<button class="btn btn-o btn-sm" onclick="U.closeModal()">취소</button><button class="btn btn-p btn-sm" id="dqo-ok">저장</button>',onopen:function(){var ok=document.getElementById('dqo-ok');if(ok)ok.onclick=function(){
+   var v=document.getElementById('dqo-ta').value.split(/\n/).map(function(x){return x.replace(/\s+/g,'')}).filter(Boolean),seen={};v=v.filter(function(n){if(seen[n])return false;seen[n]=1;return true});
+   DB.data.nameOrder=v;DB.data.nameOrderAt=new Date().toISOString();nameRank.c=null;try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}
+   U.closeModal();try{U.toast('이름 순서를 저장했습니다.','ok')}catch(e){}try{App.render()}catch(e){}}}})},true);
+function crewBox(title,x,tot,miss,key){var h='<section class="ydq-c"><h3>'+title+' 근무 · '+(x?x.n:0)+'명'+(tot?'('+tot+'명)':'')+(canUp()&&x&&x.rows&&x.rows.length?'<button type="button" class="ydq-ed" data-dqo="'+E(title)+'"'+(key?' style="margin-left:auto;margin-right:6px"':'')+'>이름 순서</button>':'')+(canUp()&&key?'<button type="button" class="ydq-ed" data-dqe="'+key+'"'+(x&&x.rows&&x.rows.length?' style="margin-left:0"':'')+'>편집</button>':'')+'</h3>';
  /* 2026-12-16 토 · 일 계량실처럼 그날 전원 휴무면 노란 칸 대신 다른 칸과 같은 한 줄 */
  if(x&&!x.rows.length&&x.auto)return h+'<div class="ydq-ft">휴무: 전체 휴무</div></section>';
  /* 퇴사 · 이동한 사람은 근무 · 휴무 이름에서 뺌 */
