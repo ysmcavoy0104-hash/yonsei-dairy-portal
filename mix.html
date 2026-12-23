@@ -324,7 +324,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
     </div>
    </div>
    <div class="hero-r">
-    <div class="chip fclock" role="timer" aria-live="off" aria-label="현재 시각"><span id="cdate">----</span><div class="flip" id="flip"></div></div>
+    
     <div class="chip" id="alertChip"><span>품질 주의</span><b id="alertN">0건</b></div>
     <button class="btn ghost" id="summerBtn" type="button"></button>
     <button class="btn gold" type="button" onclick="goPortal()">부문포털로 <span aria-hidden="true">→</span></button>
@@ -602,7 +602,21 @@ function computeLive(){
     else if(w>=cat.insp){o.lv='amber';o.sub='추가 검사 · '+dur(w);o.msg='배합 완료 후 '+dur(w)+' 경과 — 추가 검사 기준('+dur(cat.insp)+')을 넘었습니다. pH · Brix · 침전도 검사를 하세요. 냉각 이송 기준('+dur(cat.silo)+')까지 '+dur(cat.silo-w)+' 남았습니다'+(proj>cat.silo?' — 이송이 끝나면 기준을 넘을 것으로 예상되니 냉각 이송을 검토하세요.':'. 시간이 빠듯하면 생산 중 10분 간격으로 검사하세요.')}
     else if(proj>cat.silo){o.lv='pred';o.sub='대기 '+dur(w)+' · 초과 예상';o.msg='앞 배치 이송이 끝난 뒤 이송하면 '+hh(projEnd)+'에 끝나며, 그때 배합 완료 후 경과 시간은 '+dur(proj)+'입니다. 기준('+dur(cat.silo)+')을 넘을 것으로 예상되니 냉각 이송을 검토하거나 생산 중 10분 간격(pH · Brix · 침전도)으로 검사하세요.'}
     else o.sub='대기 '+dur(w)+' · 검사까지 '+dur(cat.insp-w);
-    o.wait=w;o.queue=Math.max(m,movEnd||m)}
+    o.wait=w;o.queue=Math.max(m,movEnd||m);
+    /* 2026-12-23 이송 대기 원인 자동 구분 (작업자 추가 입력 없이, 이미 있는 기록으로)
+       ① 같은 호기 뒤 배치는 이송 시각이 적혔는데 이 배치만 비었으면 → 이송 시각 미기록(기록 누락)으로 봄 (배합 → 멸균은 먼저 끝난 배치부터 보냄)
+       ② 멸균팀 포털 실시간에서 멸균 N호기가 정지 · 대기 · CIP면 → 실제 대기 (멸균 쪽 원인)
+       ③ 멸균 N호기가 가동 중이면 → 앞 배치 이송이 끝나길 기다리는 순서 대기
+       ④ 일지를 1시간 넘게 저장하지 않았으면 → 기록이 늦어지는 중일 수 있음 */
+    try{var WH=[],nx=P.batches.filter(function(x){return x.i>b.i&&x.tmov!=null}).sort(function(x,y){return x.tmov-y.tmov})[0],SW=(pstat==='정비')?null:sterNow(L.h);
+     if(nx)WH.push(['이송 기록 누락 추정',nx.label+' 배치는 '+hh(nx.tmov)+'에 이송 기록이 있는데 '+b.label+'은 이송 시각이 비어 있습니다 — 이송했다면 일지에 이송 시간만 적어 주세요.']);
+     if(SW&&SW.live&&!SW.run)WH.push(['멸균 대기 (실제 대기)','멸균 '+L.h+'호기가 '+(SW.label||'정지')+' 상태라 보내지 못하고 있는 것으로 보입니다 (멸균팀 포털 실시간).']);
+     else if(SW&&SW.run&&!nx)WH.push(['순서 대기','멸균 '+L.h+'호기는 가동 중 — 앞 배치 이송이 끝나면 이어서 보냅니다 ('+SW.src+').']);
+     var up=Date.parse((doc&&(doc.updatedAt||doc.createdAt))||''),ag=isNaN(up)?null:(Date.now()-up)/60000;
+     if(ag!=null&&ag>=60&&!nx)WH.push(['일지 갱신 지연','이 일지는 '+dur(ag)+' 전에 마지막으로 저장됐습니다 — 이송을 했는데 아직 안 적은 것일 수 있습니다.']);
+     if(!WH.length&&w>=60)WH.push(['원인 확인 안 됨','멸균 '+L.h+'호기 실시간 상태를 받지 못해 실제 대기인지 확인하지 못했습니다.']);
+     if(WH.length){o.why=WH;o.sub+=' · '+WH[0][0];o.msg=(o.msg?o.msg+' ':'')+'[원인] '+WH.map(function(x){return x[1]}).join(' ');o.title=WH.map(function(x){return x[0]+': '+x[1]}).join('\n')}
+     if(nx)missing.push({room:L.room,where:L.h+'호기 '+id+' · '+b.label,what:'뒤 배치('+nx.label+')는 이송 기록이 있는데 이 배치 이송 시간 미입력',form:'제품생산작업일보 · 이송 시간'})}catch(e){}}
    else if(b){o.state='혼합 중';o.color='var(--mix)';o.sp=1;var st=b.tin!=null?b.tin:null;o.level=st!=null?Math.min(.95,.35+(m-st)/avgMix*.6):.6;o.sub=st!=null?'완료 예상 '+hh(st+avgMix):'유입 시각 미기록';o.eta=st!=null?st+avgMix:null}
    else if(!b&&P.batches.length&&P.planned&&ti<P.planned&&!(c&&c.e==null))projNext(o,ti,null);
    else if(c)cipState();
@@ -744,7 +758,7 @@ function renderDetail(){
  var b=t.batch,c=x.cat,lv=t.lv,sp=specFor(b?b.prod:x.P.product);
  function row(k,v,badge){return '<div class="row"><span class="k">'+k+'</span><span class="v">'+esc(v||'-')+(badge||'')+'</span></div>'}
  var msg=lv?'<div class="msg" style="background:'+(lv==='red'?'#FEE2E2':'#FEF3C7')+';color:'+(lv==='red'?'#7F1D1D':'#78350F')+'">'+(lv==='red'?'품질 이상 주의':lv==='amber'?'추가 검사 필요':'기준 초과 예상')+' — '+esc(t.msg)+'</div>':'';
- var facts=b?[row('제품',b.prod),row('상태',t.state+' · '+t.sub),row('분리유액 유입 · 확인',(b.tin!=null?hh(b.tin):'-')+' · '+(b.inW||'-')),row('농도 · pH',(b.conc||'-')+' · '+(b.ph||'-')),row('초기 Brix → 조정 → 최종',(b.brix0||'-')+' → '+(b.adj||'-')+' → '+(b.brix||'-')),row('탱크 레벨 · 온도',(b.lvl?b.lvl+'%':'-')+' · '+(b.temp?b.temp+'℃':'-')),row('혼합 완료 · 작업자',(b.tmix!=null?hh(b.tmix):'-')+' · '+(b.mixer||'-')),row('이송 · 작업자',(b.tmov!=null?hh(b.tmov):'-')+' · '+(b.mover||'-')),row('제품 Brix',b.pbrix)].join(''):'<div class="empty">이 탱크에 오늘 배치 기록이 없습니다.</div>';
+ var facts=b?[row('제품',b.prod),row('상태',t.state+' · '+t.sub),(t.why?row('대기 원인',t.why.map(function(x){return x[0]+' — '+x[1]}).join(' / ')):''),row('분리유액 유입 · 확인',(b.tin!=null?hh(b.tin):'-')+' · '+(b.inW||'-')),row('농도 · pH',(b.conc||'-')+' · '+(b.ph||'-')),row('초기 Brix → 조정 → 최종',(b.brix0||'-')+' → '+(b.adj||'-')+' → '+(b.brix||'-')),row('탱크 레벨 · 온도',(b.lvl?b.lvl+'%':'-')+' · '+(b.temp?b.temp+'℃':'-')),row('혼합 완료 · 작업자',(b.tmix!=null?hh(b.tmix):'-')+' · '+(b.mixer||'-')),row('이송 · 작업자',(b.tmov!=null?hh(b.tmov):'-')+' · '+(b.mover||'-')),row('제품 Brix',b.pbrix)].join(''):'<div class="empty">이 탱크에 오늘 배치 기록이 없습니다.</div>';
  if(t.cip)facts+=row('최근 CIP',hh(t.cip.s)+' ~ '+(t.cip.e!=null?hh(t.cip.e):'진행 중')+(t.cip.kind?' · '+t.cip.kind:''));
  var specs=[row('제품 분류',c.name),row('혼합 원료 → 이송',c.mixMove),row('주요 배합 순서',c.order),row('혼합 탱크 운영',c.tanks),row('추가 검사 (pH · Brix · 침전도)','배합 완료 후 '+dur(c.insp)+' 경과 시'+(c.note?' ('+c.note+')':'')),row('SILO 냉각 이송',dur(c.silo)+' 초과 시'+(c.sn?(SUMMER?' (하절기)':' (하절기 2시간)'):''))].join('')+
   (sp?row('원료',sp.material)+row('멸균 조건',[sp.temp,sp.hold].filter(Boolean).join(' · '))+row('균질압',sp.press)+row('규격 출처','생산계획표 품목 '+sp.code):row('멸균 조건 · 규격','생산계획표 품목 규격과 이름이 맞지 않아 표시 못함'));
