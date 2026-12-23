@@ -969,6 +969,23 @@ function kpData(days,back){var end=back?addDays(today(),-back):today(),t=new Dat
   (P.batches||[]).forEach(function(b){var a=num(b.brix0),f=num(b.brix);A.push({d:ds,h:L.h,i:b.i,b:b.label,prod:b.prod||'',f:f,tin:b.tin,tmix:b.tmix,tmov:b.tmov});if(a==null&&f==null)return;B.push({d:ds,h:L.h,b:b.label,prod:b.prod||'',a:a,f:f,adj:String(b.adj||'').trim(),ok:kpNoAdj(b.adj),cyc:(b.tin!=null&&b.tmix!=null&&b.tmix>=b.tin&&b.tmix-b.tin<600)?b.tmix-b.tin:null})})})});
  var days_=[];for(var i=0;i<days;i++){var x=new Date(start+'T00:00:00');x.setDate(x.getDate()+i);days_.push(dstr(x))}
  return {B:B,A:A,LD:LD,start:start,end:end,days:days_}}
+/* 착즙 수율 — 착즙팀 업무포털 board-feed kind:'yield' (날짜 · WT/데칸타별 콩 투입 · 생산량) · juice-proxy · 10분마다 */
+var JY={};
+function jyLoad(F,T){var k=F+'|'+T,c=JY[k];if(c&&(c.busy||Date.now()-c.at<10*60e3))return c;c=JY[k]={busy:true,at:Date.now(),rows:c&&c.rows,err:null};(async function(){try{
+  var g=SB&&await SB.auth.getSession(),ses=g&&g.data&&g.data.session;if(!ses){c.err='로그인 세션 없음';return}
+  var r=await fetch(SUPA_URL+'/functions/v1/juice-proxy',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_ANON,Authorization:'Bearer '+ses.access_token},body:JSON.stringify({kind:'yield',from:F,to:T})});
+  var j=await r.json().catch(function(){return null});if(r.ok&&j&&!j.error){var L=Array.isArray(j)?j:Array.isArray(j.records)?j.records:Array.isArray(j.rows)?j.rows:[];c.rows=L}else c.err=(j&&j.error)||('응답 '+r.status)
+ }catch(e){c.err=String(e&&e.message||e)}finally{c.busy=false;c.at=Date.now();if(TAB==='kpi')try{renderKpi()}catch(e){}}})();return c}
+function jySum(X){var c=jyLoad(X.start,X.end);if(!c.rows)return {wait:c.busy,err:c.err};var o={wb:0,wo:0,db:0,do_:0,wp:[],dp:[],n:0};
+ c.rows.forEach(function(r){var d=String(r.date||r.day||'').slice(0,10);if(d<X.start||d>X.end)return;var eq=String(r.equipment||r.route||r.line_name||r.line||''),dc=/데칸|decant/i.test(eq),b=+(r.bean_kg||r.bean||0)||0,out=+(r.output_kg||r.output||r.out_kg||0)||0,yp=r.yield_pct!=null&&r.yield_pct!==''?+r.yield_pct:null;o.n++;
+  if(dc){o.db+=b;o.do_+=out;if(yp!=null&&isFinite(yp))o.dp.push(yp)}else{o.wb+=b;o.wo+=out;if(yp!=null&&isFinite(yp))o.wp.push(yp)}});
+ var av=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null},rt=function(out,b){return b>0&&out>0?out/b:null};
+ return {n:o.n,all:rt(o.wo+o.do_,o.wb+o.db),wt:rt(o.wo,o.wb),dc:rt(o.do_,o.db),wtp:av(o.wp),dcp:av(o.dp),bean:o.wb+o.db}}
+function jyTile(X){var J=jySum(X);if(J.wait&&J.n==null)return ['착즙 수율','불러오는 중','착즙팀 업무포털','#94A3B8'];if(J.err&&J.n==null)return ['착즙 수율','연결 안 됨','착즙팀 업무포털 · '+String(J.err).slice(0,30),'#94A3B8'];
+ if(!J.n)return ['착즙 수율','기록 없음','이 기간 착즙팀 수율 기록 없음','#94A3B8'];
+ var f=function(v){return v==null?'—':v.toFixed(1)+'kg'},fp=function(v){return v==null?'—':v.toFixed(1)+'%'};
+ if(J.all!=null)return ['착즙 수율 (콩 1kg당 두유액)',f(J.all),'WT '+f(J.wt)+' · 데칸타 '+f(J.dc)+' · 콩 '+Math.round(J.bean).toLocaleString()+'kg'];
+ return ['착즙 수율','WT '+fp(J.wtp),'데칸타 '+fp(J.dcp)+' · 착즙팀 업무포털']}
 function kpPct(k,n){return n?Math.round(k/n*1000)/10:null}
 function kpFmt(v){return v==null?'—':v.toFixed(1)+'%'}
 function kpLine(pts,lab){lab=lab||'FPY';var W=760,H=220,l=40,r=12,t=14,b=30,iw=W-l-r,ih=H-t-b,n=pts.length,x=function(i){return l+(n<=1?iw/2:i*iw/(n-1))},y=function(v){return t+ih-(v/100)*ih};
@@ -983,8 +1000,8 @@ function renderKpi(){var box=document.getElementById('v-kpi');if(!box)return;var
  var dB=B.filter(function(x){return x.a!=null&&x.f!=null}).map(function(x){return Math.abs(x.f-x.a)}),cyc=B.filter(function(x){return x.cyc!=null}).map(function(x){return x.cyc});
  var avg=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null};
  var head=kpHead(X,'FPY','First Pass Yield · 배합 일발 합격률','조정 없이 Brix가 한 번에 맞은 배치 비율');
- var K=[['FPY (일발 합격률)',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치'],['착즙 고형분 수율','자료 부족','분리유액 투입량(kg) 기록 없음']];
- var h=head+'<div class="kp">'+K.map(function(k,i){return '<div style="background:#fff"><span>'+k[0]+'</span><b'+(i===4?' style="color:var(--empty)"':'')+'>'+k[1]+'</b><small>'+k[2]+'</small></div>'}).join('')+'</div>';
+ var K=[['FPY (일발 합격률)',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치'],jyTile(X)];
+ var h=head+kpTiles(K);
  if(!B.length){box.innerHTML=h+'<div class="card"><div class="empty">이 기간 제품생산작업일보에 Brix를 적은 배치가 없습니다.</div></div>';return}
  var byD={};B.forEach(function(x){var o=byD[x.d]=byD[x.d]||{n:0,k:0};o.n++;if(x.ok)o.k++});
  var pts=X.days.map(function(d){var o=byD[d];return {d:d,v:o?kpPct(o.k,o.n):null,k:o?o.k:0,n:o?o.n:0}});
