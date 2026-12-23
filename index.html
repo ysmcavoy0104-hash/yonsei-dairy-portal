@@ -366,6 +366,8 @@ h1.pgt{font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
    ① 다른 사람이 저장할 때마다(6초마다 확인) 지금 화면을 통째로 다시 그리던 것 → 스크롤 · 클릭 · 입력 중이면 손을 뗀 뒤(2.5초 조용할 때) 한 번만 다시 그림
    ② 이 창이 안 보일 때(다른 탭 · 최소화)는 3초보다 자주 도는 화면 보조 작업을 쉼 → 돌아오면 바로 다시
    ③ 새로고침 직후 15초 안에 사용자가 누르지 않았는데 생산현황 · 착즙 · 홈 화면으로 저절로 넘어가면 보던 화면으로 되돌림 */
+/* 배합 포털 등에 칸으로 띄울 때(embed=1)는 메뉴가 없으니 「메뉴 숨기기」 버튼도 숨김 */
+try{if(/[?&]embed=1(&|$)/.test(location.search))document.write('<style>#sb-tg{display:none!important}</style>')}catch(e){}
 (function(){var LI=0,DT=null,dirty=0;['pointerdown','keydown','wheel','touchstart','input'].forEach(function(e){addEventListener(e,function(){LI=Date.now()},{capture:true,passive:true})});
  addEventListener('scroll',function(){LI=Date.now()},{capture:true,passive:true});
  window.yumLastInput=function(){return LI};
@@ -27457,7 +27459,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
- {d:'12.15',v:'v.15-162',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍) · 그런 WT는 그 배합 호기와 바로 이어 빈쿠커→WT→배합 점선이 한 색 · 공용 배관 점선은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞 점선 없앰)'},
+ {d:'12.15',v:'v.15-163',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍) · 그런 WT는 그 배합 호기와 바로 이어 빈쿠커→WT→배합 점선이 한 색 · 공용 배관 점선은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞 점선 없앰)'},
  {d:'12.15',v:'v.15-12',tag:'ap',t:'결재함 「하나로 합치기」 · 날짜 칸 확인',by:'함진식',ds:'저장한 날과 일지 날짜가 2일 이상 차이 나는 일지에 「⚠ 일지 날짜 12/3 · 저장 12/14 — 날짜 칸 확인」 · 그런 묶음은 「하나로 합치기」 대신 「열어서 날짜 고치기」와 「그래도 합치기」(한 번 더 확인) · 결재 올릴 때 경고창과 일지 위 안내에도 같은 문구'},
  {d:'12.15',v:'v.15-159',tag:'plan',t:'생산 · 근무 계획 · 오늘 포장팀 근무',x:'포장팀 포털 실시간 편성이 일부만 올라온 날(예: 16:00조 비어 있음)은 올린 포장팀 주간 계획서 근무로 보여 줌'},{d:'12.15',v:'v.15-35',tag:'fix',t:'메뉴 누르면 착즙 대시보드로 튕기던 것',x:'생산 · 근무 계획 등을 누를 때 화면이 그려지기 전 잠깐 비어 있거나 옛 대시보드 함수가 불리면 착즙 대시보드로 옮겨 가던 것 → 옛 대시보드 주소이거나 1초 넘게 비어 있을 때만 옮김'},{d:'12.15',v:'v.15-34',tag:'plan',t:'생산 · 근무 계획 · 멸균팀 · 착즙 · 4층 근무 자동',x:'멸균팀 칸 = 멸균팀 포털 근무 · 착즙 · 4층 = 착즙팀 포털 근무 (받은 자료에 근무가 있으면 자동, 못 받는 날만 「편집」 / 주간근무계획)'},{d:'12.15',v:'v.15-33',tag:'oee',t:'멸균 자료 빠르게 보기 · 빈 멸균기 줄 빼기',x:'한 번 받은 지난 날짜 멸균 업무일지 · 멸균 OEE를 이 컴퓨터에 저장해 다음부터 바로 그림 (새 자료는 뒤에서 확인) · 생산 · 특이사항 없는 멸균기 줄은 안 보임'},{d:'12.15',v:'v.15-32',tag:'oee',t:'멸균 업무일지 받기 수정',x:'멸균 업무일지가 「불러오는 중」에 멈추던 것 → 멸균 실시간 · 계획과 같은 길로 받고, 실패하면 이유를 노란 줄에 표시'},{d:'12.15',v:'v.15-31',tag:'oee',t:'설비 타임라인 · 멸균 줄 항상 표시',x:'멸균 자료를 못 받아도 멸균 1~5호기 줄을 남기고 「멸균 자료 없음」과 받은 자료(자세히)를 보여 줌'},{d:'12.15',v:'v.15-30',tag:'oee',t:'설비 타임라인 · 전체 · 멸균 · 포장 버튼 없앰',x:'타임라인은 항상 멸균 · 포장을 함께 보여 줌 (처음 화면에 포장만 나오던 것 수정)'},{d:'12.15',v:'v.15-29',tag:'oee',t:'설비 타임라인 · 지난 날짜 멸균 줄',x:'멸균 업무일지에 호기가 한 줄에 묶여 오거나 시각이 목록 안에 있어도 읽음 · 막대가 없으면 받은 자료(첫 줄 원본)를 「자세히」로 표시'},{d:'12.15',v:'v.15-28',tag:'oee',t:'설비 타임라인 · 줄을 눌러야 자료가 보이던 것',x:'설비 타임라인 화면은 멸균 업무일지 · 멸균팀 OEE · 포장 일보가 늦게 도착해도 다시 그리지 않아, 줄을 누르기 전까지 「업무일지 없음」 등 빈 화면이 남았음 → 자료가 도착하면 바로 다시 그림 (펼친 줄 · 스크롤 유지, 1분마다도 새로)'},{d:'12.15',v:'v.15-27',tag:'ppl',t:'포장팀 주간근무 계획서 PDF 글자 읽기 (함진식 요청 1)',x:'「PDF 올리기」로 상온제품포장팀 주간근무 계획서를 올리면 그림이 아니라 글자 · 색을 읽어 요일별 포장팀 근무(출근 시각 · 조장 · 호기 · 인원 · 휴무, 파랑 = 후포장)로 저장 · 두 글자 이름은 성까지 맞춤 · 「확인 · 고치기」 창에서 고침 · 오늘은 포장팀 포털 실시간 편성이 있으면 그것 먼저'},{d:'12.15',v:'v.15-26',tag:'ppl',t:'생산 · 근무 계획 보완 · 타임라인 06시 빗금 막대 없앰 (함진식 요청 4 · 5 · 6)',x:'계량실 기본 근무 자동(평일 정상 07:00~16:00 5명 · 토 · 일 휴무, 「편집」에서 기본값 · 그날만 고치기) · 포장기를 못 구하면 「0대」 대신 「생산계획표 없음 — 포장기 확인 불가」 · 멸균 업무일지가 없는 날은 06시부터 칠하던 빗금 「조업」 막대 대신 줄에 「멸균 업무일지 없음 · 조업 N h」 안내 (정지 표시는 그대로)'},{d:'12.15',v:'v.15-25',tag:'oee',t:'설비 타임라인 · 처음 열 때 멸균기 줄이 비던 것',x:'화면을 처음 열 때 아직 서버 로그인 연결 전이면 멸균팀 자료(업무일지 · 실시간 · OEE)를 받지 않고 끝나 몇 분 동안 멸균기 줄이 비었음 → 연결될 때까지 3초마다 다시 받고, 받으면 바로 다시 그림'},{d:'12.15',v:'v.15-24',tag:'ui',t:'혼합수율 「혼합물」 → 「혼합」 · 결재함 열 수 없는 일지 숨김',x:'혼합수율 칸 · 요약 · 고치기 창 · CSV 이름을 「혼합」으로. 결재함에서 양식이 지워졌거나 내용이 없어 「열기」 해도 문서를 찾을 수 없던 일지(팀 미지정 12/4 · 11/28)를 목록과 숫자에서 뺌'},{d:'12.15',v:'v.15-23',tag:'prod',t:'생산 현황 · 줄임 이름도 배합 호기와 짝짓기',x:'슬)뼈검은콩칼마디처럼 줄인 착즙 제품명도 원료 낱말(뼈 · 검은콩 · 칼마디)로 배합 호기와 짝지음 → 빈쿠커 → WT → 배합 점선이 그 호기 색으로 이어지고, 다른 배합 호기와 잘못 이어지지 않음'},{d:'12.15',v:'v.15-22',tag:'prod',t:'생산 · 근무 계획 · 포털 자료로 자동 작성',by:'함진식',ds:'PDF를 올리지 않아도 포털 자료로 PDF와 같은 모양을 그 자리에서 그림 (PDF 올리기는 자료가 없는 주의 예비)',li:['총 계획 생산량 · 가동 멸균기 · 포장기 · 호기별 계획 시간: 생산계획표 변환에 올린 이번 주 생산계획표','가공2팀: 주간근무계획 · 포장팀: 포장팀 포털 근무 편성(오늘만 공개)','멸균팀 · 계량실: 포털에 근무 편성이 없어 주간 입력 칸(「편집」) · 총원 · 휴직은 조직도 → 「총원 · 휴직 고치기」','시생산은 총량에서 뺌 · 생산 없는 날은 「전 멸균기 정비 · 생산 계획 없음」','지난주 · 다음 주 · 이 날 인쇄 · 이번 주 전체 인쇄(7쪽)'],imp:'표시만 (숫자 영향 없음)'},
  {d:'12.15',v:'v.15-21',tag:'oee',t:'설비 타임라인 · 오늘 멸균기 줄',by:'임성주',ds:'오늘은 멸균 업무일지 · 멸균팀 OEE 자료가 아직 없어 멸균기 줄이 통째로 안 나오던 것',li:['멸균팀 포털 실시간 상태(생산 시작 시각 · 생산 · CIP · 멸균 · 정지)로 지금까지 막대를 그림','이때는 위에 이유(멸균팀 포털 업무일지를 받은 상태)를 노란 줄로 표시','노란 줄 「자세히」: 멸균팀 포털에서 실제로 받은 자료(응답 · 줄 수 · 날짜 · 칸 이름)','업무일지가 들어오면 원래대로 업무일지 시각으로 그림'],imp:'표시만'},
@@ -28878,6 +28880,58 @@ window.yumDeptFix=function(){return run(true)};
  if(Math.abs((parseFloat(el.style.maxHeight)||0)-h)>1){var st=el.scrollTop,sl=el.scrollLeft;el.style.maxHeight=h+'px';el.scrollTop=st;el.scrollLeft=sl}
  }catch(e){}busy=false}
 window.addEventListener('resize',fit);setInterval(fit,700);document.addEventListener('DOMContentLoaded',fit)})();
+</script>
+<script id="yum-ckpi">
+/* 2026-12-23 착즙 · 배합 지표 (#/ckpi) — 배합 업무포털(mix.html) 「배합 지표」 탭에서만 띄움 (부문포털 메뉴에는 없음) · 기존 OEE와 따로 (OEE 계산 · 화면은 손대지 않음)
+   · 배합 1회 적중률 = 조정 없이 끝난 배치 ÷ Brix를 적은 배치 (제품생산작업일보 FRM-012: 초기 Brix · 조정 · 최종 Brix 칸)
+   · 재조정 사유는 이 화면에서 고름 → DB.data.mixAdjWhy (새 키, 일지 · 인쇄 모양은 그대로)
+   · 착즙 고형분 수율: 분리유액이 배합탱크로 바로 들어가고 들어간 양(kg)을 적는 칸이 없어 계산하지 않음 (추정해서 채우지 않음) */
+(function(){'use strict';if(window.__YUM_CKPI__)return;window.__YUM_CKPI__=1;
+var ROUTE='#/ckpi',WHY=['계량 오차','용해 부족','원료 편차','가수량 오류','기타'],ST={p:'m0'};
+function E(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function on(){return (location.hash||'').split('?')[0]===ROUTE}
+function kst(){return new Date(Date.now()+9*36e5).toISOString().slice(0,10)}
+function gv(g,k){var v=g&&g[k];return v==null?'':String(v).trim()}
+function noAdj(v){return !v||/^(-+|0+(\.0+)?|x|없음|무|해당\s*없음|n\/?a)$/i.test(v)}
+function range(){var t=kst(),y=+t.slice(0,4),m=+t.slice(5,7);
+ if(ST.p==='m1'){m--;if(!m){m=12;y--}}
+ if(ST.p==='d30'){var a=new Date(Date.parse(t+'T00:00:00Z')-29*864e5).toISOString().slice(0,10);return [a,t,'최근 30일']}
+ var ym=y+'-'+String(m).padStart(2,'0'),last=new Date(Date.UTC(y,m,0)).getUTCDate();return [ym+'-01',ym+'-'+String(last).padStart(2,'0'),y+'년 '+m+'월']}
+function docDate(d){var x=String(d&&d.data&&(d.data.pdate||d.data.date)||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;var t=Date.parse(d&&d.createdAt||'');return isNaN(t)?'':new Date(t+9*36e5).toISOString().slice(0,10)}
+function rows(){var R=range(),f=(DB.data.forms||[]).filter(function(x){return x&&x.code==='FRM-012'})[0],out=[];if(!f)return {R:R,L:out};
+ var seen={};(DB.data.docs||[]).forEach(function(d){if(!d||d.formId!==f.id||d.deleted||seen[d.id])return;seen[d.id]=1;var ds=docDate(d);if(!ds||ds<R[0]||ds>R[1])return;var g=d.data&&d.data.grid;if(!g)return;
+  for(var r=10;r<=24;r++){var a=gv(g,'g2_'+r+'_6'),j=gv(g,'g2_'+r+'_7'),b=gv(g,'g2_'+r+'_8');if(!a&&!b)continue;out.push({id:d.id,r:r,b:(r-9)+'B',d:ds,a:a,j:j,f:b,ok:noAdj(j),wh:((DB.data.mixAdjWhy||{})[d.id+'|'+r]||{}).v||''})}});
+ out.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:x.r-y.r});return {R:R,L:out}}
+function pct(a,b){return b?(Math.round(a/b*1000)/10).toFixed(1)+'%':'—'}
+function view(){var X=rows(),L=X.L,ok=L.filter(function(x){return x.ok}).length,adj=L.filter(function(x){return !x.ok}),byD={};
+ L.forEach(function(x){var o=byD[x.d]=byD[x.d]||{n:0,k:0};o.n++;if(x.ok)o.k++});
+ var why={};adj.forEach(function(x){var k=x.wh||'미입력';why[k]=(why[k]||0)+1});
+ var seg=[['m0','이번 달'],['m1','지난달'],['d30','최근 30일']].map(function(z){return '<button type="button" class="ck-seg'+(ST.p===z[0]?' on':'')+'" data-ckp="'+z[0]+'">'+z[1]+'</button>'}).join('');
+ var h='<div class="ck"><div class="ck-hd"><h2>착즙 · 배합 지표</h2><div class="ck-segs">'+seg+'</div></div><div class="ck-sub">'+E(X.R[2])+' · '+E(X.R[0])+' ~ '+E(X.R[1])+' · 공정 자체 지표 (OEE와 별개)</div>';
+ h+='<div class="ck-tiles"><div class="ck-t"><small>배합 1회 적중률</small><b>'+pct(ok,L.length)+'</b><span>조정 없이 끝난 배치 '+ok+' / '+L.length+'</span></div>'+
+  '<div class="ck-t"><small>조정한 배치</small><b>'+adj.length+'</b><span>사유 입력 '+adj.filter(function(x){return x.wh}).length+' / '+adj.length+'</span></div>'+
+  '<div class="ck-t ck-na"><small>착즙 고형분 수율</small><b>자료 부족</b><span>분리유액 투입량(kg) 기록 없음</span></div></div>';
+ if(!L.length){h+='<div class="ck-empty">이 기간 제품생산작업일보에 Brix를 적은 배치가 없습니다.</div></div>';return h}
+ h+='<div class="ck-grid"><section class="ck-c"><h3>날짜별 1회 적중률</h3><table class="ck-tb"><thead><tr><th>날짜</th><th>배치</th><th>1회 적중</th><th>적중률</th><th></th></tr></thead><tbody>'+
+  Object.keys(byD).sort().map(function(d){var o=byD[d],w=o.n?o.k/o.n*100:0;return '<tr><td>'+(+d.slice(5,7))+'/'+(+d.slice(8,10))+'</td><td>'+o.n+'</td><td>'+o.k+'</td><td><b>'+pct(o.k,o.n)+'</b></td><td class="ck-bar"><i style="width:'+w.toFixed(0)+'%"></i></td></tr>'}).join('')+'</tbody></table></section>';
+ h+='<section class="ck-c"><h3>재조정 사유</h3>'+(adj.length?'<table class="ck-tb"><tbody>'+WHY.concat(['미입력']).filter(function(k){return why[k]}).map(function(k){return '<tr><td>'+E(k)+'</td><td><b>'+why[k]+'</b>건</td><td class="ck-bar"><i style="width:'+(why[k]/adj.length*100).toFixed(0)+'%"></i></td></tr>'}).join('')+'</tbody></table>':'<div class="ck-empty">조정한 배치가 없습니다.</div>')+'</section></div>';
+ if(adj.length)h+='<section class="ck-c"><h3>조정한 배치</h3><table class="ck-tb ck-adj"><thead><tr><th>날짜</th><th>배치</th><th>초기 Brix</th><th>조정</th><th>최종 Brix</th><th>재조정 사유</th><th></th></tr></thead><tbody>'+
+  adj.map(function(x){return '<tr><td>'+(+x.d.slice(5,7))+'/'+(+x.d.slice(8,10))+'</td><td>'+x.b+'</td><td>'+E(x.a)+'</td><td>'+E(x.j)+'</td><td>'+E(x.f)+'</td><td><select data-ckw="'+E(x.id+'|'+x.r)+'"><option value="">선택</option>'+WHY.map(function(w){return '<option'+(w===x.wh?' selected':'')+'>'+w+'</option>'}).join('')+'</select></td><td><a href="#/doc/'+E(x.id)+'" class="ck-go">일지</a></td></tr>'}).join('')+'</tbody></table></section>';
+ return h+'</div>'}
+function paint(){if(!on())return;var M=document.getElementById('main');if(!M)return;try{M.innerHTML=view();document.title='착즙 · 배합 지표 · 상온제품생산부문'}catch(e){M.innerHTML='<pre>'+E(e.message)+'</pre>'}}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ckp]');if(b&&on()){ST.p=b.getAttribute('data-ckp');paint()}});
+document.addEventListener('change',function(e){var t=e.target;if(!on()||!t.matches||!t.matches('select[data-ckw]'))return;var u=(window.Auth&&Auth.user&&Auth.user())||{},W=DB.data.mixAdjWhy=DB.data.mixAdjWhy||{};W[t.getAttribute('data-ckw')]={v:t.value,by:u.name||'',at:new Date().toISOString()};
+ try{DB.save()}catch(x){}try{U.toast('재조정 사유를 저장했습니다','ok')}catch(x){}paint()});
+/* 서버 병합: 배치별로 더 늦게 고른 쪽 */
+(function hook(){var S=window.SupaSync;if(!S||!S.mergeState){setTimeout(hook,300);return}if(S.mergeState.__ck)return;var _m=S.mergeState;
+ var w=function(remote,local){var out=_m.apply(this,arguments);try{var A=(remote&&remote.mixAdjWhy)||{},B=(local&&local.mixAdjWhy)||{},o={};Object.keys(A).concat(Object.keys(B)).forEach(function(k){var a=A[k],b=B[k];o[k]=!a?b:!b?a:(String(b.at||'')>String(a.at||'')?b:a)});if(out&&Object.keys(o).length)out.mixAdjWhy=o}catch(e){}return out};w.__ck=1;S.mergeState=w})();
+try{var _r=App.render;App.render=function(){var r=_r.apply(this,arguments);if(on())paint();return r}}catch(e){}
+window.addEventListener('hashchange',function(){if(on())setTimeout(paint,0)});
+var css=document.createElement('style');css.textContent='.ck{max-width:1100px;margin:0 auto;padding:4px 0 40px}.ck-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.ck-hd h2{margin:0;font-size:22px}.ck-segs{display:flex;gap:6px}.ck-seg{border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer}.ck-seg.on{background:#1E3A8A;color:#fff;border-color:#1E3A8A}.ck-sub{color:#64748B;font-size:13.5px;margin:6px 0 14px}'+
+ '.ck-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.ck-t{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px}.ck-t small{display:block;color:#475569;font-size:13.5px}.ck-t b{display:block;font-size:30px;margin:4px 0;color:#0F172A}.ck-t span{color:#64748B;font-size:13px}.ck-na b{color:#94A3B8;font-size:24px}'+
+ '.ck-grid{display:grid;grid-template-columns:3fr 2fr;gap:12px;margin-bottom:12px}.ck-c{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:12px 14px;margin-bottom:12px}.ck-c h3{margin:0 0 8px;font-size:16px}.ck-tb{width:100%;border-collapse:collapse;font-size:14px}.ck-tb th,.ck-tb td{padding:6px 8px;border-bottom:1px solid #F1F5F9;text-align:center;white-space:nowrap}.ck-tb th{color:#475569;font-weight:600;background:#F8FAFC}.ck-bar{width:35%}.ck-bar i{display:block;height:10px;border-radius:4px;background:#2563EB}.ck-adj select{font-size:14px;padding:3px 6px}.ck-go{color:#2563EB;font-size:13px}.ck-empty{color:#64748B;padding:16px;text-align:center;background:#fff;border:1px dashed #CBD5E1;border-radius:12px}'+
+ '@media(max-width:800px){.ck-tiles,.ck-grid{grid-template-columns:1fr}}';document.head.appendChild(css);
+})();
 </script>
 </body>
 </html>
