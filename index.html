@@ -4089,7 +4089,7 @@ FormRender._apprSlots=function(d){
   if(s&&s.name){
    return '<div class="ac"><div class="ar">'+label+'</div><div class="an">'+esc(s.name)+'</div>'+
     '<div class="ast" style="color:var(--ok)">'+txt+' '+esc((s.at||'').slice(0,10))+'</div>'+
-    '<div class="signline">인</div>'+
+    (/\(상신 /.test(s.name)?'':'<div class="signline">인</div>')+
     '<div style="margin-top:2px"><a href="javascript:void(0)" onclick="window.yumSign(\''+k+'\',1)" style="font-size:11px;color:var(--faint);text-decoration:underline">서명 취소</a></div></div>';
   }
   return '<div class="ac"><div class="ar">'+label+'</div><div class="ast" style="color:var(--faint);margin:12px 0 8px">미서명</div>'+
@@ -4496,7 +4496,7 @@ function signState(){var d=window.__CURDOC,b=(d&&d.signs)?d.signs:(window.__SIGN
 function sgCell(role){
  var s=signState()[role];
  if(s&&s.name&&s.ap)return '<div class="sgn">'+esc(s.name)+'</div><div class="sgd">'+esc(String(s.at||'').slice(0,10))+'</div><div class="sgi">인</div>';   /* 결재함 결재(검토 · 승인) — 여기서 바꾸지 않음 */
- if(s&&s.name){var _me=(typeof Auth!=='undefined'&&Auth.user&&Auth.user())||{},_mine=(s.id&&s.id===_me.id)||(!s.id&&s.name===_me.name);return '<div class="sgn">'+esc(s.name)+'</div><div class="sgd">'+esc(String(s.at||'').slice(0,10))+'</div><div class="sgi">인</div>'+(window.__PAPER_ED===false?'':'<a href="javascript:void(0)" class="sgx" onclick="window.yumSign(\''+role+'\''+(_mine?',1':'')+')" style="font-size:10px;color:#888;text-decoration:underline">'+(_mine?'서명 취소':'내 이름으로 서명')+'</a>')}
+ if(s&&s.name){var _me=(typeof Auth!=='undefined'&&Auth.user&&Auth.user())||{},_mine=(s.id&&s.id===_me.id)||(!s.id&&s.name===_me.name);return '<div class="sgn">'+esc(s.name)+'</div><div class="sgd">'+esc(String(s.at||'').slice(0,10))+'</div>'+(/\(상신 /.test(s.name)?'':'<div class="sgi">인</div>')+(window.__PAPER_ED===false?'':'<a href="javascript:void(0)" class="sgx" onclick="window.yumSign(\''+role+'\''+(_mine?',1':'')+')" style="font-size:10px;color:#888;text-decoration:underline">'+(_mine?'서명 취소':'내 이름으로 서명')+'</a>')}
  if(window.__PAPER_ED===false)return '<div class="sgn">&nbsp;</div><div class="sgd">&nbsp;</div>';
   return '<button class="btn btn-ghost btn-sm sgbtn" onclick="window.yumSign(\''+role+'\')">'+(ROLE_LABEL[role]||'서명')+'</button>';
 }
@@ -4549,7 +4549,7 @@ window.yumOverlay=function(c,mode,sgs){
  var h='';if(!sgs&&mode!=='edit'){try{sgs=signState()}catch(e){}}   /* 2026-12-04 따로 그리는 결재란(Aseptic · CIP 일보 등): 화면에서도 작성 · 검토 · 승인 서명 보이게 (예전: 화면에서는 늘 공란) */
  (c.img||[]).forEach(function(m){h+='<img src="'+(m.src.charAt(0)==='@'?((window.__YUM_IMG||{})[m.src.slice(1)]||''):m.src)+'" style="position:absolute;left:'+m.x+'pt;top:'+m.y+'pt;width:'+m.w+'pt;height:'+m.h+'pt;max-width:none;z-index:2;pointer-events:none">'});
  if(c.sgb){var s=c.sgb,role=['writer','review','approve'],hd=['작  성','검  토','승  인'];
-  var bx=function(r){if(mode==='edit')return '<span class="sgbox" data-sg="'+r+'">'+sgCell(r)+'</span>';var q=(sgs||{})[r]||{};return q.name?('<b>'+esc(q.name)+'</b><br><span style="font-size:7pt">'+esc(String(q.at||'').slice(0,10))+'</span><br><span class="sgi">인</span>'):'&nbsp;'};
+  var bx=function(r){if(mode==='edit')return '<span class="sgbox" data-sg="'+r+'">'+sgCell(r)+'</span>';var q=(sgs||{})[r]||{};return q.name?('<b>'+esc(q.name)+'</b><br><span style="font-size:7pt">'+esc(String(q.at||'').slice(0,10))+'</span>'+(/\(상신 /.test(q.name)?'':'<br><span class="sgi">인</span>')):'&nbsp;'};
   var bd='border:1px solid #000!important;text-align:center!important;padding:0!important;';
   h+='<table class="sgov" style="position:absolute;left:'+s.x+'pt;top:'+s.y+'pt;width:'+s.w+'pt;height:'+s.h+'pt;border-collapse:collapse;table-layout:fixed;z-index:3;background:#fff;font-size:'+s.fs+'pt;font-weight:400"><colgroup><col style="width:'+s.lw+'pt"><col><col><col></colgroup><tr style="height:'+s.r1+'pt"><td rowspan="2" style="'+bd+'line-height:'+(s.h/2.6)+'pt!important">결<br>재</td>'+hd.map(function(t){return '<td style="'+bd+'letter-spacing:2px">'+t+'</td>'}).join('')+'</tr><tr>'+role.map(function(r){return '<td style="'+bd+'vertical-align:middle!important">'+bx(r)+'</td>'}).join('')+'</tr></table>';}
  return h?'<div style="position:relative;height:0;width:0;overflow:visible">'+h+'</div>':''};
@@ -4669,7 +4669,7 @@ window.yumWordHTMLTpl=function(f,opt){
    h+='<tr'+(FIT&&b.h&&b.h[ri]?' style="height:'+b.h[ri]+'pt"':'')+'>'+row.map(function(c){
     var at=(c.s>1?' colspan="'+c.s+'"':'')+(c.rs>1?' rowspan="'+c.rs+'"':'');
     var inner;
-    if(c.sg){var s=sg[c.sg]||{};inner=s.name?('<b>'+E(s.name)+'</b><br><span style="font-size:7.5pt">'+E(String(s.at||'').slice(0,10))+'</span><br><span class="sgi">인</span>'):'&nbsp;';}
+    if(c.sg){var s=sg[c.sg]||{};inner=s.name?('<b>'+E(s.name)+'</b><br><span style="font-size:7.5pt">'+E(String(s.at||'').slice(0,10))+'</span>'+(/\(상신 /.test(s.name)?'':'<br><span class="sgi">인</span>')):'&nbsp;';}
     else if(c.ox){inner=E(grid[c.k]||'')||'&nbsp;'}
     else if(c.sel){inner=E(grid[c.k]||(c.def!==undefined?c.def:'#1'))}
     else if(c.ta){inner=E(grid[c.k]||'').replace(/\n/g,'<br>')||'&nbsp;';}
@@ -9220,7 +9220,7 @@ window.yumDelBtn=function(d){return canDel(d)?'<button class="btn btn-d btn-sm" 
 window.yumRowAct=function(d,tab){
  if(tab==='trash'){
   return '<button class="btn btn-ghost btn-sm" onclick="Doc.preview(\''+d.id+'\')">미리보기</button> <span style="font-size:11.5px;color:var(--faint);margin:0 6px">'+(d.deletedBy?esc(d.deletedBy)+' · ':'')+(d.deletedAt?new Date(d.deletedAt).toLocaleString('ko-KR'):'')+'</span>'+
-   '<button class="btn btn-b btn-sm" onclick="Doc.restore(\''+d.id+'\')">복구하기</button> '+
+   (window.yumTrashWhy&&yumTrashWhy(d)?'<div style="font-size:11.5px;color:var(--faint);max-width:340px;white-space:normal;margin:2px 0 4px;line-height:1.4">'+esc(yumTrashWhy(d))+'</div>':'')+(window.yumTrashSubmit&&isAdm()?'<button class="btn btn-p btn-sm" onclick="yumTrashSubmit(\''+d.id+'\')">결재 올리기</button> ':'')+'<button class="btn btn-b btn-sm" onclick="Doc.restore(\''+d.id+'\')">복구하기</button> '+
    '<button class="btn btn-d btn-sm" onclick="Doc.purge(\''+d.id+'\')">완전삭제</button>';
  }
  var u=me(),own=u&&d.authorId===u.id;
@@ -9232,7 +9232,9 @@ function flush(){try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pu
 function refresh(){try{if(window.SterDash)SterDash.reload(false)}catch(e){}try{App.render()}catch(e){}}
 Doc.trash=function(id){
  var d=(DB.data.docs||[]).filter(function(x){return x.id===id})[0];if(!d||!canDel(d))return;
- U.confirm('이 문서를 삭제하시겠습니까?\n삭제한 문서는 휴지통으로 이동하며, 휴지통에서 복구할 수 있습니다.',function(){
+ /* 2026-12-23 결재에 올라간 일지는 휴지통으로 못 보냄 (반려한 뒤에만) — 12/20 가공2팀 업무일지가 결재 올린 뒤 휴지통에 가 있던 일 */
+ if(d.ap2?d.ap2.stage!=='reject':!!d.apSub){toast('결재에 올라간 일지는 삭제할 수 없습니다. 먼저 반려한 뒤 삭제해 주세요.','bad');return}
+ U.confirm((d.signs&&d.signs.writer&&d.signs.writer.name?'⚠ 작성 서명이 되어 있는 일지입니다 ('+d.signs.writer.name+').\n':'')+'이 문서를 삭제하시겠습니까?\n삭제한 문서는 휴지통으로 이동하며, 휴지통에서 복구할 수 있습니다.',function(){
   var u=me(),now=new Date().toISOString();
   DB.data.docs=DB.data.docs.filter(function(x){return x.id!==id});
   d.deletedAt=now;d.deletedBy=u.name;d.updatedAt=now;d.version=(d.version||1)+1;
@@ -26138,7 +26140,7 @@ function lagTxt(d){return '⚠ 일지 날짜 '+md(dayOf(d))+' · 저장 '+md(svD
 document.addEventListener('toggle',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('ap-dup'))window.__apDupOpen=t.open},true);function dupHtml(){var G=dupGroups();if(!G.length)return '';
  return '<details class="ap-dup"'+(window.__apDupOpen?' open':'')+'><summary class="ap-dup-h"><b>⚠ 같은 일지가 여러 건 '+G.length+'묶음</b> <i class="ap-dup-tg">누르면 펼쳐집니다</i><span>같은 날 · 같은 양식 일지 중 내용이 겹치거나 나눠 쓴 일지입니다(호기 · 제품이 다르거나 내용이 다른 일지는 여기 나오지 않습니다). 「하나로 합치기」를 누르면 빈 칸끼리 합쳐 한 건만 남깁니다.</span></summary>'+
   G.map(function(g){var f=formOf(g[0]),mg=mergePick(g),lg=g.filter(function(x){return lagOf(x)>=DUP_LAG});return '<div class="ap-dup-g'+(lg.length?' ap-dup-lag':'')+'"><b>'+E(md(dayOf(g[0])))+' · '+E(f.name||g[0].title||'')+(hoOfDoc(g[0])?' · '+E(hoOfDoc(g[0])):'')+'</b>'+(mg.ok&&(g.some(canDup)||canRst())?(lg.length?' <button type="button" class="ap-dup-mg ap-dup-mg2" data-apmerge="'+E(g.map(function(x){return x.id}).join(','))+'" data-aplag="1">그래도 합치기</button><small style="display:block;color:#B42318">저장한 날과 일지 날짜가 '+DUP_LAG+'일 이상 차이 나는 일지가 있습니다 — 날짜 칸을 안 고친 다른 날 일지일 수 있으니 먼저 열어서 날짜를 확인해 주세요 (고쳐 저장하면 이 묶음에서 빠집니다)</small>':' <button type="button" class="ap-dup-mg" data-apmerge="'+E(g.map(function(x){return x.id}).join(','))+'">하나로 합치기</button>'):'')+(mg.why?' <small style="display:block;color:#8A6A2E">'+E(mg.why)+'</small>':'')+g.map(function(d){var au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';var lw=lagOf(d)>=DUP_LAG;return '<div class="ap-dup-r"><span>'+E(au)+' · '+E(kt(d.updatedAt))+' 저장 · '+stOf2(d)+(lw?'<em class="ap-dup-lw">'+E(lagTxt(d))+'</em>':'')+'</span><a href="#/doc/'+E(d.id)+'"'+(lw?' class="ap-dup-fix"':'')+'>'+(lw?'열어서 날짜 고치기':'열기')+'</a>'+(canDup(d)?'<button type="button" data-apdel="'+E(d.id)+'">지우기</button>':'')+'</div>'}).join('')+'</div>'}).join('')+'</details>'}
-function dupDel(id){var d=((DB.data&&DB.data.docs)||[]).filter(function(x){return x.id===id})[0];if(!d||!canDup(d))return;var u=me(),now=new Date().toISOString();
+function dupDel(id){var d=((DB.data&&DB.data.docs)||[]).filter(function(x){return x.id===id})[0];if(!d||!canDup(d))return;if(docSigned(d)&&!confirm('⚠ 작성 서명이 되어 있는 일지입니다.\n\n그래도 휴지통으로 보낼까요?'))return;var u=me(),now=new Date().toISOString();
  DB.data.docs=DB.data.docs.filter(function(x){return x.id!==id});d.deletedAt=now;d.deletedBy=(u||{}).name||'';d.updatedAt=now;d.version=(+d.version||1)+1;try{(d.audit=d.audit||[]).push({at:now,actor:(u||{}).name||'',action:'삭제',detail:'중복 일지 정리 (휴지통)'})}catch(e){}
  DB.data.trash=DB.data.trash||[];DB.data.trash.unshift(d);save();try{U.toast('휴지통으로 옮겼습니다. 잘못 지웠으면 휴지통에서 되살릴 수 있습니다.','ok')}catch(e){}paint()}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-apdel]');if(!b)return;e.preventDefault();if(!confirm('이 일지를 지울까요? (휴지통으로 옮겨지며 되살릴 수 있습니다)'))return;dupDel(b.getAttribute('data-apdel'))});
@@ -26214,8 +26216,28 @@ function dedupPlan(){var now=Date.now(),t=kst(0),lim=kst(-45),plan=[],skip=[];
  dupComps(L).forEach(function(g){var ds=dayOf(g[0]),anyDone=g.some(apDone);if(g.some(wip)){if(anyDone||settledDay(ds))skip.push({d:g[0],why:'작성자가 아직 결재 전 — 결재하기 누를 때 합침'});return}   /* 2026-12-08 모두 결재에 올라간 같은 일지는 날짜와 관계없이 바로 하나로 (팀장 결재 대기에 같은 일지가 두 번 뜨던 것) */   /* 오늘 일지 · 어제 일지(낮 12시 전, 야간조가 새벽까지 씀)는 결재된 것이 있을 때만 */
   if(g.some(function(d){return busy(d,now)})){skip.push({d:g[0],why:'지금 쓰는 중'});return}
   var mg=mergePick(g);if(mg.why)skip.push({d:g[0],why:mg.why});if(!mg.ok)return;
-  mg.rest.forEach(function(x){plan.push({d:x,keep:mg.keep})})});
+  /* 2026-12-23 자동으로 휴지통에 보내는 것은 「내용이 그대로 겹치는 사본」만 — 다른 칸이 있거나 나눠 쓴 일지, 서명한 사람이 다른 일지는 사람이 보고 합침 */
+  mg.rest.forEach(function(x){var a=wName(mg.keep),b=wName(x);if(relOf(mg.keep,x)!=='same'||confOf(mg.keep,x)||(b&&a!==b)){skip.push({d:x,why:'내용이나 서명자가 달라 자동으로 합치지 않음 — 열어서 비교해 주세요'});return}plan.push({d:x,keep:mg.keep})})});
  return {del:plan,skip:skip}}
+function wName(d){return K(((d.signs||{}).writer||{}).name||'')}
+/* 2026-12-23 휴지통에서 바로 팀장 결재로 — 서명이 있으면 그대로, 없으면 작성 칸에 마지막으로 고친 사람 이름 + 올린 사람을 함께 적음 */
+function lastEd(d){var U=users(),L=(d.audit||[]).slice().reverse();for(var i=0;i<L.length;i++){var a=L[i];if(!a||!a.actor||!/^(작성|작성완료|임시저장|저장|수정|작성서명)$/.test(a.action||''))continue;var h=U.filter(function(x){return K(x.name)===K(a.actor)})[0];if(h)return h.name}return (U.filter(function(x){return x.id===d.authorId})[0]||{}).name||''}
+window.yumTrashSubmit=function(id){var u=me();if(!u||!boss(u))return;var d=(DB.data.trash||[]).filter(function(x){return x.id===id})[0];if(!d)return;
+ var f=formOf(d),A=d.ap2,on=A&&A.stage!=='reject',sg=docSigned(d)||!hasSignBox(f),ed=sg?'':lastEd(d);
+ if(!sg&&!ed){alert('마지막으로 고친 사람을 찾을 수 없습니다. 복구한 뒤 작성자가 서명해 주세요.');return}
+ var who=ed===u.name?ed:ed+' (상신 '+u.name+')';
+ var same=docs().filter(function(x){return x.formId===d.formId&&dayOf(x)===dayOf(d)&&(!teamOfDoc(x)||!teamOfDoc(d)||teamOfDoc(x)===teamOfDoc(d))&&(hoOfDoc(x)||'')===(hoOfDoc(d)||'')});
+ if(!confirm(md(dayOf(d))+' '+(f.name||d.title||'')+'\n\n휴지통에서 꺼내 결재에 올릴까요?\n'+(sg?'':'작성 칸: '+who+'\n')+(same.length?'\n⚠ 같은 날 같은 일지가 이미 있습니다 — 결재함에 두 건이 됩니다.\n'+same.map(dupLine).join('\n'):'')))return;
+ var now=nowIso();DB.data.trash=DB.data.trash.filter(function(x){return x.id!==id});delete d.deletedAt;delete d.deletedBy;delete d.mergedInto;
+ same.forEach(function(x){d.notDup=(d.notDup||[]).concat([x.id])});
+ if(!sg)d.signs=Object.assign({},d.signs||{},{writer:{name:who,at:now}});
+ if(!on){d.status='saved';delete d.apArch}
+ d.updatedAt=now;d.version=(+d.version||1)+1;(d.audit=d.audit||[]).push({at:now,actor:u.name||'',action:'복구',detail:'휴지통에서 꺼내 결재 올림'+(sg?'':' · 작성 서명 없음 → 작성 칸에 마지막 수정자 '+ed+' 표시')});
+ DB.data.docs.unshift(d);
+ if(!on){d.apSub=new Date(Math.max(Date.now(),(Date.parse((A&&A.rejAt)||'')||0)+1)).toISOString();d.apSubBy=u.name||''}
+ save();route();try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}
+ var B=d.ap2||{};try{U.toast(B.stage==='lead'?((B.lead&&B.lead.name)||'팀장')+' 결재로 올렸습니다.':B.stage==='head'?'부문장 결재 대기로 돌아갔습니다.':'결재함으로 돌아갔습니다.','ok');App.render()}catch(e){}};
+window.yumTrashWhy=function(d){var a=(d.audit||[]).filter(function(x){return x&&x.action==='삭제'}).slice(-1)[0];return a?String(a.detail||''):''};
 function dedupRun(){var u=me();if(!u||!(isSup(u)||isHead(u)||myLeadTeam(u)))return 0;var P=dedupPlan();if(!P.del.length)return 0;var c=cfg(),cells=0,by={};c.dedup=c.dedup||[];
  P.del.forEach(function(x){(by[x.keep.id]=by[x.keep.id]||{k:x.keep,L:[]}).L.push(x.d)});
  Object.keys(by).forEach(function(id){var k=docs().filter(function(y){return y.id===id})[0];if(!k)return;var n=mergeDocs(k,by[id].L,apDone(k)?'결재 후 합침 — 결재 대기 · 결재 전으로 남아 있던 같은 일지 사본':'같은 일지 자동 합침');cells+=n;by[id].L.forEach(function(d){c.dedup.unshift({at:new Date().toISOString(),by:u.name||'',del:d.id,keep:k.id,day:dayOf(d),form:formOf(d).name||d.title||'',ho:hoOfDoc(d)||''})})});
@@ -26354,7 +26376,7 @@ function fvFit(fr){try{var dd=fr.contentDocument,b=dd.body;if(!b)return;b.style.
 window.addEventListener('resize',function(){var fr=document.querySelector('#ap-fv .fv-if');if(fr)fvFit(fr)});
 /* 결재란: 작성 · 검토(팀장) · 승인(부문장) — 양식에 결재란이 없어도 결재 파일에서는 항상 보임 */
 function fvStamp(d){var sg=signsOf(d)||{},A=d.ap2||{},au=(users().filter(function(x){return x.id===d.authorId})[0]||{}).name||'';
- var cell=function(lab,nm,at,wait){return '<td><em>'+lab+'</em>'+(nm?'<b>'+E(nm)+'</b><small>'+E(String(at||'').slice(5,10).replace('-','/'))+'</small><i>인</i>':'<span>'+(wait||'')+'</span>')+'</td>'};
+ var cell=function(lab,nm,at,wait){return '<td><em>'+lab+'</em>'+(nm?'<b>'+E(nm)+'</b><small>'+E(String(at||'').slice(5,10).replace('-','/'))+'</small>'+(/\(상신 /.test(nm)?'':'<i>인</i>'):'<span>'+(wait||'')+'</span>')+'</td>'};
  var w=sg.writer||{},rv=A.lead&&A.lead.st==='ok'&&!A.lead.auto?{name:window.yumAp2LeadName(A),at:A.lead.at}:sg.review||{},ap=A.head&&A.head.st==='ok'?{name:window.yumAp2HeadName(A),at:A.head.at}:sg.approve||{};
  return '<table class="fv-stamp"><tr><th rowspan="2">결<br>재</th><td class="h">작 성</td><td class="h">검 토</td><td class="h">승 인</td></tr><tr>'+cell('',w.name||au,w.at||d.savedAt||d.createdAt,'')+cell('',rv.name,rv.at,d.apArch?'시범 기간<br>정리 (12/15)':A.stage==='lead'?'대기<br>'+E(A.lead&&A.lead.name||''):'')+cell('',ap.name,ap.at,d.apArch?'시범 기간<br>정리 (12/15)':A.stage==='head'||A.stage==='lead'?'대기<br>'+E(A.head&&A.head.name||''):'')+'</tr></table>'}
 /* 2026-12-02 결재 파일 안에서 순서 바꾸기 — 저장하면 결재함 목록 · 결재 파일 모두 이 순서 (올리는 팀장 · 받는 부문장 모두) */
@@ -27516,6 +27538,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.23',v:'v.15-171',tag:'ap',t:'결재에 올라간 일지는 휴지통으로 못 감 · 휴지통에서 바로 결재 올리기',by:'함진식',ds:'결재에 올라간 일지는 반려하기 전에는 삭제 안 됨 · 같은 일지 자동 합치기는 내용과 서명자가 그대로 겹치는 사본만 · 휴지통에 삭제 사유 표시와 「결재 올리기」 단추(관리자)'},
  {d:'12.15',v:'v.15-170',tag:'prod',t:'생산 현황 · 같은 제품은 같은 색',by:'부문',ds:'착즙 라인 · WT가 받는 배합 호기를 아직 몰라 초록(착즙 이송 중)으로 나오던 것 → 같은 제품을 만드는 배합 호기 색으로 (예: 뼈검은콩 칼마디 = 배합 2호기 분홍) · 그런 WT는 그 배합 호기와 바로 이어 빈쿠커→WT→배합 점선이 한 색 · 공용 배관 점선은 남은 WT 제품과 이름이 맞는 배합 호기에만 (착즙을 안 받는 배합 4호기 앞 점선 없앰)'},
  {d:'12.15',v:'v.15-12',tag:'ap',t:'결재함 「하나로 합치기」 · 날짜 칸 확인',by:'함진식',ds:'저장한 날과 일지 날짜가 2일 이상 차이 나는 일지에 「⚠ 일지 날짜 12/3 · 저장 12/14 — 날짜 칸 확인」 · 그런 묶음은 「하나로 합치기」 대신 「열어서 날짜 고치기」와 「그래도 합치기」(한 번 더 확인) · 결재 올릴 때 경고창과 일지 위 안내에도 같은 문구'},
  {d:'12.15',v:'v.15-159',tag:'plan',t:'생산 · 근무 계획 · 오늘 포장팀 근무',x:'포장팀 포털 실시간 편성이 일부만 올라온 날(예: 16:00조 비어 있음)은 올린 포장팀 주간 계획서 근무로 보여 줌'},{d:'12.15',v:'v.15-35',tag:'fix',t:'메뉴 누르면 착즙 대시보드로 튕기던 것',x:'생산 · 근무 계획 등을 누를 때 화면이 그려지기 전 잠깐 비어 있거나 옛 대시보드 함수가 불리면 착즙 대시보드로 옮겨 가던 것 → 옛 대시보드 주소이거나 1초 넘게 비어 있을 때만 옮김'},{d:'12.15',v:'v.15-34',tag:'plan',t:'생산 · 근무 계획 · 멸균팀 · 착즙 · 4층 근무 자동',x:'멸균팀 칸 = 멸균팀 포털 근무 · 착즙 · 4층 = 착즙팀 포털 근무 (받은 자료에 근무가 있으면 자동, 못 받는 날만 「편집」 / 주간근무계획)'},{d:'12.15',v:'v.15-33',tag:'oee',t:'멸균 자료 빠르게 보기 · 빈 멸균기 줄 빼기',x:'한 번 받은 지난 날짜 멸균 업무일지 · 멸균 OEE를 이 컴퓨터에 저장해 다음부터 바로 그림 (새 자료는 뒤에서 확인) · 생산 · 특이사항 없는 멸균기 줄은 안 보임'},{d:'12.15',v:'v.15-32',tag:'oee',t:'멸균 업무일지 받기 수정',x:'멸균 업무일지가 「불러오는 중」에 멈추던 것 → 멸균 실시간 · 계획과 같은 길로 받고, 실패하면 이유를 노란 줄에 표시'},{d:'12.15',v:'v.15-31',tag:'oee',t:'설비 타임라인 · 멸균 줄 항상 표시',x:'멸균 자료를 못 받아도 멸균 1~5호기 줄을 남기고 「멸균 자료 없음」과 받은 자료(자세히)를 보여 줌'},{d:'12.15',v:'v.15-30',tag:'oee',t:'설비 타임라인 · 전체 · 멸균 · 포장 버튼 없앰',x:'타임라인은 항상 멸균 · 포장을 함께 보여 줌 (처음 화면에 포장만 나오던 것 수정)'},{d:'12.15',v:'v.15-29',tag:'oee',t:'설비 타임라인 · 지난 날짜 멸균 줄',x:'멸균 업무일지에 호기가 한 줄에 묶여 오거나 시각이 목록 안에 있어도 읽음 · 막대가 없으면 받은 자료(첫 줄 원본)를 「자세히」로 표시'},{d:'12.15',v:'v.15-28',tag:'oee',t:'설비 타임라인 · 줄을 눌러야 자료가 보이던 것',x:'설비 타임라인 화면은 멸균 업무일지 · 멸균팀 OEE · 포장 일보가 늦게 도착해도 다시 그리지 않아, 줄을 누르기 전까지 「업무일지 없음」 등 빈 화면이 남았음 → 자료가 도착하면 바로 다시 그림 (펼친 줄 · 스크롤 유지, 1분마다도 새로)'},{d:'12.15',v:'v.15-27',tag:'ppl',t:'포장팀 주간근무 계획서 PDF 글자 읽기 (함진식 요청 1)',x:'「PDF 올리기」로 상온제품포장팀 주간근무 계획서를 올리면 그림이 아니라 글자 · 색을 읽어 요일별 포장팀 근무(출근 시각 · 조장 · 호기 · 인원 · 휴무, 파랑 = 후포장)로 저장 · 두 글자 이름은 성까지 맞춤 · 「확인 · 고치기」 창에서 고침 · 오늘은 포장팀 포털 실시간 편성이 있으면 그것 먼저'},{d:'12.15',v:'v.15-26',tag:'ppl',t:'생산 · 근무 계획 보완 · 타임라인 06시 빗금 막대 없앰 (함진식 요청 4 · 5 · 6)',x:'계량실 기본 근무 자동(평일 정상 07:00~16:00 5명 · 토 · 일 휴무, 「편집」에서 기본값 · 그날만 고치기) · 포장기를 못 구하면 「0대」 대신 「생산계획표 없음 — 포장기 확인 불가」 · 멸균 업무일지가 없는 날은 06시부터 칠하던 빗금 「조업」 막대 대신 줄에 「멸균 업무일지 없음 · 조업 N h」 안내 (정지 표시는 그대로)'},{d:'12.15',v:'v.15-25',tag:'oee',t:'설비 타임라인 · 처음 열 때 멸균기 줄이 비던 것',x:'화면을 처음 열 때 아직 서버 로그인 연결 전이면 멸균팀 자료(업무일지 · 실시간 · OEE)를 받지 않고 끝나 몇 분 동안 멸균기 줄이 비었음 → 연결될 때까지 3초마다 다시 받고, 받으면 바로 다시 그림'},{d:'12.15',v:'v.15-24',tag:'ui',t:'혼합수율 「혼합물」 → 「혼합」 · 결재함 열 수 없는 일지 숨김',x:'혼합수율 칸 · 요약 · 고치기 창 · CSV 이름을 「혼합」으로. 결재함에서 양식이 지워졌거나 내용이 없어 「열기」 해도 문서를 찾을 수 없던 일지(팀 미지정 12/4 · 11/28)를 목록과 숫자에서 뺌'},{d:'12.15',v:'v.15-23',tag:'prod',t:'생산 현황 · 줄임 이름도 배합 호기와 짝짓기',x:'슬)뼈검은콩칼마디처럼 줄인 착즙 제품명도 원료 낱말(뼈 · 검은콩 · 칼마디)로 배합 호기와 짝지음 → 빈쿠커 → WT → 배합 점선이 그 호기 색으로 이어지고, 다른 배합 호기와 잘못 이어지지 않음'},{d:'12.15',v:'v.15-22',tag:'prod',t:'생산 · 근무 계획 · 포털 자료로 자동 작성',by:'함진식',ds:'PDF를 올리지 않아도 포털 자료로 PDF와 같은 모양을 그 자리에서 그림 (PDF 올리기는 자료가 없는 주의 예비)',li:['총 계획 생산량 · 가동 멸균기 · 포장기 · 호기별 계획 시간: 생산계획표 변환에 올린 이번 주 생산계획표','가공2팀: 주간근무계획 · 포장팀: 포장팀 포털 근무 편성(오늘만 공개)','멸균팀 · 계량실: 포털에 근무 편성이 없어 주간 입력 칸(「편집」) · 총원 · 휴직은 조직도 → 「총원 · 휴직 고치기」','시생산은 총량에서 뺌 · 생산 없는 날은 「전 멸균기 정비 · 생산 계획 없음」','지난주 · 다음 주 · 이 날 인쇄 · 이번 주 전체 인쇄(7쪽)'],imp:'표시만 (숫자 영향 없음)'},
