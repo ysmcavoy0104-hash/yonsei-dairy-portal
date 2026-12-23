@@ -358,15 +358,10 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
   <div id="detail"></div>
  </div>
 <div id="v-kpi" class="hide" style="flex-direction:column;gap:16px"></div> <div id="v-delay" class="hide" style="flex-direction:column;gap:10px">
-  <div class="note">생산 지연 · 정비 기록을 여기서 바로 작성합니다 (가공2팀 · 배합 · 착즙 공용) · 저장하면 부문포털과 같은 서버에 반영되고 OEE · 보고서에도 쓰입니다</div>
-  <iframe id="delayFrame" title="지연 · 정비 기록" style="width:100%;height:calc(100vh - 210px);min-height:680px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>
+  <div id="mxo-box"></div>
  </div>
 <div id="v-work" class="hide" style="flex-direction:column;gap:10px">
-  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
-   <div class="tabs" style="margin:0"><button type="button" id="wk-week" class="on" onclick="workGo('weekplan')">주간근무계획표</button><button type="button" id="wk-sched" onclick="workGo('worksched')">근무스케쥴 (근무편성 · 희망휴무)</button></div>
-   <span class="note">배합팀 전 인원이 보고 작성할 수 있습니다 · 저장하면 부문포털과 같은 서버에 반영 · 확정은 최고관리자</span>
-  </div>
-  <iframe id="workFrame" title="근무" style="width:100%;height:calc(100vh - 230px);min-height:680px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>
+  <div id="mxw-root"></div>
  </div>
  <div id="v-silo" class="hide" style="flex-direction:column;gap:16px"><div id="silo"></div></div>
  <div id="v-mgr" class="hide" style="flex-direction:column;gap:16px"></div>
@@ -945,7 +940,7 @@ function frameWatch(f,keep){if(!f)return;var W=FW[f.id]||(FW[f.id]={tries:0});if
    · 다시 그 탭을 누르면 새로 불러옴 · SILO 현황판용 숨은 창은 계획을 읽어 온 뒤 바로 닫음 (5분마다 새로 읽음) */
 var FUNL={};
 function frameUnload(id){var f=document.getElementById(id);if(!f||!f.getAttribute('src'))return;try{f.removeAttribute('src');f.src='about:blank';f.removeAttribute('src')}catch(e){}if(FW&&FW[id]){clearInterval(FW[id].t);FW[id]={tries:0}}frameNote(f,'');if(id==='planFrame'){clearInterval(SFT);SFT=null}}
-function frameSchedule(){var keep={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[TAB];['planFrame','delayFrame','workFrame'].forEach(function(id){clearTimeout(FUNL[id]);if(id===keep)return;if(id==='planFrame'&&TAB==='silo'&&!SILOFR)return;FUNL[id]=setTimeout(function(){var k2={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[TAB];if(k2===id)return;if(id==='planFrame'&&TAB==='silo'&&SFT)return;frameUnload(id)},id==='planFrame'&&TAB==='silo'?3000:40000)})}
+function frameSchedule(){var keep={plan:'planFrame'}[TAB];['planFrame'].filter(function(id){return document.getElementById(id)}).forEach(function(id){clearTimeout(FUNL[id]);if(id===keep)return;if(id==='planFrame'&&TAB==='silo'&&!SILOFR)return;FUNL[id]=setTimeout(function(){var k2={plan:'planFrame'}[TAB];if(k2===id)return;if(id==='planFrame'&&TAB==='silo'&&SFT)return;frameUnload(id)},id==='planFrame'&&TAB==='silo'?3000:40000)})}
 setInterval(function(){if(TAB==='silo'&&SILOFR&&Date.now()-SILOFR.at>5*60e3){var f=document.getElementById('planFrame');if(f&&!f.getAttribute('src'))siloFrameLoad()}},30000);
 /* 2026-12-23 뒤로 가기: 탭을 바꿀 때마다 기록을 남겨 ← 뒤로 (또는 브라우저 · 휴대폰 뒤로)로 바로 직전 화면으로 */
 var NAVH=[];function navBack(){if(KPM_H.length){var k=KPM_H.pop();KPM=k;KPM_SKIP=1;renderKpi();navBtn();return}if(NAVH.length){var t=NAVH.pop();setTab(t,true);navBtn();return}goPortal()}
@@ -954,11 +949,11 @@ window.addEventListener('popstate',function(){if(NAVH.length||KPM_H.length){navB
 try{history.pushState({mix:1},'')}catch(e){}
 function setTab(t,back){if(t==='live')t='old';if(!back&&TAB&&TAB!==t){NAVH.push(TAB);if(NAVH.length>50)NAVH.shift();KPM_H=[]}TAB=t;try{navBtn()}catch(e){}var view={old:'live',new:'live',silo:'silo',mgr:'mgr',plan:'plan',delay:'delay',work:'work',kpi:'kpi'};
  ['old','new','silo','mgr','plan','delay','work','kpi'].forEach(function(k){document.getElementById('tab-'+k).classList.toggle('on',k===t)});
- if(t==='work'){var wf=document.getElementById('workFrame');if(!wf.getAttribute('src'))workGo('weekplan')}
- if(t==='delay'){var df=document.getElementById('delayFrame');if(!df.getAttribute('src'))df.setAttribute('src','index.html?embed=1&team=mix#/ndash')}
+ if(t==='work'){try{mxWorkPaint()}catch(e){}}
+ if(t==='delay'){try{mxDelayPaint()}catch(e){}}
  ['live','silo','mgr','plan','delay','work','kpi'].forEach(function(v){var e=document.getElementById('v-'+v),on=view[t]===v;e.classList.toggle('hide',!on);e.style.display=on?'flex':'none'});
  if(t==='plan'){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1#/planconv')}
- try{var wfid={plan:'planFrame',delay:'delayFrame',work:'workFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
+ try{var wfid={plan:'planFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
  if(t==='silo'){if(!SILOFR)siloFrameLoad();else siloFrameCalc()}
  if(t==='old'||t==='new'){var tk=SEL&&LINES.filter(function(L){return L.tk.indexOf(SEL)>=0})[0];if(tk&&tk.room!==ROOM())SEL=null;document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''})}
  try{localStorage.setItem('mix_tab',t)}catch(e){}render();try{frameSchedule()}catch(e){}}
@@ -975,23 +970,6 @@ function kpData(days,back){var end=back?addDays(today(),-back):today(),t=new Dat
   (P.batches||[]).forEach(function(b){var a=num(b.brix0),f=num(b.brix);A.push({d:ds,h:L.h,i:b.i,b:b.label,prod:b.prod||'',f:f,tin:b.tin,tmix:b.tmix,tmov:b.tmov});if(a==null&&f==null&&b.tmov==null&&!String(b.adj||'').trim())return;B.push({d:ds,h:L.h,b:b.label,prod:b.prod||'',a:a,f:f,adj:String(b.adj||'').trim(),ok:kpNoAdj(b.adj),cyc:(b.tin!=null&&b.tmix!=null&&b.tmix>=b.tin&&b.tmix-b.tin<600)?b.tmix-b.tin:null})})})});
  var days_=[];for(var i=0;i<days;i++){var x=new Date(start+'T00:00:00');x.setDate(x.getDate()+i);days_.push(dstr(x))}
  return {B:B,A:A,LD:LD,start:start,end:end,days:days_}}
-/* 착즙 수율 — 착즙팀 업무포털 board-feed kind:'yield' (날짜 · WT/데칸타별 콩 투입 · 생산량) · juice-proxy · 10분마다 */
-var JY={};
-function jyLoad(F,T){var k=F+'|'+T,c=JY[k];if(c&&(c.busy||Date.now()-c.at<10*60e3))return c;c=JY[k]={busy:true,at:Date.now(),rows:c&&c.rows,err:null};(async function(){try{
-  var g=SB&&await SB.auth.getSession(),ses=g&&g.data&&g.data.session;if(!ses){c.err='로그인 세션 없음';return}
-  var r=await fetch(SUPA_URL+'/functions/v1/juice-proxy',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_ANON,Authorization:'Bearer '+ses.access_token},body:JSON.stringify({kind:'yield',from:F,to:T})});
-  var j=await r.json().catch(function(){return null});if(r.ok&&j&&!j.error){var L=Array.isArray(j)?j:Array.isArray(j.records)?j.records:Array.isArray(j.rows)?j.rows:[];c.rows=L}else c.err=(j&&j.error)||('응답 '+r.status)
- }catch(e){c.err=String(e&&e.message||e)}finally{c.busy=false;c.at=Date.now();if(TAB==='kpi')try{renderKpi()}catch(e){}}})();return c}
-function jySum(X){var c=jyLoad(X.start,X.end);if(!c.rows)return {wait:c.busy,err:c.err};var o={wb:0,wo:0,db:0,do_:0,wp:[],dp:[],n:0};
- c.rows.forEach(function(r){var d=String(r.date||r.day||'').slice(0,10);if(d<X.start||d>X.end)return;var eq=String(r.equipment||r.route||r.line_name||r.line||''),dc=/데칸|decant/i.test(eq),b=+(r.bean_kg||r.bean||0)||0,out=+(r.output_kg||r.output||r.out_kg||0)||0,yp=r.yield_pct!=null&&r.yield_pct!==''?+r.yield_pct:null;o.n++;
-  if(dc){o.db+=b;o.do_+=out;if(yp!=null&&isFinite(yp))o.dp.push(yp)}else{o.wb+=b;o.wo+=out;if(yp!=null&&isFinite(yp))o.wp.push(yp)}});
- var av=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null},rt=function(out,b){return b>0&&out>0?out/b:null};
- return {n:o.n,all:rt(o.wo+o.do_,o.wb+o.db),wt:rt(o.wo,o.wb),dc:rt(o.do_,o.db),wtp:av(o.wp),dcp:av(o.dp),bean:o.wb+o.db}}
-function jyTile(X){var J=jySum(X);if(J.wait&&J.n==null)return ['착즙 수율','불러오는 중','착즙팀 업무포털','#94A3B8'];if(J.err&&J.n==null)return ['착즙 수율','연결 안 됨','착즙팀 업무포털 · '+String(J.err).slice(0,30),'#94A3B8'];
- if(!J.n)return ['착즙 수율','기록 없음','이 기간 착즙팀 수율 기록 없음','#94A3B8'];
- var f=function(v){return v==null?'—':v.toFixed(1)+'kg'},fp=function(v){return v==null?'—':v.toFixed(1)+'%'};
- if(J.all!=null)return ['착즙 수율 (콩 1kg당 두유액)',f(J.all),'WT '+f(J.wt)+' · 데칸타 '+f(J.dc)+' · 콩 '+Math.round(J.bean).toLocaleString()+'kg'];
- return ['착즙 수율','WT '+fp(J.wtp),'데칸타 '+fp(J.dcp)+' · 착즙팀 업무포털']}
 /* 지연 · 정비 기록 (부문포털 opLogs) → 대기 · 늦은 시작 사유 */
 function opTm(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null}
 function opFind(d,h,a,b){var L=((DATA&&DATA.opLogs)||[]).filter(function(o){return o&&!o.deleted&&o.d===d});if(!L.length)return [];var out=[];
@@ -1035,7 +1013,7 @@ var KPM_LAST=null;function renderKpi(){if(typeof KPM!=='undefined'){if(KPM_LAST!
  var dB=B.filter(function(x){return x.a!=null&&x.f!=null}).map(function(x){return Math.abs(x.f-x.a)}),cyc=B.filter(function(x){return x.cyc!=null}).map(function(x){return x.cyc});
  var avg=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null};
  var head=kpHead(X,'FPY','First Pass Yield · 배합 일발 합격률','조정 없이 Brix가 한 번에 맞은 배치 비율');
- var K=[['FPY (일발 합격률)',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치'],jyTile(X)];
+ var K=[['FPY (일발 합격률)',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치']];
  var h=head+kpTiles(K);
  if(!B.length){box.innerHTML=h+'<div class="card"><div class="empty">이 기간 제품생산작업일보에 Brix를 적은 배치가 없습니다.</div></div>';return}
  var byD={};B.forEach(function(x){var o=byD[x.d]=byD[x.d]||{n:0,k:0};o.n++;if(x.ok)o.k++});
@@ -1349,5 +1327,265 @@ boot();
  var _st=window.setTab;if(typeof _st==='function')window.setTab=function(){tabT=Date.now();maxH=0;document.body.style.minHeight='';var r=_st.apply(this,arguments);last=window.scrollY;return r};
 })();
 </script>
+<script>
+/* ============ 2026-12-23 배합팀 업무포털 안에서 바로 작성 (부문포털 화면을 불러오지 않음) ============
+   · 저장: 부문포털과 같은 공용 자료(app_state)에 바로 씀 — 서버 최신본을 받아 바꾼 항목만 고친 뒤,
+     그사이 다른 사람이 저장했으면 다시 받아 한 번 더 적용 (부문포털도 같은 방식 · 줄/주 단위로 합쳐 서로 지우지 않음)
+   · 지연 · 정비 기록: DATA.opLogs (부문포털 「지연 · 정비 기록」과 같은 자료 · 가공2팀) */
+(function(){
+'use strict';
+if(window.__MIX_NATIVE__)return;window.__MIX_NATIVE__=1;
+function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function P2(n){return ('0'+n).slice(-2)}
+function ymd(d){return d.getFullYear()+'-'+P2(d.getMonth()+1)+'-'+P2(d.getDate())}
+function tdy(){return ymd(new Date())}
+function nowT(){var d=new Date();return P2(d.getHours())+':'+P2(d.getMinutes())}
+function toMin(t){if(!t)return null;var p=String(t).split(':');if(p.length<2||p[0]===''||p[1]==='')return null;return (+p[0])*60+(+p[1])}
+function rmins(s,e){var a=toMin(s),b=toMin(e);if(a==null||b==null)return null;if(b<a)b+=1440;return b-a}
+function hrs(m){if(m==null||m==='')return '';m=+m;if(m<60)return m+'분';var h=Math.floor(m/60),r=m%60;return h+'시간'+(r?' '+r+'분':'')}
+function toast(t,bad){var el=document.getElementById('mxToast');if(!el){el=document.createElement('div');el.id='mxToast';document.body.appendChild(el)}el.textContent=t;el.className=bad?'bad on':'on';clearTimeout(el._t);el._t=setTimeout(function(){el.className=''},2600)}
+window.mxToast=toast;
+function me(){try{var s=session();if(!s||!DATA)return null;return (DATA.users||[]).filter(function(u){return u.id===s.uid})[0]||null}catch(e){return null}}
+window.mxMe=me;
+
+/* ── 공용 자료 저장 ── */
+function h32(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+function makeKv(data,at){var kv={_at:at};Object.keys(data).forEach(function(k){if(k==='_kv')return;var s;try{s=JSON.stringify(data[k])}catch(e){s=String(Math.random())}if(s===undefined)return;kv[k]=s.length.toString(36)+'.'+h32(s)});return kv}
+var QUEUE=[],BUSY=false,QT=null;
+/* fn(d): 서버 최신본 d를 고침 — 몇 번이고 다시 불려도 같은 결과가 되게 */
+function mxSave(fn){QUEUE.push(fn);clearTimeout(QT);QT=setTimeout(flush,500)}
+window.mxSave=mxSave;
+async function flush(){if(BUSY){clearTimeout(QT);QT=setTimeout(flush,800);return}if(!QUEUE.length)return;BUSY=true;var L=QUEUE.splice(0);mxState('저장 중…');
+ try{if(!SB&&window.supabase)SB=window.supabase.createClient(SUPA_URL,SUPA_ANON);if(!SB)throw new Error('서버 연결 없음');
+  for(var t=0;t<6;t++){var r=await SB.from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error)throw r.error;if(!r.data||!r.data.data)throw new Error('서버 자료 없음');
+   var d=r.data.data;L.forEach(function(f){f(d)});var ts=new Date().toISOString();d._kv=makeKv(d,ts);
+   var w=await SB.from('app_state').update({data:d,updated_at:ts}).eq('id',1).eq('updated_at',r.data.updated_at).select('updated_at');if(w.error)throw w.error;
+   if(Array.isArray(w.data)&&!w.data.length){await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}
+   var docs=DATA&&DATA.docs,trash=DATA&&DATA.trash;DATA=d;if(d._docsV2){DATA.docs=docs||[];DATA.trash=trash||[]}LAST_AT=ts;try{LASTFULL=Date.now()}catch(e){}
+   mxState('저장됨 · '+nowT(),true);BUSY=false;try{mxRepaint()}catch(e){}return}
+  throw new Error('다른 사람과 동시에 저장되어 저장하지 못했습니다');
+ }catch(e){console.warn('[배합 저장]',e);QUEUE=L.concat(QUEUE);mxState('저장 실패 · 다시 시도 중',false,true);toast('저장하지 못했습니다 — 잠시 뒤 자동으로 다시 저장합니다. ('+(e&&e.message||e)+')',true);BUSY=false;clearTimeout(QT);QT=setTimeout(flush,8000)}}
+window.addEventListener('beforeunload',function(e){if(QUEUE.length||BUSY){e.preventDefault();e.returnValue='';}});
+function mxState(t,ok,bad){[].forEach.call(document.querySelectorAll('.mx-st'),function(el){el.textContent=t;el.className='mx-st'+(ok?' ok':'')+(bad?' bad':'')})}
+window.mxRepaint=function(){try{if(TAB==='delay')dPaint(true)}catch(e){}try{if(TAB==='work'&&window.mxWorkPaint)mxWorkPaint(true)}catch(e){}try{if(TAB==='plan'&&window.mxPlanPaint)mxPlanPaint(true)}catch(e){}};
+
+/* ── 지연 · 정비 기록 ── */
+var DIV='가공2팀',TEAMS=['착즙팀','배합팀'],HOGI=['1호기','2호기','3호기','4호기','5호기'],MT=['소모품 교체','예방 정비','긴급 정비','사후정비','일상 점검','업체 정비'];
+var PER=(function(){try{return localStorage.getItem('mix_op_per')||'7'}catch(e){return '7'}})();
+function logs(){return (DATA&&DATA.opLogs)||[]}
+function byId(id){return logs().filter(function(o){return o.id===id})[0]}
+function canDel(o){var u=me();if(!u)return false;if(u.role==='admin'||u.role==='superadmin')return true;return o.authorId===u.id}
+function since(){if(PER==='all')return '';var d=new Date();d.setDate(d.getDate()-(PER==='0'?0:+PER-1));return ymd(d)}
+function isOpen(o){return o.kind==='delay'&&o.start&&!o.end}
+function rows(kind){var s=since();return logs().filter(function(o){return o&&o.kind===kind&&!o.deleted&&(o.div||'가공2팀')===DIV&&((o.d||'')>=s||(kind==='delay'&&isOpen(o)))})
+ .sort(function(a,b){return String(a.d).localeCompare(String(b.d))||String(a.start||'').localeCompare(String(b.start||''))||String(a.createdAt).localeCompare(String(b.createdAt))})}
+function elapsed(o){var a=toMin(o.start);if(a==null)return '';var days=Math.round((new Date(tdy())-new Date(o.d||tdy()))/864e5),n=new Date();var m=days*1440+n.getHours()*60+n.getMinutes()-a;if(m<0)m+=1440;return hrs(m)}
+function freq(kind,key){var c={};logs().forEach(function(r){if(!r||r.kind!==kind||r.deleted)return;var v=String(r[key]||'').trim();if(!v)return;c[v]=(c[v]||0)+((r.div||'가공2팀')===DIV?3:1)});return Object.keys(c).sort(function(a,b){return c[b]-c[a]}).slice(0,200)}
+function dlist(id,arr){var seen={};return '<datalist id="'+id+'">'+arr.filter(function(v){if(seen[v])return false;seen[v]=1;return true}).map(function(v){return '<option value="'+E(v)+'">'}).join('')+'</datalist>'}
+var COLS={
+ delay:[['d','날짜','date',132],['team','팀','team',88],['hogi','호기','list:mxo-hogi',80],['product','제품명','list:mxo-prod',160],['reason','지연 사유','list:mxo-reason',190],['start','시작','time',92],['end','종료','end',128],['totalMin','총 시간','tot',96],['detail','기타','text',200]],
+ maint:[['d','날짜','date',132],['person','사람 (담당)','list:mxo-person',116],['asset','설비(호기)','list:mxo-asset',170],['content','상세 내용','list:mxo-mcontent',230],['mtype','정비 종류','list:mxo-mtype',118],['confirmed','확인','chk',50],['etc','기타','text',200]]};
+function cell(c,o){var f=c[0],t=c[2],v=o?o[f]:'';
+ if(t==='date')return '<input type="date" data-f="d" value="'+E(v||tdy())+'">';
+ if(t==='team')return '<select data-f="team"><option value=""></option>'+TEAMS.map(function(x){return '<option'+(v===x?' selected':'')+'>'+E(x)+'</option>'}).join('')+'</select>';
+ if(t.indexOf('list:')===0)return '<input data-f="'+f+'" list="'+t.slice(5)+'" value="'+E(v)+'" autocomplete="off">';
+ if(t==='time')return '<input type="time" data-f="'+f+'" value="'+E(v)+'">';
+ if(t==='end')return '<div class="mxo-end"><input type="time" data-f="end" value="'+E(v)+'">'+(o&&isOpen(o)?'<button type="button" class="mxo-now" data-act="now" title="지금 시각으로 종료">지금</button>':'')+'</div>';
+ if(t==='tot'){if(o&&isOpen(o))return '<span class="mxo-run" data-el="'+E(o.id)+'">⏳ '+E(elapsed(o))+'</span>';var m=o&&o.totalMin!==''&&o.totalMin!=null?+o.totalMin:(o?rmins(o.start,o.end):null);return '<span class="mxo-tot">'+E(hrs(m))+'</span>'}
+ if(t==='chk')return '<input type="checkbox" data-f="confirmed"'+(v?' checked':'')+'>';
+ return '<input data-f="'+f+'" value="'+E(v)+'">'}
+function rowHtml(kind,o){var open=o&&isOpen(o);
+ return '<tr data-k="'+kind+'"'+(o?' data-id="'+E(o.id)+'"':' class="mxo-new"')+(open?' data-open="1"':'')+'>'+COLS[kind].map(function(c){return '<td>'+cell(c,o)+'</td>'}).join('')+
+  '<td class="mxo-x">'+(o&&canDel(o)?'<button type="button" data-act="del" title="이 줄 지우기">✕</button>':'')+'</td></tr>'}
+function tableHtml(kind){var L=rows(kind),open=kind==='delay'?L.filter(isOpen).length:0,title=kind==='delay'?'⏱ 생산 지연 사유 일지':'🔧 정비 일지';
+ return '<section class="card mxo-card" data-kind="'+kind+'"><div class="mxo-hd"><h2>'+title+' <span class="mxo-cnt">'+L.length+'건</span>'+(open?'<span class="mxo-open">진행 중 '+open+'건</span>':'')+'</h2>'+
+  '<span class="mxo-cap">'+(kind==='delay'?'맨 아래 빈 줄에 바로 적으세요. 시작만 적어 두면 「진행 중」, 끝나면 종료 시각(또는 「지금」).':'맨 아래 빈 줄에 바로 적으세요. 칸을 벗어나면 저장됩니다.')+'</span></div>'+
+  '<div class="mxo-wrap"><table class="mxo"><colgroup>'+COLS[kind].map(function(c){return '<col style="width:'+c[3]+'px">'}).join('')+'<col style="width:36px"></colgroup>'+
+  '<thead><tr>'+COLS[kind].map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'<th></th></tr></thead><tbody>'+L.map(function(o){return rowHtml(kind,o)}).join('')+rowHtml(kind,null)+'</tbody></table></div></section>'}
+function lists(){return dlist('mxo-hogi',HOGI.concat(freq('delay','hogi')))+dlist('mxo-prod',freq('delay','product'))+dlist('mxo-reason',freq('delay','reason'))+
+ dlist('mxo-person',TEAMS.concat(freq('maint','person'),['공무팀','업체']))+dlist('mxo-asset',freq('maint','asset'))+dlist('mxo-mcontent',freq('maint','content'))+dlist('mxo-mtype',MT.concat(freq('maint','mtype')))}
+var SIG='';
+function sig(){return ['delay','maint'].map(function(k){return rows(k).map(function(o){return o.id+'@'+(o.updatedAt||o.createdAt||'')}).join(',')}).join('|')+PER}
+function box(){return document.getElementById('mxo-box')}
+function dPaint(soft){var b=box();if(!b||!DATA)return;
+ if(soft){var focus=document.activeElement&&b.contains(document.activeElement),typing=[].some.call(b.querySelectorAll('tr.mxo-new input'),function(i){return i.value&&i.type!=='date'});if(focus||typing||sig()===SIG)return}
+ var y=window.scrollY;
+ b.innerHTML='<div class="mxo-bar"><b>기간</b>'+[['0','오늘'],['7','최근 7일'],['30','최근 30일'],['all','전체']].map(function(p){return '<button type="button" data-per="'+p[0]+'" class="'+(PER===p[0]?'on':'')+'">'+p[1]+'</button>'}).join('')+
+  '<span class="mxo-hint">진행 중인 지연은 기간과 관계없이 항상 보입니다 · 저장하면 부문포털 「지연 · 정비 기록」 · OEE · 보고서에 바로 반영</span><span class="mx-st"></span></div>'+tableHtml('delay')+tableHtml('maint')+lists();
+ SIG=sig();window.scrollTo(0,y)}
+window.mxDelayPaint=dPaint;
+function recOf(tr){return tr&&tr.getAttribute('data-id')?byId(tr.getAttribute('data-id')):null}
+function readRow(tr){var o={};[].forEach.call(tr.querySelectorAll('[data-f]'),function(el){o[el.getAttribute('data-f')]=el.type==='checkbox'?el.checked:String(el.value||'').trim()});return o}
+function put(o){var c=JSON.parse(JSON.stringify(o));mxSave(function(d){d.opLogs=d.opLogs||[];var i=-1;d.opLogs.forEach(function(x,k){if(x&&x.id===c.id)i=k});if(i<0)d.opLogs.push(c);else if(String(c.updatedAt||'')>=String(d.opLogs[i].updatedAt||''))d.opLogs[i]=c})}
+function touch(o){var u=me(),t=new Date().toISOString();o.updatedAt=t;o.editedBy=u&&(u.name||u.empNo)||'';o.editedAt=t}
+function create(tr){var u=me();if(!u){toast('로그인 정보가 없어 저장하지 못했습니다. 부문포털에서 다시 들어와 주세요.',true);return null}
+ var kind=tr.getAttribute('data-k'),v=readRow(tr),t=new Date().toISOString();
+ if(!Object.keys(v).some(function(k){return k!=='d'&&k!=='team'&&v[k]}))return null;
+ var o={id:'OL-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),div:DIV,kind:kind,authorId:u.id,authorName:u.name||u.empNo||'배합팀 포털',createdAt:t,updatedAt:t,d:v.d||tdy()};
+ if(kind==='delay'){o.team=v.team||(TEAMS.indexOf(u.team)>=0?u.team:'배합팀');['hogi','product','reason','start','end','detail'].forEach(function(k){o[k]=v[k]||''});var m=rmins(o.start,o.end);o.totalMin=m==null?'':String(m)}
+ else{['person','asset','content','mtype','etc'].forEach(function(k){o[k]=v[k]||''});o.confirmed=!!v.confirmed}
+ (DATA.opLogs=DATA.opLogs||[]).push(o);put(o);
+ tr.classList.remove('mxo-new');tr.setAttribute('data-id',o.id);var x=tr.querySelector('.mxo-x');if(x)x.innerHTML='<button type="button" data-act="del" title="이 줄 지우기">✕</button>';
+ if(kind==='delay'){var sel=tr.querySelector('[data-f="team"]');if(sel)sel.value=o.team}
+ var tmp=document.createElement('tbody');tmp.innerHTML=rowHtml(kind,null);tr.parentNode.appendChild(tmp.firstChild);refreshRow(tr,o);count(tr);SIG=sig();return o}
+function refreshRow(tr,o){if(!tr||!o||o.kind!=='delay')return;if(isOpen(o))tr.setAttribute('data-open','1');else tr.removeAttribute('data-open');
+ var tds=tr.children,ci=COLS.delay.map(function(c){return c[0]});var tt=tds[ci.indexOf('totalMin')];if(tt)tt.innerHTML=cell(COLS.delay[ci.indexOf('totalMin')],o);
+ var en=tds[ci.indexOf('end')];if(en&&!en.contains(document.activeElement))en.innerHTML=cell(COLS.delay[ci.indexOf('end')],o)}
+function count(tr){var card=tr.closest('.mxo-card');if(!card)return;var k=card.getAttribute('data-kind'),L=rows(k),n=card.querySelector('.mxo-cnt');if(n)n.textContent=L.length+'건';
+ var h=card.querySelector('h2'),op=h&&h.querySelector('.mxo-open'),c=k==='delay'?L.filter(isOpen).length:0;if(c){if(!op){op=document.createElement('span');op.className='mxo-open';h.appendChild(op)}op.textContent='진행 중 '+c+'건'}else if(op)op.remove()}
+function onChange(el){var tr=el.closest('tr[data-k]');if(!tr)return;var f=el.getAttribute('data-f');if(!f)return;var o=recOf(tr);if(!o){create(tr);return}
+ var v=el.type==='checkbox'?el.checked:String(el.value||'').trim();if(f==='confirmed'){if(!!o.confirmed===v)return}else if(String(o[f]==null?'':o[f])===v)return;o[f]=v;
+ if(o.kind==='delay'&&(f==='start'||f==='end')){var m=rmins(o.start,o.end);o.totalMin=m==null?'':String(m);if(f==='end'&&v){var u=me();o.closedBy=u&&(u.name||u.empNo)||'';o.closedAt=new Date().toISOString()}}
+ touch(o);put(o);refreshRow(tr,o);count(tr);SIG=sig()}
+document.addEventListener('change',function(e){var el=e.target;if(el&&el.closest&&el.closest('#mxo-box')&&el.getAttribute('data-f'))onChange(el)},true);
+document.addEventListener('keydown',function(e){var el=e.target;if(!el||!el.closest||!el.closest('#mxo-box'))return;
+ if(e.key==='Enter'&&el.tagName==='INPUT'){e.preventDefault();var td=el.closest('td'),tr=td.parentNode,i=[].indexOf.call(tr.children,td);try{el.dispatchEvent(new Event('change',{bubbles:true}))}catch(x){}
+  var nx=tr.nextElementSibling||tr.parentNode.querySelector('tr.mxo-new');var c=nx&&nx.children[i]&&nx.children[i].querySelector('input,select');if(c)c.focus()}},true);
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('#mxo-box [data-act],#mxo-box [data-per]');if(!b)return;
+ if(b.hasAttribute('data-per')){PER=b.getAttribute('data-per');try{localStorage.setItem('mix_op_per',PER)}catch(x){}dPaint();return}
+ var tr=b.closest('tr[data-k]'),o=recOf(tr),a=b.getAttribute('data-act');
+ if(a==='now'&&o){var inp=tr.querySelector('[data-f="end"]');inp.value=nowT();onChange(inp);toast('지연 마감 '+o.start+' ~ '+o.end+' · '+hrs(o.totalMin))}
+ else if(a==='del'&&o){if(!confirm('이 줄을 지울까요? ('+[o.d,o.hogi||o.asset,o.product||o.content,o.reason].filter(Boolean).join(' · ')+')'))return;o.deleted=true;o.deletedAt=new Date().toISOString();touch(o);put(o);tr.remove();SIG=sig()}},true);
+setInterval(function(){try{if(TAB!=='delay')return;var b=box();if(!b)return;dPaint(true);[].forEach.call(b.querySelectorAll('[data-el]'),function(el){var o=byId(el.getAttribute('data-el'));if(o&&isOpen(o))el.textContent='⏳ '+elapsed(o)})}catch(e){}},5000);
+
+var css=document.createElement('style');css.textContent=
+ '#mxToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#0F172A;color:#fff;padding:10px 18px;border-radius:12px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:9999;max-width:90vw}#mxToast.on{opacity:1;transform:translateX(-50%)}#mxToast.bad{background:#B91C1C}'+
+ '.mx-st{margin-left:auto;font-size:12px;font-weight:700;color:#64748B}.mx-st.ok{color:#047857}.mx-st.bad{color:#B91C1C}'+
+ '#mxo-box{display:flex;flex-direction:column;gap:14px}.mxo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}.mxo-bar b{margin-right:2px}'+
+ '.mxo-bar button{border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;cursor:pointer;color:#334155}.mxo-bar button.on{background:#1E3A5F;border-color:#1E3A5F;color:#fff}.mxo-hint{color:#64748B;margin-left:6px}'+
+ '.mxo-card{padding:14px 16px}.mxo-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}.mxo-hd h2{margin:0;font-size:16px}.mxo-cnt{font-size:12.5px;color:#64748B;font-weight:700;margin-left:4px}.mxo-open{margin-left:8px;font-size:12px;font-weight:800;color:#B45309;background:#FEF3C7;border-radius:999px;padding:2px 9px}.mxo-cap{font-size:12px;color:#64748B}'+
+ '.mxo-wrap{overflow:auto}.mxo{border-collapse:collapse;table-layout:fixed;min-width:100%;font-size:13px}.mxo th{background:#F8FAFC;color:#64748B;font-size:12px;text-align:left;padding:7px 6px;border-bottom:1px solid #E2E8F0;white-space:nowrap}.mxo td{border-bottom:1px solid #F1F5F9;padding:3px 4px;vertical-align:middle}'+
+ '.mxo input,.mxo select{width:100%;box-sizing:border-box;height:32px;border:1px solid transparent;border-radius:8px;padding:0 7px;font:inherit;background:transparent;color:#0F172A}.mxo input:hover,.mxo select:hover{border-color:#E2E8F0}.mxo input:focus,.mxo select:focus{outline:0;border-color:#2563EB;background:#fff;box-shadow:0 0 0 3px #DBEAFE}.mxo input[type=checkbox]{width:18px;height:18px}'+
+ '.mxo tr.mxo-new td{background:#F8FAFC}.mxo tr.mxo-new input,.mxo tr.mxo-new select{border-color:#E2E8F0;background:#fff}.mxo tr[data-open] td{background:#FFFBEB}'+
+ '.mxo-end{display:flex;gap:4px;align-items:center}.mxo-now{border:0;background:#F59E0B;color:#fff;border-radius:7px;padding:4px 8px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}.mxo-run{color:#B45309;font-weight:800}.mxo-tot{font-weight:700}'+
+ '.mxo-x button{border:0;background:none;color:#94A3B8;font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:7px}.mxo-x button:hover{background:#FEE2E2;color:#B91C1C}';
+document.head.appendChild(css);
+})();
+</script>
+
+<script>
+/* ============ 2026-12-23 근무 — 배합팀 업무포털 안에서 바로 (부문포털 화면을 불러오지 않음) ============
+   · 주간근무계획표: DATA.weeklyPlans (부문포털과 같은 자료) — 보기 · 인쇄, 최고관리자와 근무 편성 담당(윤인기 · 조의석 · 채승엽)은 칸을 직접 고쳐 저장
+     저장하면 그 주 근무 기록(workSched.months[달].asg)도 표대로 맞춤 (부문포털 「수정하기」와 같은 결과)
+   · 희망휴무: DATA.workSched.months[달].wishes — 직원은 자기 줄만, 최고관리자 · 편성 담당은 모두
+   · 권한은 부문포털 「근무 메뉴 권한」과 같음 */
+(function(){
+'use strict';
+if(window.__MIX_WORK__)return;window.__MIX_WORK__=1;
+function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function P2(n){return ('0'+n).slice(-2)}
+function ymd(d){return d.getFullYear()+'-'+P2(d.getMonth()+1)+'-'+P2(d.getDate())}
+function K(n){return String(n||'').replace(/\s+/g,'').replace(/\(.*\)/,'')}
+var WPMGR=['윤인기','조의석','채승엽'];
+var JOIN={'강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};
+function left(n,ym){var k=K(n);if(JOIN[k]&&ym<JOIN[k])return true;return ((DATA&&DATA.workSched&&DATA.workSched.leavers)||[]).some(function(x){return x&&K(x.n)===k&&x.from&&x.from<=ym+'-01'})}
+function me(){return window.mxMe?mxMe():null}
+function isSup(){var u=me();return !!u&&u.role==='superadmin'}
+function isMgr(){var u=me();return !!u&&WPMGR.indexOf(K(u.name))>=0}
+function canEdit(){return isSup()||isMgr()}
+function WP(){return (DATA&&DATA.weeklyPlans)||{}}
+function keys(){return Object.keys(WP()).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)&&WP()[k]&&WP()[k].groups}).sort()}
+function mon0(){var t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)}
+function nearest(){var ks=keys();if(!ks.length)return null;var m0=mon0();var cf=ks.filter(function(k){return k>=m0&&WP()[k].confirmed});if(cf.length)return cf[0];var best=ks[0];ks.forEach(function(k){if(k<=m0)best=k});if(ks.indexOf(m0)>=0)return m0;return best}
+function dates(key){var b=new Date(key+'T00:00:00'),o=[];for(var i=0;i<7;i++){var d=new Date(b);d.setDate(b.getDate()+i);o.push(ymd(d))}return o}
+function staff(){return ((DATA&&DATA.schedules&&DATA.schedules.staff)||[]).filter(function(p){return p&&p.n&&p.active!==false})}
+var SUB=(function(){try{return localStorage.getItem('mix_work_sub')||'week'}catch(e){return 'week'}})(),CUR=null,ED=null,WYM=null;
+function root(){return document.getElementById('mxw-root')}
+
+/* ── 주간근무계획표 ── */
+function names(v){return String(v||'').split(',').map(function(x){return x.trim()}).filter(Boolean)}
+function weekTable(W,key,edit){var ds=dates(key),WD=['월','화','수','목','금','토','일'],lab=(W.dayLabels&&W.dayLabels.length===7)?W.dayLabels:ds.map(function(d,i){return (+d.slice(8))+'('+WD[i]+')'});
+ var SN={};staff().forEach(function(p){SN[K(p.n)]=p});
+ var h='<div class="mxw-tw"><table class="mxw-g"><thead><tr><th colspan="2">구분</th>'+lab.map(function(l,i){return '<th class="'+(i===5?'sat':i===6?'sun':'')+'">'+E(l)+'</th>'}).join('')+'</tr></thead><tbody>';
+ (W.groups||[]).forEach(function(g,gi){(g.rows||[]).forEach(function(r,ri){h+='<tr>'+(ri===0?'<td class="lab" rowspan="'+(g.rows||[]).length+'">'+E(g.label)+'</td>':'')+'<td class="sub">'+E(r.sub||'')+'</td>';
+  for(var i=0;i<7;i++){var t=(r.time||[])[i]||'',n=(r.names||[])[i]||'';
+   if(edit)h+='<td class="ed"><input class="mxw-t" data-g="'+gi+'" data-r="'+ri+'" data-i="'+i+'" data-k="time" value="'+E(t)+'" placeholder="시간"><input class="mxw-n" list="mxw-staff" data-g="'+gi+'" data-r="'+ri+'" data-i="'+i+'" data-k="names" value="'+E(n)+'" placeholder="이름, 이름"></td>';
+   else h+='<td><div class="t">'+E(t)+'</div><div class="n">'+names(n).map(function(x){return '<span'+(SN[K(x)]?'':' class="unk"')+'>'+E(x)+'</span>'}).join('')+'</div></td>'}
+  h+='</tr>'})});
+ (W.single||[]).forEach(function(s,si){h+='<tr class="sg"><td class="lab" colspan="2">'+E(s.label)+'</td>';for(var i=0;i<7;i++){var v=(s.values||[])[i]||'';
+   if(edit)h+='<td class="ed"><input class="mxw-n" list="mxw-staff" data-s="'+si+'" data-i="'+i+'" value="'+E(v)+'"></td>';
+   else h+='<td><div class="n">'+(s.label==='휴무자'||s.label==='1팀 지원'?names(v).map(function(x){return '<span>'+E(x)+'</span>'}).join(''):E(v))+'</div></td>'}h+='</tr>'});
+ return h+'</tbody></table></div>'+(edit?'<datalist id="mxw-staff">'+staff().filter(function(p){return !left(p.n,key.slice(0,7))}).map(function(p){return '<option value="'+E(p.n)+'">'}).join('')+'</datalist>':'')}
+function weekView(){var ks=keys();if(!CUR||!WP()[CUR])CUR=nearest();if(!CUR)return '<section class="card"><div class="empty">등록된 주간근무계획표가 없습니다.</div></section>';
+ var W=ED&&ED.key===CUR?ED.W:WP()[CUR],idx=ks.indexOf(CUR),edit=!!(ED&&ED.key===CUR);
+ var h='<section class="card mxw-card"><div class="mxw-hd"><button type="button" class="btn ghost2" data-w="prev"'+(idx<=0||edit?' disabled':'')+'>◀ 이전주</button><h2>상온제품 가공2팀 주간근무 계획표</h2><button type="button" class="btn ghost2" data-w="next"'+(idx>=ks.length-1||edit?' disabled':'')+'>다음주 ▶</button>'+
+  '<span class="mxw-range">기간 : '+E(W.range||CUR)+'</span>'+(W.confirmed?'<span class="mxw-cf">🔒 확정</span>':'<span class="mxw-nc">확정 전</span>')+
+  (edit?'<button type="button" class="btn ghost2" data-w="cancel">취소</button><button type="button" class="btn gold" data-w="save">저장하기</button>':(canEdit()?'<button type="button" class="btn ghost2" data-w="edit">✎ 수정하기</button>':'')+'<button type="button" class="btn ghost2" data-w="print">🖨 인쇄</button>')+'<span class="mx-st"></span></div>';
+ h+=weekTable(W,CUR,edit);
+ if(W.edited&&!edit)h+='<div class="mxw-foot">✎ 직접 수정: '+E(W.edited.by||'')+' · '+E(String(W.edited.at||'').slice(0,16).replace('T',' '))+'</div>';
+ return h+'</section>'}
+function readEdit(){var b=root();if(!b||!ED)return;[].forEach.call(b.querySelectorAll('.mxw-g input'),function(el){var i=+el.dataset.i,v=String(el.value||'').replace(/\s*,\s*/g,',').replace(/^,|,$/g,'').trim();
+ if(el.dataset.s!=null){var s=ED.W.single[+el.dataset.s];s.values=s.values||[];s.values[i]=v}else{var r=ED.W.groups[+el.dataset.g].rows[+el.dataset.r],k=el.dataset.k;r[k]=r[k]||[];r[k][i]=v}})}
+/* 표 → 그 주 근무 기록(asg) : 부문포털 주간표 「수정하기」 읽는 규칙과 같음 */
+function asgOf(W,i){var out={},map={'오전':'오전','중간':'정상','오후':'오후','4층':'정상','정상':'정상'},ST={};staff().forEach(function(p){ST[K(p.n)]=p});
+ (W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){names((r.names||[])[i]).forEach(function(x){var p=ST[K(x)];if(!p)return;var v=map[g.label]||'';if(v==='정상'&&g.label==='중간'&&p.st==='착즙')v='배합지원';if(v==='오전'&&(r.sub||'')==='착즙'&&p.st!=='착즙')v='착즙지원';if(v)out[p.n]=v})})});
+ (W.single||[]).forEach(function(s){if(s.label!=='휴무자')return;names((s.values||[])[i]).forEach(function(x){var p=ST[K(x)];if(p&&!out[p.n])out[p.n]='휴무'})});return out}
+function saveWeek(){readEdit();var u=me();if(!u||!canEdit()){mxToast('근무표 수정은 최고관리자와 근무 편성 담당만 할 수 있습니다.',true);return}
+ var key=ED.key,W=JSON.parse(JSON.stringify(ED.W)),at=new Date().toISOString();W.edited={by:u.name||'',at:at,src:'배합팀 포털'};W._u=at;if(W.confirmed)W.confirmed={at:at,by:u.name||''};
+ var sv=function(w){var x=(w.single||[]).filter(function(q){return q.label==='1팀 지원'})[0];return (x&&x.values)||[]},s1=sv(W),s0=sv(ED.W0);for(var q=0;q<7;q++)if((s1[q]||'')!==(s0[q]||'')){W.supMan=W.supMan||{};W.supMan[q]=s1[q]&&!/^0\s*명?$/.test(s1[q])?(/^\d+$/.test(s1[q])?s1[q]+'명':s1[q]):'-';s1[q]=W.supMan[q]}
+ var ds=dates(key),A=ds.map(function(d,i){return asgOf(W,i)}),A0=ds.map(function(d,i){return asgOf(ED.W0,i)}),SN=staff().map(function(p){return p.n});
+ var apply=function(d){d.weeklyPlans=d.weeklyPlans||{};d.weeklyPlans[key]=JSON.parse(JSON.stringify(W));
+  if(d.wpDel&&d.wpDel[key])delete d.wpDel[key];
+  var WS=d.workSched=d.workSched||{};WS.months=WS.months||{};
+  ds.forEach(function(ds1,i){var ym=ds1.slice(0,7),dd=+ds1.slice(8),o=WS.months[ym];if(!o)return;o.asg=o.asg||{};var y=+ym.slice(0,4),m=+ym.slice(5,7),N=new Date(y,m,0).getDate();
+   SN.forEach(function(n){var v=A[i][n]||'';if(v===(A0[i][n]||''))return;var a=o.asg[n];if(!a&&!v)return;a=o.asg[n]=a||[];while(a.length<N)a.push('');a[dd-1]=v});o.planned=o.planned||{};o.planned[dd]=1;o._u=at})};
+ apply(DATA);mxSave(apply);ED=null;paint();mxToast('저장했습니다 — 부문포털 주간근무계획표에도 반영됩니다.')}
+function printWeek(){var W=WP()[CUR];if(!W)return;var w=window.open('','_blank');if(!w){mxToast('팝업이 차단되었습니다. 팝업을 허용해 주세요.',true);return}
+ w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+E(W.range||CUR)+' 주간근무계획표</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;margin:0}h1{text-align:center;font-size:20px;margin:0 0 4px}.r{font-size:12.5px;margin:6px 0 8px}'+CSSG+'</style></head><body><h1>상온제품 가공2팀 주간근무 계획표</h1><div class="r">기간 : '+E(W.range||CUR)+'</div>'+weekTable(W,CUR,false)+'</body></html>');w.document.close();setTimeout(function(){try{w.focus();w.print()}catch(e){}},400)}
+
+/* ── 희망휴무 ── */
+var LVT=['하계','교육','연차','병가','수련회'];
+function normWish(v){v=String(v||'').trim();if(!v)return null;if(/^\d{1,2}$/.test(v))return +v;if(/^(연|연차|ㅇㅊ)$/.test(v))return '연차';if(/^(병|병가|ㅂㄱ)$/.test(v))return '병가';if(/^(수|수련|수련회|간부\s*수련회|간부)$/.test(v))return '수련회';if(/^(하|하계|하계휴가|휴가)$/.test(v))return '하계';if(/^(교|교육)$/.test(v))return '교육';return undefined}
+function monthOf(ym){var M=(DATA&&DATA.workSched&&DATA.workSched.months)||{};return M[ym]||null}
+function ymList(){var t=new Date(),o=[];for(var k=-1;k<=2;k++){var d=new Date(t.getFullYear(),t.getMonth()+k,1);o.push(d.getFullYear()+'-'+P2(d.getMonth()+1))}return o}
+function wishView(){if(!WYM){var t=new Date();WYM=t.getDate()>=15?ymd(new Date(t.getFullYear(),t.getMonth()+1,1)).slice(0,7):ymd(t).slice(0,7)}
+ var u=me(),all=canEdit(),y=+WYM.slice(0,4),m=+WYM.slice(5,7),N=new Date(y,m,0).getDate(),o=monthOf(WYM)||{},W=o.wishes||{},td=ymd(new Date());
+ var L=staff().filter(function(p){return !left(p.n,WYM)}).sort(function(a,b){var od={'배합':0,'착즙':1,'4층':2,'지원':3};return (od[a.st]!=null?od[a.st]:9)-(od[b.st]!=null?od[b.st]:9)});
+ var mine=u&&L.filter(function(p){return K(p.n)===K(u.name)})[0];if(!all&&mine)L=[mine].concat(L.filter(function(p){return p!==mine}));
+ var WD=['일','월','화','수','목','금','토'],hol={};(o.holidays||[]).forEach(function(x){if(x&&x.d)hol[+x.d]=1});
+ var h='<section class="card mxw-card"><div class="mxw-hd"><h2>희망휴무</h2><div class="mxw-seg">'+ymList().map(function(x){return '<button type="button" data-ym="'+x+'" class="'+(x===WYM?'on':'')+'">'+(+x.slice(5))+'월</button>'}).join('')+'</div><span class="mx-st"></span></div>'+
+  '<div class="mxw-tw"><table class="mxw-w"><thead><tr><th class="nm">이름</th>';
+ for(var d=1;d<=N;d++){var w=new Date(y,m-1,d).getDay();h+='<th class="'+(w===0||hol[d]?'sun':w===6?'sat':'')+'">'+d+'<small>'+WD[w]+'</small></th>'}
+ h+='</tr></thead><tbody>'+L.map(function(p){var ok=all||(u&&K(p.n)===K(u.name)),r=W[p.n]||{};var c='<tr'+(u&&K(p.n)===K(u.name)?' class="me"':'')+'><th class="nm">'+E(p.n)+'<small>'+E(p.st||'')+'</small></th>';
+   for(var d=1;d<=N;d++){var v=r[d]!=null?r[d]:'',ds=WYM+'-'+P2(d),lock=!ok||(!all&&ds<td);c+='<td class="'+(v!==''?'has':'')+'">'+(lock?'<span>'+E(v)+'</span>':'<input data-n="'+E(p.n)+'" data-d="'+d+'" value="'+E(v)+'">')+'</td>'}return c+'</tr>'}).join('')+'</tbody></table></div></section>';
+ return h}
+function onWish(el){var n=el.dataset.n,d=+el.dataset.d,v=normWish(el.value),u=me();if(!u)return;if(!canEdit()&&K(n)!==K(u.name))return;
+ if(v===undefined){mxToast('숫자(1 · 2 · 3)나 연차 · 병가 · 하계 · 교육 · 수련회만 적을 수 있습니다.',true);el.value='';v=null}
+ el.value=v==null?'':v;el.parentNode.classList.toggle('has',v!=null);var ym=WYM,at=new Date().toISOString();
+ var apply=function(D){var WS=D.workSched=D.workSched||{};WS.months=WS.months||{};var o=WS.months[ym]=WS.months[ym]||{};o.wishes=o.wishes||{};o.wishesU=o.wishesU||{};var r=o.wishes[n]=o.wishes[n]||{};if(v==null)delete r[d];else r[d]=v;o.wishesU[n]=at};
+ apply(DATA);mxSave(apply)}
+
+/* ── 화면 ── */
+var SIG='';function sig(){try{return JSON.stringify([CUR,WYM,SUB,CUR&&WP()[CUR],WYM&&monthOf(WYM)&&monthOf(WYM).wishes,canEdit()])}catch(e){return String(Math.random())}}
+function paint(soft){var b=root();if(!b||!DATA)return;
+ if(soft){if(ED)return;var a=document.activeElement;if(a&&b.contains(a)&&a.tagName==='INPUT')return;if(sig()===SIG)return}
+ var y=window.scrollY;
+ b.innerHTML='<div class="mxw-sw"><button type="button" data-sub="week" class="'+(SUB==='week'?'on':'')+'">주간근무계획표</button><button type="button" data-sub="wish" class="'+(SUB==='wish'?'on':'')+'">희망휴무</button></div>'+(SUB==='wish'?wishView():weekView());
+ SIG=sig();if(soft)window.scrollTo(0,y)}
+window.mxWorkPaint=paint;
+document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('#mxw-root [data-sub],#mxw-root [data-w],#mxw-root [data-ym]');if(!b)return;
+ if(b.dataset.sub){if(ED&&!confirm('고치던 내용을 저장하지 않고 나갈까요?'))return;ED=null;SUB=b.dataset.sub;try{localStorage.setItem('mix_work_sub',SUB)}catch(x){}paint();return}
+ if(b.dataset.ym){WYM=b.dataset.ym;paint();return}
+ var a=b.dataset.w,ks=keys(),i=ks.indexOf(CUR);
+ if(a==='prev'&&i>0){CUR=ks[i-1];paint()}else if(a==='next'&&i<ks.length-1){CUR=ks[i+1];paint()}
+ else if(a==='edit'){if(!canEdit())return;ED={key:CUR,W:JSON.parse(JSON.stringify(WP()[CUR])),W0:JSON.parse(JSON.stringify(WP()[CUR]))};paint()}
+ else if(a==='cancel'){ED=null;paint()}else if(a==='save')saveWeek();else if(a==='print')printWeek()},true);
+document.addEventListener('change',function(e){var el=e.target;if(el&&el.closest&&el.closest('#mxw-root .mxw-w')&&el.dataset.n)onWish(el)},true);
+setInterval(function(){try{if(TAB==='work')paint(true)}catch(e){}},5000);
+
+var CSSG='.mxw-g{border-collapse:collapse;width:100%;font-size:12.5px;table-layout:fixed}.mxw-g th,.mxw-g td{border:1px solid #D7DCE3;text-align:center;padding:5px 4px;vertical-align:middle}.mxw-g thead th{background:#1D4E89;color:#fff;font-weight:800}.mxw-g thead th.sat{color:#CFE3FF}.mxw-g thead th.sun{color:#FFD1D1}.mxw-g td.lab{font-weight:800;background:#F7F9FB;width:54px}.mxw-g td.sub{font-weight:700;background:#FBFCFD;width:46px}.mxw-g thead th:first-child{width:100px}.mxw-g .t{font-size:11px;font-weight:800;color:#475569;margin-bottom:2px}.mxw-g .n{display:flex;flex-wrap:wrap;gap:2px 6px;justify-content:center;font-weight:600}.mxw-g .n .unk{color:#B45309}.mxw-g tr.sg td{background:#FFF8EE}.mxw-g tr.sg td.lab{background:#FDF1DE}';
+var css=document.createElement('style');css.textContent=CSSG+
+ '#mxw-root{display:flex;flex-direction:column;gap:12px}.mxw-sw{display:flex;gap:6px}.mxw-sw button,.mxw-seg button{border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:6px 14px;font-weight:800;font-size:13px;color:#334155;cursor:pointer}.mxw-sw button.on,.mxw-seg button.on{background:#1E3A5F;border-color:#1E3A5F;color:#fff}.mxw-seg{display:flex;gap:4px}'+
+ '.mxw-card{padding:16px 18px}.mxw-hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:10px}.mxw-hd h2{margin:0;font-size:17px}.mxw-range{margin-left:auto;font-size:12.5px;color:#64748B}.mxw-cf{font-size:12px;font-weight:800;color:#1B7F4E;background:#E9F7EF;border-radius:999px;padding:3px 10px}.mxw-nc{font-size:12px;font-weight:800;color:#7A5200;background:#FFF6E5;border-radius:999px;padding:3px 10px}'+
+ '.mxw-hd .btn{padding:6px 12px;font-size:12.5px}.btn.ghost2{background:#fff;border:1px solid #CBD5E1;color:#334155}.btn.ghost2:disabled{opacity:.45;cursor:default}'+
+ '.mxw-foot{font-size:11.5px;color:#64748B;margin-top:6px}.mxw-tw{overflow:auto}'+
+ '.mxw-g td.ed{padding:3px;vertical-align:top}.mxw-g td.ed input{width:100%;box-sizing:border-box;border:1px solid #E2E8F0;border-radius:6px;padding:3px 5px;font:inherit;font-size:12px;margin:1px 0;text-align:center}.mxw-g td.ed input.mxw-t{font-size:11px;font-weight:800;color:#475569;background:#F8FAFC}.mxw-g td.ed input:focus{outline:0;border-color:#2563EB;box-shadow:0 0 0 2px #DBEAFE}'+
+ '.mxw-w{border-collapse:collapse;font-size:12px}.mxw-w th,.mxw-w td{border:1px solid #E2E8F0;text-align:center;padding:0;min-width:30px;height:30px}.mxw-w thead th{background:#F8FAFC;color:#334155;font-weight:800;padding:3px 2px}.mxw-w thead th small{display:block;font-size:10px;font-weight:600;color:#94A3B8}.mxw-w thead th.sun{color:#DC2626}.mxw-w thead th.sat{color:#2563EB}'+
+ '.mxw-w th.nm{position:sticky;left:0;background:#fff;z-index:1;text-align:left;padding:0 8px;white-space:nowrap;min-width:92px}.mxw-w th.nm small{margin-left:5px;font-size:10.5px;color:#94A3B8;font-weight:600}.mxw-w tr.me th.nm,.mxw-w tr.me td{background:#FFFBEB}'+
+ '.mxw-w td input{width:30px;height:28px;border:0;background:transparent;text-align:center;font:inherit;font-weight:800;color:#1B7F4E}.mxw-w td input:focus{outline:2px solid #2563EB;background:#fff}.mxw-w td.has{background:#E9F7EF}.mxw-w td span{font-weight:800;color:#1B7F4E}';
+document.head.appendChild(css);
+})();
+</script>
+
 </body>
 </html>
