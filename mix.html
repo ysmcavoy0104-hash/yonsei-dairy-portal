@@ -962,7 +962,7 @@ function setTab(t){if(t==='live')t='old';TAB=t;var view={old:'live',new:'live',s
    2026-12-23 배합 배치가 Brix 재조정 없이 한 번에 맞은 비율 — 제조업에서 쓰는 FPY(First Pass Yield) · RFT(Right First Time)와 같은 뜻
    · 자료: 제품생산작업일보(FRM-012) 배치 표의 초기 Brix · 조정 · 최종 Brix · 유입 · 혼합 완료 시각 (적힌 값만 · 빈 칸은 채우지 않음)
    · 1회 합격 = Brix를 적은 배치 중 조정 칸이 비었거나 「-」 「0」 「없음」인 배치 */
-var KP=30;
+var KP=1;
 function kpNoAdj(v){return !v||/^(-+|0+(\.0+)?|x|없음|무|해당\s*없음|n\/?a)$/i.test(String(v).trim())}
 function kpData(days,back){var end=back?addDays(today(),-back):today(),t=new Date(end+'T00:00:00');t.setDate(t.getDate()-(days-1));var start=dstr(t),B=[],A=[],LD=[],seen={};
  var all=docsOf('FRM-012');LINES.forEach(function(L){all.forEach(function(d){if(seen[d.id+'|'+L.h])return;var ds=docDate(d);if(!ds||ds<start||ds>end||hogiOf(d)!==L.h)return;seen[d.id+'|'+L.h]=1;var P;try{P=parseLineDoc(d,L,0)}catch(e){return}LD.push({d:ds,h:L.h,L:L,P:P,k:only2(L,P.product)?2:3});
