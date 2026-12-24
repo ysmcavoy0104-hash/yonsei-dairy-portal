@@ -1550,7 +1550,7 @@ function finish(R,period,heads){/* period: {mo,d0,mo2,d1} · heads: [일 숫자 
  var e=new Date(m);e.setDate(m.getDate()+6);
  R.key=key;R.days=days;R.ds=ds;R.range=(m.getMonth()+1)+'월 '+m.getDate()+'일 ~ '+(e.getMonth()+1)+'월 '+e.getDate()+'일';
  R.off=['','','','','','',''].map(function(z,i){return names(['휴무자','배합 휴무','착즙 휴무','4층 휴무'].map(function(k){return (R.single[k]||[])[i]||''}))});['배합 휴무','착즙 휴무','4층 휴무'].forEach(function(k){delete R.single[k]});R.sup=(R.single['1팀 지원']||['','','','','','','']).map(function(v){return v||'-'});
- /* 같은 날 근무 칸과 휴무 칸에 같이 적힌 사람 */ R.dup=[];R.off.forEach(function(v,i){var o={};String(v).split(',').forEach(function(x){if(x)o[K(x)]=1});Object.keys(R.g).forEach(function(k){String(R.g[k][1][i]||'').split(',').forEach(function(x){if(x&&o[K(x)]&&!/수련회/.test(x))R.dup.push(days[i]+'일 '+x)})})});
+ /* 같은 날 근무 칸과 휴무 칸에 같이 적힌 사람 */ R.dup=[];R.dupW=[];R.off.forEach(function(v,i){var o={};String(v).split(',').forEach(function(x){if(x)o[K(x)]=1});Object.keys(R.g).forEach(function(k){String(R.g[k][1][i]||'').split(',').forEach(function(x){if(!x||!o[K(x)]||/수련회/.test(x))return;if(k==='4층|'){R.off[i]=R.off[i].split(',').filter(function(z){return K(z)!==K(x)}).join(',');R.dupW.push(days[i]+'일 '+x)}else R.dup.push(days[i]+'일 '+x)})})});
  var n=0;Object.keys(R.g).forEach(function(k){R.g[k][1].forEach(function(v){if(v)n++})});if(!n)throw new Error('근무자 이름을 하나도 읽지 못했습니다');
  return R}
 
@@ -1632,9 +1632,9 @@ function P2(n){return ('0'+n).slice(-2)}
 function ymd(d){return d.getFullYear()+'-'+P2(d.getMonth()+1)+'-'+P2(d.getDate())}
 function K(n){return String(n||'').replace(/\s+/g,'').replace(/\(.*\)/,'')}
 var WPMGR=['윤인기','조의석','채승엽'];
-var JOIN={'강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};
+var JOIN={'안경빈':'2026-12','강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};
 /* 이름 순서 = 건재순 : 부문포털 「이름 순서」로 정한 것이 있으면 먼저, 없으면 회사 명단 순서 */
-var GJ='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기,강형준,김주성,문원희,이송용'.split(',');
+var GJ='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기,안경빈,강형준,김주성,문원희,이송용'.split(',');
 function gj(n){var k=K(n),o=((DATA&&DATA.nameOrder)||[]).map(K).indexOf(k);if(o>=0)return o;var g=GJ.indexOf(k);return 1000+(g<0?999:g)}
 var OUT={'이연우':'2027-01'};
 function left(n,ym){var k=K(n);if(OUT[k]&&ym>=OUT[k])return true;if(JOIN[k]&&ym<JOIN[k])return true;return ((DATA&&DATA.workSched&&DATA.workSched.leavers)||[]).some(function(x){return x&&K(x.n)===k&&x.from&&x.from<=ym+'-01'})}
@@ -1647,7 +1647,7 @@ function keys(){return Object.keys(WP()).filter(function(k){return /^\d{4}-\d{2}
 function mon0(){var t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)}
 function nearest(){var ks=keys();if(!ks.length)return null;var m0=mon0();var cf=ks.filter(function(k){return k>=m0&&WP()[k].confirmed});if(cf.length)return cf[0];var best=ks[0];ks.forEach(function(k){if(k<=m0)best=k});if(ks.indexOf(m0)>=0)return m0;return best}
 function dates(key){var b=new Date(key+'T00:00:00'),o=[];for(var i=0;i<7;i++){var d=new Date(b);d.setDate(b.getDate()+i);o.push(ymd(d))}return o}
-function staff(){return ((DATA&&DATA.schedules&&DATA.schedules.staff)||[]).filter(function(p){return p&&p.n&&p.active!==false})}
+function staff(){var c=(DATA&&DATA.schedules)||{},L=(c.staff||[]).filter(function(p){return p&&p.n&&p.active!==false});if(c.staff&&c.fx6!=='1'&&!c.staff.some(function(p){return p&&K(p.n)==='안경빈'}))L.push({n:'안경빈',st:'배합',active:true});return L}
 var SUB=(function(){try{return localStorage.getItem('mix_work_sub')||'week'}catch(e){return 'week'}})(),CUR=null,ED=null,WYM=null;
 function root(){return document.getElementById('mxw-root')}
 
@@ -1673,7 +1673,7 @@ function loadPdf(f){if(!/\.pdf$/i.test(f.name||'')&&f.type!=='application/pdf'){
   var sv=function(a,d){return (a||[]).some(Boolean)?a.map(function(v){return v||'-'}):w.days.map(function(){return d})},old=WP()[w.key]||{},sm={};w.sup.forEach(function(v,i){if(v&&v!=='-')sm[i]=v});
   var W={range:w.range,dayLabels:w.days.map(function(d,i){return d+'('+WD[i]+')'}),groups:G,single:[{label:'휴무자',values:w.off.slice()},{label:'배합 근무',values:sv(w.single['배합 오후']||w.single['배합 근무'],'주간 교대 2')},{label:'착즙 근무',values:sv(w.single['착즙 근무'],'주간 교대 2')},{label:'1팀 지원',values:w.sup.slice()}],supMan:sm,file:f.name||''};
   if(old.auto)W.auto=old.auto;
-  SUB='week';CUR=w.key;ED={key:w.key,W:W,C:JSON.parse(JSON.stringify(W)),W0:JSON.parse(JSON.stringify(old.groups?old:{groups:[],single:[]})),file:f.name||'PDF',view:1,ng:!!w.nogrid,ul:w.unk||[],du:w.dup||[],ex:!!old.groups};paint();mxToast('읽은 내용을 확인하고 「저장하기」를 눌러 주세요.')
+  SUB='week';CUR=w.key;ED={key:w.key,W:W,C:JSON.parse(JSON.stringify(W)),W0:JSON.parse(JSON.stringify(old.groups?old:{groups:[],single:[]})),file:f.name||'PDF',view:1,ng:!!w.nogrid,ul:w.unk||[],du:w.dup||[],dw:w.dupW||[],ex:!!old.groups};paint();mxToast('읽은 내용을 확인하고 「저장하기」를 눌러 주세요.')
  }).catch(function(e){console.warn('[근무표 PDF]',e);mxToast('근무표를 읽지 못했습니다: '+(e&&e.message||e),true)})}
 window.mxLoadWp=loadPdf;window.mxStaffNames=function(){return staff().map(function(p){return p.n})};
 function unkOf(W){var S={},o=[];staff().forEach(function(p){S[K(p.n)]=1});var ck=function(v){names(v).forEach(function(x){if(x!=='-'&&!S[K(x)]&&!S[K(x.replace(/\(.*?\)/g,''))]&&o.indexOf(x)<0)o.push(x)})};(W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){(r.names||[]).forEach(ck)})});(W.single||[]).forEach(function(s){if(s.label==='휴무자')(s.values||[]).forEach(ck)});return o}
@@ -1686,7 +1686,7 @@ function weekView(){var ks=keys();if(!(ED&&ED.key===CUR)&&(!CUR||!WP()[CUR]))CUR
  var h='<section class="card mxw-card"><div class="mxw-hd"><button type="button" class="btn ghost2" data-w="prev"'+(idx<=0||edit?' disabled':'')+'>◀ 이전주</button><h2>상온제품 가공2팀 주간근무 계획표</h2><button type="button" class="btn ghost2" data-w="next"'+(idx>=ks.length-1||edit?' disabled':'')+'>다음주 ▶</button>'+
   '<span class="mxw-range">기간 : '+E(W.range||CUR)+'</span>'+(W.confirmed?'<span class="mxw-cf">🔒 확정</span>':'<span class="mxw-nc">확정 전</span>')+
   (edit?'<button type="button" class="btn ghost2" data-w="cancel">취소</button>'+(ED.view?'<button type="button" class="btn ghost2" data-w="fix">✎ 고치기</button>':'')+'<button type="button" class="btn gold" data-w="save">저장하기</button>':(canEdit()?'<button type="button" class="btn ghost2" data-w="edit">✎ 수정하기</button><button type="button" class="btn ghost2" data-w="pdf">📄 근무표 PDF 올리기</button>':'')+'<button type="button" class="btn ghost2" data-w="print">🖨 인쇄</button>')+'<span class="mx-st"></span></div>';
- if(edit&&ED.file)h+='<div class="mxw-foot"><b>'+E(ED.file)+'</b>'+(ED.ex?' · <b style="color:#B45309">저장하면 이 주 근무표가 이 내용으로 바뀝니다</b>':'')+(ED.ng?' · <b style="color:#B42318">표 선을 찾지 못했습니다 — 정상 칸과 휴무자 칸을 꼭 확인하세요</b>':'')+((ED.du||[]).length?' · <b style="color:#B42318">근무와 휴무에 같이 적힌 사람: '+E(ED.du.join(', '))+'</b>':'')+((ED.ul||[]).length?' · <b style="color:#B42318">읽지 못한 줄: '+E(ED.ul.join(', '))+'</b>':'')+(function(){var q=unkOf(ED.W);return q.length?' · <b style="color:#B42318">명단에 없는 이름: '+E(q.join(', '))+'</b>':''})()+'</div>';
+ if(edit&&ED.file)h+='<div class="mxw-foot"><b>'+E(ED.file)+'</b>'+(ED.ex?' · <b style="color:#B45309">저장하면 이 주 근무표가 이 내용으로 바뀝니다</b>':'')+(ED.ng?' · <b style="color:#B42318">표 선을 찾지 못했습니다 — 정상 칸과 휴무자 칸을 꼭 확인하세요</b>':'')+((ED.dw||[]).length?' · <b style="color:#B45309">4층 근무로 넣음 (휴무에도 적힘): '+E(ED.dw.join(', '))+'</b>':'')+((ED.du||[]).length?' · <b style="color:#B42318">근무와 휴무에 같이 적힌 사람: '+E(ED.du.join(', '))+'</b>':'')+((ED.ul||[]).length?' · <b style="color:#B42318">읽지 못한 줄: '+E(ED.ul.join(', '))+'</b>':'')+(function(){var q=unkOf(ED.W);return q.length?' · <b style="color:#B42318">명단에 없는 이름: '+E(q.join(', '))+'</b>':''})()+'</div>';
  h+=weekTable(W,CUR,edit&&!ED.view,edit&&ED.view);
  if(W.edited&&!edit)h+='<div class="mxw-foot">✎ 직접 수정: '+E(W.edited.by||'')+' · '+E(String(W.edited.at||'').slice(0,16).replace('T',' '))+'</div>';
  return h+'</section>'}
