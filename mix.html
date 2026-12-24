@@ -195,7 +195,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
 .lst.doc{background:#EEF2F7;color:#12244A}.lst.wait{background:#F4F6FA;color:#64748B}
 .lst.mt{background:#FFF1E6;color:#9A3412}.lst.no{background:#F4F6FA;color:#64748B}
 .prod{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:24px}
-.prod b{font-size:16px;font-weight:700;color:#0F1F3D}.prod b.none{color:#94A3B8;font-weight:600;font-size:14px}
+.prod b{font-size:16px;font-weight:700;color:#0F1F3D}.prod .pb{color:#0F766E;font-weight:800;white-space:nowrap}.prod b.none{color:#94A3B8;font-weight:600;font-size:14px}
 .pdot{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(15,31,61,.25);flex:none}
 .prod em{font-style:normal;font-size:11px;font-weight:700;color:#0F766E;background:#E8F7F3;border-radius:6px;padding:2px 7px}.prod em.y{color:#92400E;background:#FBF1E4}
 .crit{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#64748B}
@@ -368,7 +368,6 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
  <div id="v-silo" class="hide" style="flex-direction:column;gap:16px"><div id="silo"></div></div>
  <div id="v-mgr" class="hide" style="flex-direction:column;gap:16px"></div>
  <div id="v-plan" class="hide" style="flex-direction:column;gap:10px">
-  <div class="note">생산계획 PDF를 올리면 품목별 공정 규격과 원유 수유 · 사일로(S1~S5) 배정이 자동으로 만들어집니다. 결과는 부문포털과 같은 서버에 저장되고, 현황판 · 배합비 규격에도 바로 쓰입니다.</div>
   <iframe id="planFrame" title="생산계획표 변환" style="width:100%;height:calc(100vh - 210px);min-height:640px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>
  </div>
 </div>
@@ -414,6 +413,9 @@ function planSoy(h,prod){try{var S=(DATA&&DATA.planSpec)||{},it=planToday(h).ite
  var soy=function(x){var sp=S[x.code]||{};return !!(sp.wt||/두유|콩|대두|원액|분리/.test(sp.material||'')||SOYRE.test(sp.name||x.name||''))},sy=it.filter(soy);if(!sy.length)return false;if(sy.length===it.length)return true;
  var tk=String(prod||'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').split(/[\s·,/]+/).map(function(t){return t.replace(/[^가-힣A-Za-z0-9&]/g,'')}).filter(function(t){return t.length>=2});
  return sy.some(function(x){var n=String((S[x.code]||{}).name||x.name||'').replace(/\s+/g,'');return tk.some(function(t){return n.indexOf(t)>=0})})}catch(e){return false}}
+/* 같은 시간 · 같은 배치 수로 나뉜 줄(16입 · 24입처럼 포장만 다른 것)은 한 번만 셈 */
+function planGrp(L){var o=[];(L||[]).forEach(function(x){var g=x.time?o.filter(function(y){return y.time===x.time&&y.batch===x.batch})[0]:null;if(g){if(g.names.indexOf(x.name)<0)g.names.push(x.name)}else o.push({time:x.time,batch:x.batch,names:[x.name]})});return o}
+function planB(L){return planGrp(L).reduce(function(a,x){return a+x.batch},0)}
 function planToday(h){var W=(DATA&&DATA.planWeeks)||{},S=(DATA&&DATA.planSpec)||{},n=new Date(),lbl=(n.getMonth()+1)+'/'+n.getDate(),best=null;
  Object.keys(W).forEach(function(k){var w=W[k];if(!w||!w.rows||w.rows.indexOf(lbl)<0)return;if(!best||(w.uploadedAt||0)>(best.uploadedAt||0))best=w});
  if(!best)return {week:false,items:[],maint:false};var cells=best.cells||{};cells=Array.isArray(cells)?cells:Object.keys(cells).map(function(k){return cells[k]});
@@ -559,7 +561,7 @@ function computeLive(){
   if(doc&&off===-1440){var mm0=moveMinOf(L),act=P.batches.some(function(b){var t0=b.tmix!=null?b.tmix:b.tin;return (b.tmov==null&&t0!=null&&t0>m-720)||(b.tmov!=null&&b.tmov+mm0>m)});
    if(!act){doc=null;off=0;P={prods:[],product:'',planned:0,batches:[]}}
    else{P.yest=P.product;if(PL.length){P.product='';P.planned=0}}}
-  if(!P.product&&PL.length){P.product=PL.map(function(x){return x.name}).join(' · ');P.fromPlan=true}if(!P.planned&&PL.length)P.planned=PL.reduce(function(a,x){return a+x.batch},0);
+  if(!P.product&&PL.length){P.product=PL.map(function(x){return x.name}).join(' · ');P.fromPlan=true}if(!P.planned&&PL.length)P.planned=planB(PL);
   /* 생산계획표: 「정비」 칸 → 정비 · 빈 칸 → 생산 없음 (그날 일지가 없을 때) */
   var pstat=PW.week&&!PL.length?(PW.maint?'정비':'생산 없음'):(PW.maint?'정비':'');
   var o2=only2(L,P.product),k=o2?2:3,mm=moveMinOf(L),ck=catOf(P.product),cat=cats[ck];
@@ -719,20 +721,19 @@ function renderLive(){
   /* 카드 머리: 호기 · 상태 / 품목 / 기준 / 공정 단계 */
   var stp=x.mixT?['배합 중','mix']:x.recvT?['분리유액 투입 중','soy']:(!x.P.product&&x.pstat)?[x.pstat,x.pstat==='정비'?'mt':'no']:x.doc?['배치 '+x.moved+' / '+(x.P.planned||'?')+'B','doc']:x.sim?['배합 대기','wait']:['일지 없음','no'];
   var pills=(x.doc&&x.doc.live?'<span class="lst live" title="부문포털에서 지금 작성 중인 내용 (저장 전)">실시간 · '+esc(x.doc.liveBy||'작성 중')+'</span>':'')+'<span class="lst '+stp[1]+'">'+stp[0]+'</span>'+(x.mixT&&x.recvT?'<span class="lst soy">분리유액 투입 중</span>':'');
-  var prodTxt=x.P.product?'<i title="'+esc(x.cat.name+' · 추가 검사 '+dur(x.cat.insp)+' · 냉각 이송 '+dur(x.cat.silo)+(L.note?' · '+L.note:''))+'" class="pdot" style="background:'+liq(x.P.product)+'"></i><b>'+esc(x.P.product)+'</b>'+(x.P.fromPlan?'<em>생산계획</em>':'')+(x.off&&x.doc?'<em class="y">어제 일지</em>':''):'<b class="none">'+(x.pstat?'오늘 '+x.pstat:'품목 미입력')+'</b>';
+  var prodTxt=x.P.product?'<i title="'+esc(x.cat.name+' · 추가 검사 '+dur(x.cat.insp)+' · 냉각 이송 '+dur(x.cat.silo)+(L.note?' · '+L.note:''))+'" class="pdot" style="background:'+liq(x.P.product)+'"></i><b>'+(x.P.fromPlan?planGrp(x.plan).map(function(g){return esc(g.names.join(' · '))+(g.batch?' <span class="pb">'+g.batch+'B</span>':'')}).join(' · '):esc(x.P.product)+(+x.P.planned?' <span class="pb">'+esc(x.P.planned)+'B</span>':''))+'</b>'+(x.P.fromPlan?'<em>생산계획</em>':'')+(x.off&&x.doc?'<em class="y">어제 일지</em>':''):'<b class="none">'+(x.pstat?'오늘 '+x.pstat:'품목 미입력')+'</b>';
   var head='<div class="lhw"><div class="lh"><div class="lt"><span class="nm">'+L.h+'호기</span><span class="sp">'+L.tk[0][0]+',000TK · '+L.cap.toLocaleString()+'kg · 이송 '+L.rate.toLocaleString()+'kg/h'+(L.pump?' · '+L.pump:'')+'</span></div><div class="pills">'+pills+'</div></div>'+
    '<div class="prod">'+prodTxt+'</div>'+
 
    ''+'</div>';
   var pct=x.P.planned?Math.min(100,Math.round(x.moved/x.P.planned*100)):0;
-  var plan=x.plan.length?'<div class="plan"><span class="pl">오늘 계획</span>'+x.plan.map(function(p){return '<span class="pi"><b>'+p.batch+'B</b>'+(p.time?' · '+esc(p.time):'')+(x.plan.length>1?' · '+esc(p.name):'')+'</span>'}).join('')+'</div>':'';
-  var sig=JSON.stringify([x.P.product,plan,x.pstat,x.tanks.map(function(t){return [t.state,t.lv,t.off,Math.round((t.level||0)*20),t.spray,t.pour,t.hot,t.mixP==null?null:Math.floor(t.mixP*3)]}),SEL]);
+  var sig=JSON.stringify([x.P.product,x.pstat,x.tanks.map(function(t){return [t.state,t.lv,t.off,Math.round((t.level||0)*20),t.spray,t.pour,t.hot,t.mixP==null?null:Math.floor(t.mixP*3)]}),SEL]);
   var body='';
   if(x.sim)body='<div class="fnote" title="06:30 분리유액(두유 원액 · 약 80℃) 상단 투입 → 탱크 40%마다 다음 탱크로 · 07:30 배합 시작 · 하이셰어믹서 제품은 1번 약 08:30 완료">기준 시간표로 예상한 상태입니다 · 생산작업일보에 유입 · 혼합 시각을 적으면 실제 기록으로 바뀝니다</div>';
   else if(!x.doc)body=x.pstat&&!x.plan.length?'<div class="nodoc" style="'+(x.pstat==='정비'?'background:#FFF7ED;color:#9A3412':'')+'"><b style="font-size:15px">'+x.pstat+'</b><br>'+(x.pstat==='정비'?'생산계획표에 오늘 '+L.h+'호기 정비가 잡혀 있습니다.':'생산계획표에 오늘 '+L.h+'호기 생산 계획이 없습니다.')+'</div>':'<div class="nodoc">오늘 '+L.h+'호기 생산작업일보가 아직 없습니다.<br>일지를 작성하면서 <b>임시저장</b>하면 바로 여기에 나타납니다.</div>';
   if(x.pstat==='정비'&&x.plan.length)body+='<div class="nodoc" style="background:#FFF7ED;color:#9A3412">생산계획표에 오늘 <b>정비</b>도 함께 적혀 있습니다.</div>';
   if(el.dataset.sig!==sig){
-   el.innerHTML=head+plan+
+   el.innerHTML=head+
     '<div class="lf">'+lfTop(x)+'</div><div class="tanks">'+x.tanks.map(function(t){var border=t.off?'#CBD5E1':t.lv==='red'?'var(--redb)':t.lv==='amber'||t.lv==='pred'?'var(--amb)':t.color;
      return '<button type="button" class="tank '+(t.lv==='red'?'alert':t.lv==='amber'?'warn':'')+(t.off?' off':'')+(SEL===t.id?' sel':'')+'" style="--tc:'+border+'" data-t="'+t.id+'" aria-label="'+t.id+' 탱크 '+t.state+'">'+
      '<span class="id">'+t.id+'</span>'+(!(t.prog!=null&&!t.off)?'<span class="tbar ph" aria-hidden="true"></span>':'')+(t.prog!=null&&!t.off?'<span class="tbar'+(t.prog>=1?' done':'')+'" title="이송 진행 '+Math.round(t.prog*100)+'%"><i style="--p:'+Math.max(8,Math.round(t.prog*100))+'%"></i><b>'+(t.progTxt?t.progTxt+' '+Math.round(t.prog*100)+'%':t.prog>=1?'이송 완료':Math.round(t.prog*100)+'%')+'</b></span>':'')+tankSvg(t,x.P.product)+'<span class="st" style="color:'+(t.off?'var(--mute)':t.color)+'">'+t.state+'</span><span class="bt">'+(t.batch?t.batch.label:'-')+'</span><span class="sb" data-sub style="color:'+(t.lv==='red'?'var(--red)':t.lv?'var(--ready)':'var(--mute)')+'">'+esc(t.sub)+'</span></button>'}).join('')+'</div><div class="lf lfb">'+lfBot(x)+'</div>'+body+
@@ -766,13 +767,17 @@ function renderDetail(){
 }
 
 /* 금일 근무자: 주간근무계획표(근무 탭과 같은 자료)에서 오늘 배합 근무 · 정상 · 4층 · 휴무자 */
+/* 휴무자 칸에 있는 사람은 근무 칸에서 뺌 (간부 수련회 표시는 그대로) */
+function wkName(n){return String(n||'').replace(/\s+/g,'').replace(/\(.*\)/,'')}
+function wkOff(W,i){var o={};((W&&W.single)||[]).forEach(function(x){if(x.label==='휴무자')String((x.values||[])[i]||'').split(',').forEach(function(n){n=wkName(n);if(n&&n!=='-')o[n]=1})});return o}
+function wkOn(W,i,v){var o=wkOff(W,i);return String(v||'').split(',').map(function(x){return x.trim()}).filter(function(x){return x&&(/수련회/.test(x)||!o[wkName(x)])}).join(', ')}
 function renderCrew(){var box=document.getElementById('crew');if(!box)return;
  var n=new Date(),d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()),dow=(d0.getDay()+6)%7,mon=new Date(d0);mon.setDate(d0.getDate()-dow);
  var W=((DATA&&DATA.weeklyPlans)||{})[dstr(mon)];
  if(!W||!W.groups){box.innerHTML='<section class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><h2>금일 근무자</h2><span class="note">근무 탭 → 주간근무계획표</span></div><div class="empty">이번 주 주간근무계획표가 아직 없습니다. 근무 탭에서 작성하면 여기에 오늘 근무자가 나옵니다.</div></section>';return}
  var nowM=n.getHours()*60+n.getMinutes(),rows=[];
  function span(t){var m=String(t||'').match(/(\d{1,2}):(\d{2})\s*~\s*(?:(\d{1,2}):(\d{2}))?/);if(!m)return null;var a=+m[1]*60+(+m[2]),b=m[3]!=null?+m[3]*60+(+m[4]):a+9*60;if(b<=a)b+=1440;return [a,b]}
- W.groups.forEach(function(g){(g.rows||[]).forEach(function(r){if(r.sub&&r.sub!=='배합')return;var t=(r.time||[])[dow]||'',nm=(r.names||[])[dow]||'';if(!nm||nm==='-')return;
+ W.groups.forEach(function(g){(g.rows||[]).forEach(function(r){if(r.sub&&r.sub!=='배합')return;var t=(r.time||[])[dow]||'',nm=wkOn(W,dow,(r.names||[])[dow]);if(!nm||nm==='-')return;
   var sp=span(t),on=sp&&((nowM>=sp[0]&&nowM<sp[1])||(nowM+1440>=sp[0]&&nowM+1440<sp[1]));rows.push({label:g.label+(r.sub?'':''),sub:r.sub,time:t,names:nm.split(/\s*,\s*/).filter(Boolean),on:!!on})})});
  var off=((W.single||[]).filter(function(x){return x.label==='휴무자'})[0]||{values:[]}).values[dow]||'';
  /* 신입사원 (교육 중) — 주간근무계획표 칸에는 없고 신입 명단(trainees)에 있음 */
@@ -954,7 +959,7 @@ function setTab(t,back){if(t==='live')t='old';if(!back&&TAB&&TAB!==t){NAVH.push(
  if(t==='work'){try{mxWorkPaint()}catch(e){}}if(t==='rpt'){try{mxRptPaint()}catch(e){console.warn(e)}}
  if(t==='delay'){try{mxDelayPaint()}catch(e){}}
  ['live','silo','mgr','plan','delay','work','kpi','rpt'].forEach(function(v){var e=document.getElementById('v-'+v),on=view[t]===v;e.classList.toggle('hide',!on);e.style.display=on?'flex':'none'});
- if(t==='plan'){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1#/planconv')}
+ if(t==='plan'){var f=document.getElementById('planFrame');if(!f.getAttribute('src'))f.setAttribute('src','index.html?embed=1#/planconv');else try{f.contentWindow.PlanConv.thisWeek()}catch(e){}}
  try{var wfid={plan:'planFrame'}[t];if(wfid){var wf2=document.getElementById(wfid);if(!frameReady(wf2))frameWatch(wf2,false)}}catch(e){}
  if(t==='silo'){if(!SILOFR)siloFrameLoad();else siloFrameCalc()}
  if(t==='old'||t==='new'){var tk=SEL&&LINES.filter(function(L){return L.tk.indexOf(SEL)>=0})[0];if(tk&&tk.room!==ROOM())SEL=null;document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''})}
@@ -964,12 +969,14 @@ function setTab(t,back){if(t==='live')t='old';if(!back&&TAB&&TAB!==t){NAVH.push(
 /* ───────── FPY (First Pass Yield) ─────────
    2026-12-23 배합 배치가 Brix 재조정 없이 한 번에 맞은 비율 — 제조업에서 쓰는 FPY(First Pass Yield) · RFT(Right First Time)와 같은 뜻
    · 자료: 제품생산작업일보(FRM-012) 배치 표의 초기 Brix · 조정 · 최종 Brix · 유입 · 혼합 완료 시각 (적힌 값만 · 빈 칸은 채우지 않음)
-   · 1회 합격 = Brix를 적은 배치 중 조정 칸이 비었거나 「-」 「0」 「없음」인 배치 */
+   · 1회 합격 = 조정 칸이 비었거나 「→」(초기 = 최종이면 부문포털이 자동으로 넣음) 「-」 「0」 「없음」이고, 최종 Brix가 규격 안인 배치 */
 var KP=1;
-function kpNoAdj(v){return !v||/^(-+|0+(\.0+)?|x|없음|무|해당\s*없음|n\/?a)$/i.test(String(v).trim())}
+function kpNoAdj(v){v=String(v==null?'':v).trim();return !v||/^([-–—=→➔➜➝⇒>~.\s]+|[wW분물]?\s*0+(\.0+)?|x|없음|무|해당\s*없음|n\/?a)$/i.test(v)}
+function kpFar(v,sp){return Math.abs(v-(sp.lo+sp.hi)/2)>(sp.hi-sp.lo)*5}
+function kpOut(nm,f){if(f==null||!nm)return false;var sp=bxSpec(nm);if(!sp||kpFar(f,sp))return false;return f<sp.lo||f>sp.hi}
 function kpData(days,back){var end=back?addDays(today(),-back):today(),t=new Date(end+'T00:00:00');t.setDate(t.getDate()-(days-1));var start=dstr(t),B=[],A=[],LD=[],seen={};
  var all=docsOf('FRM-012');LINES.forEach(function(L){all.forEach(function(d){if(seen[d.id+'|'+L.h])return;var ds=docDate(d);if(!ds||ds<start||ds>end||hogiOf(d)!==L.h)return;seen[d.id+'|'+L.h]=1;var P;try{P=parseLineDoc(d,L,0)}catch(e){return}LD.push({d:ds,h:L.h,L:L,P:P,k:only2(L,P.product)?2:3});
-  (P.batches||[]).forEach(function(b){var a=num(b.brix0),f=num(b.brix);A.push({d:ds,h:L.h,i:b.i,b:b.label,prod:b.prod||'',f:f,tin:b.tin,tmix:b.tmix,tmov:b.tmov});if(a==null&&f==null&&b.tmov==null&&!String(b.adj||'').trim())return;B.push({d:ds,h:L.h,b:b.label,prod:b.prod||'',a:a,f:f,adj:String(b.adj||'').trim(),ok:kpNoAdj(b.adj),cyc:(b.tin!=null&&b.tmix!=null&&b.tmix>=b.tin&&b.tmix-b.tin<600)?b.tmix-b.tin:null})})})});
+  (P.batches||[]).forEach(function(b){var a=num(b.brix0),f=num(b.brix);A.push({d:ds,h:L.h,i:b.i,b:b.label,prod:b.prod||'',f:f,tin:b.tin,tmix:b.tmix,tmov:b.tmov});if(a==null&&f==null&&b.tmov==null&&!String(b.adj||'').trim())return;B.push({d:ds,h:L.h,b:b.label,prod:b.prod||'',a:a,f:f,adj:String(b.adj||'').trim(),rj:!kpNoAdj(b.adj),ot:kpOut(b.prod,f),ok:kpNoAdj(b.adj)&&!kpOut(b.prod,f),cyc:(b.tin!=null&&b.tmix!=null&&b.tmix>=b.tin&&b.tmix-b.tin<600)?b.tmix-b.tin:null})})})});
  var days_=[];for(var i=0;i<days;i++){var x=new Date(start+'T00:00:00');x.setDate(x.getDate()+i);days_.push(dstr(x))}
  return {B:B,A:A,LD:LD,start:start,end:end,days:days_}}
 /* 지연 · 정비 기록 (부문포털 opLogs) → 대기 · 늦은 시작 사유 */
@@ -986,7 +993,7 @@ var CRM=null,CRSIG='';
 function crewMap(){var I=((DATA&&DATA.mixCrew)||{}).items||{},sg='';try{sg=JSON.stringify(I)}catch(e){}if(CRM&&sg===CRSIG)return CRM;CRSIG=sg;CRM={};Object.keys(I).forEach(function(p){var x=I[p];if(!x||x.del||x.n==null||!isFinite(+x.n))return;var k=bxN2(p);if(k)CRM[k]={p:p,n:+x.n}});return CRM}
 function crewOf(prod){var M=crewMap(),k=bxN2(prod);if(!k)return null;if(M[k])return M[k].n;var best=null,bs=0;Object.keys(M).forEach(function(x){var v=bxSim(M[x].p,prod);if(v>bs){bs=v;best=M[x]}});return bs>=0.7?best.n:null}
 function crewAct(ds){var t=new Date(ds+'T00:00:00'),dw=(t.getDay()+6)%7,m=new Date(t);m.setDate(t.getDate()-dw);var W=((DATA&&DATA.weeklyPlans)||{})[dstr(m)];if(!W||!W.groups)return null;var o={};
- W.groups.forEach(function(g){(g.rows||[]).forEach(function(r){if(r.sub!=='배합')return;String((r.names||[])[dw]||'').split(/\s*,\s*/).forEach(function(n){n=n.replace(/\s/g,'');if(n&&n!=='-')o[n]=1})})});var n=Object.keys(o).length;return n||null}
+ W.groups.forEach(function(g){(g.rows||[]).forEach(function(r){if(r.sub!=='배합')return;wkOn(W,dw,(r.names||[])[dw]).split(/\s*,\s*/).forEach(function(n){n=n.replace(/\s/g,'');if(n&&n!=='-')o[n]=1})})});var n=Object.keys(o).length;return n||null}
 function crewDays(X){var has=Object.keys(crewMap()).length>0;return X.days.map(function(d){var L={},miss={};X.A.forEach(function(x){if(x.d!==d)return;var p=(x.prod||'').trim();if(!p)return;(L[x.h]=L[x.h]||{})[p]=1});
   var req=0,hs=Object.keys(L).sort();hs.forEach(function(h){var mx=null;Object.keys(L[h]).forEach(function(p){var c=crewOf(p);if(c==null){miss[p]=1;return}if(mx==null||c>mx)mx=c});if(mx!=null)req+=mx});
   var act=crewAct(d);return {d:d,hs:hs,req:hs.length&&has?req:null,act:act,miss:Object.keys(miss),rate:has&&hs.length&&act&&req?act/req*100:null}})}
@@ -1011,11 +1018,11 @@ function kpLine(pts,lab){lab=lab||'FPY';var W=760,H=220,l=40,r=12,t=14,b=30,iw=W
 function kpBars(rows,max,fmt,color){if(!rows.length)return '<div class="empty">기록 없음</div>';return rows.map(function(r){var w=max?Math.max(0,r.v)/max*100:0;return '<div class="kp-br" title="'+esc(r.tip||'')+'"><b>'+esc(r.k)+'</b><div class="track"><div class="fill" style="width:'+w.toFixed(1)+'%;background:'+(color||'var(--mix)')+'"></div></div><span><b>'+fmt(r.v)+'</b>'+(r.sub?' <small>'+esc(r.sub)+'</small>':'')+'</span></div>'}).join('')}
 function kvFit(){var f=function(){var g=document.querySelector('#v-kpi .kv-grid'),fd=g&&g.querySelector('.kv-feed');if(!fd)return;var L=g.firstElementChild,R=g.querySelector('.kv-col');if(!L||!R)return;fd.style.maxHeight='none';fd.style.height='';L.style.minHeight='';var lh=L.offsetHeight,rh=R.offsetHeight,fh=fd.offsetHeight,want=Math.max(420,fh-(rh-lh));if(window.innerWidth<1100)want=Math.min(fh,520);fd.style.height=Math.min(fh,want)+'px';L.style.minHeight='';var r2=R.offsetHeight;if(window.innerWidth>=1100&&r2>L.offsetHeight){L.style.boxSizing='border-box';L.style.minHeight=r2+'px'}};requestAnimationFrame(f);setTimeout(f,400)}
 window.addEventListener('resize',function(){if(typeof KPM!=='undefined'&&KPM==='sum')kvFit()});
-var KPM_LAST=null;function renderKpi(){if(typeof KPM!=='undefined'){if(KPM_LAST!=null&&KPM_LAST!==KPM&&!KPM_SKIP){KPM_H.push(KPM_LAST);if(KPM_H.length>30)KPM_H.shift()}KPM_SKIP=0;KPM_LAST=KPM;try{navBtn()}catch(e){}}var box=document.getElementById('v-kpi');if(!box)return;var X=kpData(KP);if(KPM==='sched'||KPM==='util'||KPM==='cip')KPM='hold';var VW={sum:kpSumView,cpk:kpCpk,hold:kpHold,crew:kpCrew}[KPM];if(VW){box.innerHTML=VW(X);if(KPM==='sum')kvFit();return}var B=X.B,ok=B.filter(function(x){return x.ok}),adj=B.filter(function(x){return !x.ok});
+var KPM_LAST=null;function renderKpi(){if(typeof KPM!=='undefined'){if(KPM_LAST!=null&&KPM_LAST!==KPM&&!KPM_SKIP){KPM_H.push(KPM_LAST);if(KPM_H.length>30)KPM_H.shift()}KPM_SKIP=0;KPM_LAST=KPM;try{navBtn()}catch(e){}}var box=document.getElementById('v-kpi');if(!box)return;var X=kpData(KP);if(KPM==='sched'||KPM==='util'||KPM==='cip')KPM='hold';var VW={sum:kpSumView,cpk:kpCpk,hold:kpHold,crew:kpCrew}[KPM];if(VW){box.innerHTML=VW(X);if(KPM==='sum')kvFit();return}var B=X.B,ok=B.filter(function(x){return x.ok}),adj=B.filter(function(x){return x.rj}),otN=B.filter(function(x){return x.ot}).length;
  var dB=B.filter(function(x){return x.a!=null&&x.f!=null}).map(function(x){return Math.abs(x.f-x.a)}),cyc=B.filter(function(x){return x.cyc!=null}).map(function(x){return x.cyc});
  var avg=function(L){return L.length?L.reduce(function(a,b){return a+b},0)/L.length:null};
- var head=kpHead(X,'FPY','First Pass Yield','조정 없이 Brix가 한 번에 맞은 배치 비율');
- var K=[['FPY',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치']];
+ var head=kpHead(X,'FPY','First Pass Yield','조정 없이 Brix가 한 번에 규격에 맞은 배치 비율');
+ var K=[['FPY',kpFmt(kpPct(ok.length,B.length)),ok.length+' / '+B.length+' 배치'],['재조정 배치',adj.length+'배치',B.length?kpFmt(kpPct(adj.length,B.length))+' · 조정 칸 기록':'—'],['규격 벗어남',otN+'배치',B.length?kpFmt(kpPct(otN,B.length))+' · 최종 Brix':'—',otN?'#B91C1C':''],['평균 Brix 보정폭',dB.length?avg(dB).toFixed(2):'—','|최종 − 초기| · '+dB.length+'배치'],['평균 배합 시간',cyc.length?dur(avg(cyc)):'—','분리유액 유입 → 혼합 완료 · '+cyc.length+'배치']];
  var h=head+kpTiles(K);
  if(!B.length){box.innerHTML=h+'<div class="card"><div class="empty">이 기간 제품생산작업일보에 Brix를 적은 배치가 없습니다.</div></div>';return}
  var byD={};B.forEach(function(x){var o=byD[x.d]=byD[x.d]||{n:0,k:0};o.n++;if(x.ok)o.k++});
@@ -1073,12 +1080,13 @@ function kpStrip(r){var lo=r.sp.lo,hi=r.sp.hi,w=hi-lo,mn=Math.min(lo-w*.5,Math.m
  g+='<line x1="'+x(r.st.m)+'" x2="'+x(r.st.m)+'" y1="6" y2="32" stroke="#0F172A" stroke-width="2" stroke-dasharray="3 2"><title>평균 '+r.st.m.toFixed(2)+'</title></line>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="'+esc(r.p)+' Brix 분포">'+g+'</svg>'}
 var KPHC=null;function kpHB(){var d=today();if(KPHC&&KPHC.d===d&&Date.now()-KPHC.t<5*60e3)return KPHC.B;KPHC={d:d,t:Date.now(),B:kpData(180).B};return KPHC.B}
-function kpHist(nm){return kpHB().filter(function(x){return x.f!=null&&(x.prod||'')===nm}).map(function(x){return x.f})}
-function kpPool(){var G={};kpHB().forEach(function(x){if(x.f==null||!x.prod)return;(G[x.prod]=G[x.prod]||[]).push(x.f)});var ss=0,df=0;Object.keys(G).forEach(function(k){var L=G[k];if(L.length<2)return;var m=L.reduce(function(a,b){return a+b},0)/L.length;L.forEach(function(v){ss+=(v-m)*(v-m)});df+=L.length-1});return df>0?Math.sqrt(ss/df):null}
-function kpCpkRows(BB){var P={},nos={};BB.forEach(function(x){if(x.f==null)return;var nm=x.prod||'';if(!nm)return;var sp=bxSpec(nm);if(!sp){nos[nm]=(nos[nm]||0)+1;return}var o=P[nm]=P[nm]||{p:nm,sp:sp,v:[]};o.v.push(x.f)});
- Object.keys(P).forEach(function(k){var o=P[k],m=kpStat(o.v).m,c=(o.sp.lo+o.sp.hi)/2;if(m>c*3||m<c/3){nos[k]=o.v.length;delete P[k]}});
+function kpHist(nm){var sp=bxSpec(nm);return kpHB().filter(function(x){return x.f!=null&&(x.prod||'')===nm&&!(sp&&kpFar(x.f,sp))}).map(function(x){return x.f})}
+function kpPool(sp){var G={};kpHB().forEach(function(x){if(x.f==null||!x.prod)return;var q=bxSpec(x.prod);if(!q||kpFar(x.f,q))return;(G[x.prod]=G[x.prod]||[]).push(x.f/(q.hi-q.lo))});var ss=0,df=0;Object.keys(G).forEach(function(k){var L=G[k];if(L.length<2)return;var m=L.reduce(function(a,b){return a+b},0)/L.length;L.forEach(function(v){ss+=(v-m)*(v-m)});df+=L.length-1});return df>0?Math.sqrt(ss/df)*(sp.hi-sp.lo):null}
+function kpMin(s,sp){return Math.max(s,(sp.hi-sp.lo)*0.02)}
+function kpCpkRows(BB){var P={},nos={};BB.forEach(function(x){if(x.f==null)return;var nm=x.prod||'';if(!nm)return;var sp=bxSpec(nm);if(!sp){nos[nm]=(nos[nm]||0)+1;return}var o=P[nm]=P[nm]||{p:nm,sp:sp,v:[],e:[],bad:[]};o.v.push(x.f);o.e.push(x)});
+ Object.keys(P).forEach(function(k){var o=P[k],q=o.v.slice().sort(function(a,b){return a-b}),m=q[q.length>>1],c=(o.sp.lo+o.sp.hi)/2;if(q.length>1&&(m>c*3||m<c/3)){nos[k]=o.v.length;delete P[k];return}o.bad=o.e.filter(function(x){return kpFar(x.f,o.sp)});o.e=o.e.filter(function(x){return !kpFar(x.f,o.sp)});o.v=o.e.map(function(x){return x.f});if(!o.v.length){nos[k]=o.bad.length;delete P[k]}});
  var R=Object.keys(P).map(function(k){var o=P[k],st=kpStat(o.v);o.st=st;o.out=o.v.filter(function(v){return v<o.sp.lo||v>o.sp.hi}).length;
-  o.est=st.n<5;var s=st.n>=5?st.s:null;if(s==null){var hv=kpHist(k);if(hv.length>=5){var hs=kpStat(hv);s=hs.s;o.sx='hist'}else{s=kpPool();o.sx='pool'}}if(s==null){o.cp=o.cpk=null;return o}s=Math.max(s,0.01);o.cp=(o.sp.hi-o.sp.lo)/(6*s);o.cpk=Math.min(o.sp.hi-st.m,st.m-o.sp.lo)/(3*s);return o});
+  o.est=st.n<5;var s=st.n>=5?st.s:null;if(s==null){var hv=kpHist(k);if(hv.length>=5){var hs=kpStat(hv);s=hs.s;o.sx='hist'}else{s=kpPool(o.sp);o.sx='pool'}}if(s==null){o.cp=o.cpk=null;return o}s=kpMin(s,o.sp);o.cp=(o.sp.hi-o.sp.lo)/(6*s);o.cpk=Math.min(o.sp.hi-st.m,st.m-o.sp.lo)/(3*s);return o});
  var C0=R.filter(function(r){return r.cpk!=null}),w=C0.length?C0.reduce(function(a,r){return a+Math.max(0,Math.min(r.cpk,3))*r.v.length},0)/C0.reduce(function(a,r){return a+r.v.length},0):null;return {R:R,nos:nos,wavg:w}}
 
 function kpHoldRows(AA){var cats=CATS(SUMMER),td=today(),H=[],miss=0;AA.forEach(function(x){if(x.tmix==null)return;if(x.tmov==null){if(x.d<td)miss++;return}var w=x.tmov-x.tmix;if(w<0||w>720)return;var c=cats[catOf(x.prod)];H.push({d:x.d,h:x.h,b:x.b,prod:x.prod,w:w,tmix:x.tmix,tmov:x.tmov,insp:c.insp,silo:c.silo,cat:catOf(x.prod),oi:w>=c.insp,os:w>=c.silo})});return {H:H,miss:miss}}
@@ -1126,7 +1134,7 @@ function kdProds(X){var cp=kpCpkRows(X.B).R,CP={};cp.forEach(function(r){CP[r.p]
  X.A.forEach(function(x){var nm=(x.prod||'').trim();if(!nm)return;var o=P[nm]=P[nm]||{p:nm,n:0,hs:{},B:[],H:[]};o.n++;o.hs[x.h]=1});
  X.B.forEach(function(x){var o=P[(x.prod||'').trim()];if(o)o.B.push(x)});H.forEach(function(x){var o=P[(x.prod||'').trim()];if(o)o.H.push(x)});
  return Object.keys(P).map(function(k){var o=P[k],ok=o.B.filter(function(x){return x.ok}).length,c=CP[k],oi=o.H.filter(function(x){return x.oi}).length,cy=o.B.filter(function(x){return x.cyc!=null}).map(function(x){return x.cyc});
-  o.fpy=o.B.length?ok/o.B.length*100:null;o.adj=o.B.length-ok;o.cpk=c?c.cpk:null;o.sp=c?c.sp:bxSpec(k);if(o.sp&&!c&&o.B.some(function(x){return x.f!=null&&(x.f>o.sp.hi*3||x.f<o.sp.lo/3)}))o.sp=null;if(o.cpk==null&&o.sp){var hv=kpHist(k);if(hv.length){var hs=kpStat(hv),sd=hv.length>=5?hs.s:kpPool();if(sd!=null){sd=Math.max(sd,0.01);o.cpk=Math.min(o.sp.hi-hs.m,hs.m-o.sp.lo)/(3*sd)}}}o.out=c?c.out:0;o.mean=c?c.st.m:null;o.hold=o.H.length?(o.H.length-oi)/o.H.length*100:null;o.oi=oi;o.os=o.H.filter(function(x){return x.os}).length;o.cyc=cy.length?cy.reduce(function(a,b){return a+b},0)/cy.length:null;o.hl=Object.keys(o.hs).sort().join('·');return o}).sort(function(a,b){return b.n-a.n})}
+  o.fpy=o.B.length?ok/o.B.length*100:null;o.adj=o.B.filter(function(x){return x.rj}).length;o.cpk=c?c.cpk:null;o.sp=c?c.sp:bxSpec(k);if(o.sp&&!c&&o.B.some(function(x){return x.f!=null&&(x.f>o.sp.hi*3||x.f<o.sp.lo/3)}))o.sp=null;if(o.cpk==null&&o.sp){var hv=kpHist(k);if(hv.length){var hs=kpStat(hv),sd=hv.length>=5?hs.s:kpPool(o.sp);if(sd!=null){sd=kpMin(sd,o.sp);o.cpk=Math.min(o.sp.hi-hs.m,hs.m-o.sp.lo)/(3*sd)}}}o.out=c?c.out:0;o.mean=c?c.st.m:null;o.hold=o.H.length?(o.H.length-oi)/o.H.length*100:null;o.oi=oi;o.os=o.H.filter(function(x){return x.os}).length;o.cyc=cy.length?cy.reduce(function(a,b){return a+b},0)/cy.length:null;o.hl=Object.keys(o.hs).sort().join('·');return o}).sort(function(a,b){return b.n-a.n})}
 var KDS='fpy',KDF='',KDT={fpy:1,hold:1,util:1,on:1},KDM=false;
 var KDC=[['fpy','FPY','조정 없이 맞은 배치','#60A5FA','#2563EB'],['hold','Hold Time 준수율','기준 안에 이송','#C4B5FD','#7C3AED'],['on','계획 준수율','계획 +'+KP_ON+'분 이내','#6EE7B7','#059669']];
 function kvSt(k,v){if(v==null)return ['자료 없음','#94A3B8'];if(k==='util')return ['참고','#2563EB'];var T={fpy:[90,75],hold:[90,80],on:[90,80]}[k];return v>=T[0]?['양호','#16A34A']:v>=T[1]?['주의','#D97706']:['개선 필요','#DC2626']}
@@ -1162,8 +1170,8 @@ function kpSumView(X){var N=kpSum(X),Pv=kpSum(kpData(KP,KP)),O=kpOps(X),PR=kdPro
  /* 추이 */
  var T='<section class="kv-card"><div class="kv-ch"><div><h3>날짜별 추이</h3><small>'+(KP===1?'최근 7일 · ':'')+'누르면 자세히</small></div></div><div class="kv-trend3">'+KDC.map(function(m){var pts=XT.days.map(function(d,i){var v=dS[i][m[0]];if(m[0]==='hold'&&v!=null)v=100-v;return {d:d,v:v}});return '<div class="kd-tc" onclick="KPM=\''+({fpy:'fpy',hold:'hold',on:'hold'})[m[0]]+'\';renderKpi()"><div class="kd-h"><b>'+m[1]+'</b><em style="color:'+m[4]+'">'+(V[m[0]]==null?'—':V[m[0]].toFixed(1)+'%')+'</em></div>'+kdMini(pts,m[4],m[1])+'</div>'}).join('')+'</div></section>';
  /* 주의 내역 */
- var IS=[],Hq=kpHoldRows(X.A);X.B.filter(function(x){return !x.ok}).forEach(function(x){IS.push({t:'재조정',c:'#D97706',d:x.d,h:x.h,p:x.prod,m:x.b+' · '+x.adj})});
- PR.forEach(function(o){var sp=o.sp;if(sp)o.B.forEach(function(x){if(x.f!=null&&(x.f<sp.lo||x.f>sp.hi))IS.push({t:'규격 이탈',c:'#DC2626',d:x.d,h:x.h,p:o.p,m:x.b+' · 최종 '+x.f+' (규격 '+sp.lo+'~'+sp.hi+')'})})});
+ var IS=[],Hq=kpHoldRows(X.A);X.B.filter(function(x){return x.rj}).forEach(function(x){IS.push({t:'재조정',c:'#D97706',d:x.d,h:x.h,p:x.prod,m:x.b+' · '+x.adj})});
+ PR.forEach(function(o){var sp=o.sp;if(sp)o.B.forEach(function(x){if(x.f!=null&&kpFar(x.f,sp))IS.push({t:'Brix 입력 확인',c:'#64748B',d:x.d,h:x.h,p:o.p,m:x.b+' · 최종 '+x.f+' (규격 '+sp.lo+'~'+sp.hi+')'});else if(x.f!=null&&(x.f<sp.lo||x.f>sp.hi))IS.push({t:'규격 이탈',c:'#DC2626',d:x.d,h:x.h,p:o.p,m:x.b+' · 최종 '+x.f+' (규격 '+sp.lo+'~'+sp.hi+')'})})});
  Hq.H.forEach(function(x){if(!x.oi)return;var w=opWhy(x.d,x.h,x.tmix,x.tmov);IS.push({t:x.os?'냉각 이송 초과':'추가 검사 초과',c:x.os?'#BE123C':'#EA580C',d:x.d,h:x.h,p:x.prod,m:x.b+' · 대기 '+dur(x.w),y:w})});
  X.A.forEach(function(x){if(x.tmix!=null&&x.tmov==null&&x.d<today())IS.push({t:'이송 미기록',c:'#64748B',d:x.d,h:x.h,p:x.prod,m:x.b+' · 혼합 완료 후 이송 시각 없음'})});
  O.S.forEach(function(x){if(x.dl!=null&&x.dl>KP_ON)IS.push({t:'늦은 시작',c:'#7C3AED',d:x.d,h:x.h,p:x.prod,m:'계획 '+hh(x.ps)+' → 첫 이송 '+hh(x.act)+' · '+dur(x.dl)+' 지연',y:opWhy(x.d,x.h,x.ps,x.act)})});
@@ -1203,25 +1211,34 @@ function kpCip(X){var h=kpHead(X,'CIP · 전환 시간','Changeover · CIP Time'
  if(CO.length)h+='<section class="card"><h2>품목 전환 <small class="note">최근 20회</small></h2><div class="tw"><table><thead><tr><th>날짜</th><th>호기</th><th>앞 품목</th><th>다음 품목</th><th>전환 배치</th><th>전환 시간</th></tr></thead><tbody>'+CO.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}).slice(0,20).map(function(x){return '<tr><td>'+(+x.d.slice(5,7))+'/'+(+x.d.slice(8,10))+'</td><td>'+x.h+'호기</td><td>'+esc(x.from)+'</td><td>'+esc(x.to)+'</td><td>'+esc(x.b)+'</td><td>'+(x.gap==null?'—':dur(x.gap))+'</td></tr>'}).join('')+'</tbody></table></div></section>';
  return h}
 /* 제품별 Brix 상태판 — 규격 범위를 모든 줄에서 같은 자리(가운데)에 두고, 배치가 어디에 떨어졌는지 표시 */
-function cpkWhy(r){var lo=r.sp.lo,hi=r.sp.hi,m=r.st.m,f=function(v){return (Math.round(v*100)/100).toFixed(2)};if(m>hi)return '평균이 규격보다 '+f(m-hi)+' 높음';if(m<lo)return '평균이 규격보다 '+f(lo-m)+' 낮음';if(r.cpk>=1.33)return '규격 안에서 안정';var q=(m-(lo+hi)/2)/(hi-lo);if(q>0.2)return '높은 쪽으로 치우침';if(q<-0.2)return '낮은 쪽으로 치우침';return '배치마다 차이가 큼'}
-function cpkBoard(C){if(!C.length)return '';var G=[['개선 필요','#DC2626','#FEF2F2',function(c){return c<1}],['주의','#D97706','#FFFBEB',function(c){return c>=1&&c<1.33}],['양호','#16A34A','#F0FDF4',function(c){return c>=1.33}]];
- var h='<section class="card cb"><div class="cb-top"><h2>제품별 Brix 상태</h2><div class="cb-sum">'+G.map(function(g){return '<span style="color:'+g[1]+';background:'+g[2]+'">'+g[0]+' <b>'+C.filter(function(r){return g[3](r.cpk)}).length+'</b></span>'}).join('')+'</div></div>';
- h+='<div class="cb-r cb-h"><span>제품</span><span class="cb-ax"><i>낮음</i><i>규격 범위</i><i>높음</i></span><span>규격 벗어남</span><span>Cpk</span><span>상태</span></div>';
- G.forEach(function(g){C.filter(function(r){return g[3](r.cpk)}).sort(function(a,b){return b.out/b.v.length-a.out/a.v.length||a.cpk-b.cpk}).forEach(function(r){var lo=r.sp.lo,hi=r.sp.hi,x=function(v){return Math.max(2,Math.min(98,30+(v-lo)/(hi-lo)*40))},n=r.v.length;
-  h+='<div class="cb-r"><span class="cb-nm"><b title="'+esc(r.p)+'">'+esc(r.p)+'</b><small>평균 '+r.st.m.toFixed(2)+' · 규격 '+lo+'~'+hi+(r.sp.near?' <u title="이름이 가장 비슷한 제품의 규격">('+esc(r.sp.p)+')</u>':'')+'</small></span>'+
-   '<span class="cb-tr"><i class="cb-ok"></i>'+r.v.map(function(v,i){var o=v<lo||v>hi;return '<i class="cb-d'+(o?' o':'')+'" style="left:'+x(v).toFixed(1)+'%;top:'+(50+((i%3)-1)*17)+'%" title="'+v+(o?' · 규격 벗어남':'')+'"></i>'}).join('')+'<i class="cb-m" style="left:'+x(r.st.m).toFixed(1)+'%" title="평균 '+r.st.m.toFixed(2)+'"></i></span>'+
-   '<span class="cb-out"'+(r.out?' style="color:#B91C1C"':'')+'><b>'+r.out+'</b> / '+n+'배치</span><span class="cb-c">'+cpkFmt(r.cpk)+'</span><span class="cb-st"><b style="color:'+g[1]+';background:'+g[2]+'">'+g[0]+'</b><small>'+cpkWhy(r)+'</small></span></div>'})});
- return h+'<div class="cb-lg"><span><i class="cb-d"></i>배치</span><span><i class="cb-d o"></i>규격 벗어난 배치</span><span><i class="cb-m"></i>평균</span></div></section>'}
-(function(){var st=document.createElement('style');st.textContent='.cb-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}.cb-top h2{margin:0}.cb-sum{display:flex;gap:6px}.cb-sum span{border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}.cb-sum b{font-size:15px;margin-left:3px}.cb-r{display:grid;grid-template-columns:230px minmax(200px,1fr) 100px 70px 190px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid #EEF2F6;font-size:13px}.cb-h{border-top:0;color:#64748B;font-size:12px;font-weight:700;padding:4px 0}.cb-ax{display:grid;grid-template-columns:30% 40% 30%;text-align:center}.cb-ax i{font-style:normal}.cb-ax i:nth-child(2){color:#15803D}.cb-nm b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cb-nm small{color:#64748B;font-size:11.5px}.cb-nm u{text-decoration:none;color:#94A3B8}.cb-tr{position:relative;height:34px;background:#F8FAFC;border-radius:8px}.cb-ok{position:absolute;left:30%;width:40%;top:0;bottom:0;background:#DCFCE7;border-left:2px solid #22C55E;border-right:2px solid #22C55E;box-sizing:border-box}.cb-d{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#2563EB;border:1px solid #fff;box-sizing:border-box}.cb-d.o{background:#DC2626}.cb-m{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1.5px;background:#0F172A;border-radius:2px}.cb-out{white-space:nowrap;color:#334155}.cb-out b{font-size:15px}.cb-c{font-weight:800;font-size:15px;white-space:nowrap}.cb-st b{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px}.cb-st small{display:block;color:#475569;font-size:12px;margin-top:2px}.cb-lg{display:flex;gap:16px;margin-top:10px;font-size:12px;color:#64748B}.cb-lg span{display:flex;align-items:center;gap:6px}.cb-lg i{position:static;margin:0}.cb-lg .cb-m{height:14px}@media(max-width:900px){.cb-h{display:none}.cb-r{grid-template-columns:1fr auto}.cb-tr{grid-column:1/-1;order:3}}';document.head.appendChild(st)})();
+function cpkDec(sp){return sp.hi-sp.lo<0.1?3:2}
+function cpkSt(r){return r.out?0:r.cpk>=1.33?2:1}
+function cpkWhy(r){var lo=r.sp.lo,hi=r.sp.hi,d=cpkDec(r.sp),g=r.st.m-(lo+hi)/2,w=hi-lo;if(Math.abs(g)<=w*0.1)return '규격 가운데';return (g>0?'▲ ':'▼ ')+Math.abs(g).toFixed(d)+(g>0?' 높음':' 낮음')}
+var CBO={};
+function cpkBoard(C){if(!C.length)return '';var G=[['규격 벗어남','#B91C1C','#FEF2F2'],['여유 적음','#B45309','#FFFBEB'],['안정','#15803D','#F0FDF4']];
+ var h='<section class="card cb"><div class="cb-top"><h2>제품별 Brix 결과</h2><div class="cb-sum">'+G.map(function(g,i){return '<span style="color:'+g[1]+';background:'+g[2]+'">'+g[0]+' <b>'+C.filter(function(r){return cpkSt(r)===i}).length+'</b></span>'}).join('')+'</div></div>';
+ h+='<div class="cb-r cb-h"><span>제품</span><span>맞은 배치</span><span class="cb-lg"><em class="lo"></em>낮음<em class="ok"></em>맞음<em class="hi"></em>높음</span><span>평균 Brix</span><span>Cpk</span><span>상태</span></div>';
+ G.forEach(function(g,gi){C.filter(function(r){return cpkSt(r)===gi}).sort(function(a,b){return b.out/b.v.length-a.out/a.v.length||a.cpk-b.cpk}).forEach(function(r){var lo=r.sp.lo,hi=r.sp.hi,n=r.v.length,d=cpkDec(r.sp),L=r.v.filter(function(v){return v<lo}).length,H=r.v.filter(function(v){return v>hi}).length,K=n-L-H,op=CBO[r.p];
+  var seg=function(c,k,t){return k?'<i class="'+c+'" style="flex:'+k+'" title="'+t+' '+k+'배치">'+k+'</i>':''};
+  h+='<button type="button" class="cb-r cb-b" aria-expanded="'+(op?'true':'false')+'" data-p="'+esc(r.p)+'" onclick="var k=this.dataset.p;CBO[k]=!CBO[k];renderKpi()"><span class="cb-nm"><b title="'+esc(r.p)+'">'+esc(r.p)+'</b><small>규격 '+lo+' ~ '+hi+(r.sp.near?' <u title="이름이 가장 비슷한 제품의 규격">('+esc(r.sp.p)+')</u>':'')+'</small></span>'+
+   '<span class="cb-n" style="color:'+(K<n?'#B91C1C':'#15803D')+'"><b>'+K+'</b> / '+n+'</span>'+
+   '<span class="cb-bar">'+seg('lo',L,'낮음')+seg('ok',K,'맞음')+seg('hi',H,'높음')+'</span>'+
+   '<span class="cb-av"><b>'+r.st.m.toFixed(d)+'</b><small>'+cpkWhy(r)+'</small></span>'+
+   '<span class="cb-c"><b>'+cpkFmt(r.cpk)+'</b>'+(r.est?'<small>추정</small>':'')+'</span>'+
+   '<span class="cb-st"><b style="color:'+g[1]+';background:'+g[2]+'">'+g[0]+'</b></span></button>';
+  if(op)h+='<div class="cb-x">'+r.e.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.h-b.h||parseInt(a.b)-parseInt(b.b)}).map(function(x){var c=x.f<lo?'lo':x.f>hi?'hi':'ok';return '<span class="'+c+'"><b>'+x.f+'</b><small>'+(+x.d.slice(5,7))+'/'+(+x.d.slice(8,10))+' '+x.h+'호기 '+esc(x.b)+'</small></span>'}).join('')+
+   r.bad.map(function(x){return '<span class="bad"><b>'+x.f+'</b><small>'+(+x.d.slice(5,7))+'/'+(+x.d.slice(8,10))+' '+x.h+'호기 '+esc(x.b)+' · 입력 확인</small></span>'}).join('')+'</div>'})});
+ return h+'</section>'}
+(function(){var st=document.createElement('style');st.textContent='.cb-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}.cb-top h2{margin:0}.cb-sum{display:flex;gap:6px}.cb-sum span{border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700}.cb-sum b{font-size:15px;margin-left:3px}.cb-r{display:grid;grid-template-columns:230px 92px minmax(180px,1fr) 130px 70px 104px;gap:16px;align-items:center;padding:10px 6px;border-top:1px solid #EEF2F6;font-size:14px;box-sizing:border-box}.cb-b{width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left;font-family:inherit;color:inherit;cursor:pointer}.cb-b:hover,.cb-b[aria-expanded=true]{background:#F8FAFC}.cb-h{border-top:0;color:#475569;font-size:12.5px;font-weight:700;padding:4px 6px}.cb-nm{min-width:0}.cb-nm b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cb-nm small,.cb-av small,.cb-c small{display:block;color:#64748B;font-size:12px}.cb-nm u{text-decoration:none;color:#94A3B8}.cb-n{white-space:nowrap;font-size:14px;font-weight:700}.cb-n b{font-size:22px}.cb-bar{display:flex;gap:2px;height:28px;border-radius:8px;overflow:hidden}.cb-bar i{font-style:normal;font-size:13px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;min-width:26px}.cb-bar .ok,.cb-lg .ok{background:#15803D}.cb-bar .lo,.cb-lg .lo{background:#2563EB}.cb-bar .hi,.cb-lg .hi{background:#DC2626}.cb-lg{display:flex;align-items:center;gap:5px}.cb-lg em{width:11px;height:11px;border-radius:3px;margin-left:9px}.cb-lg em:first-child{margin-left:0}.cb-av b{font-size:16px}.cb-c b{font-size:16px;white-space:nowrap}.cb-st b{display:inline-block;border-radius:999px;padding:4px 11px;font-size:12.5px;white-space:nowrap}.cb-x{display:flex;flex-wrap:wrap;gap:7px;padding:4px 6px 14px}.cb-x span{border:1px solid #BBF7D0;background:#F0FDF4;border-radius:8px;padding:5px 10px}.cb-x b{display:block;font-size:15px}.cb-x small{font-size:11.5px;color:#475569}.cb-x .lo{border-color:#BFDBFE;background:#EFF6FF}.cb-x .lo b{color:#1D4ED8}.cb-x .hi{border-color:#FECACA;background:#FEF2F2}.cb-x .hi b{color:#B91C1C}.cb-x .bad{border:1px dashed #94A3B8;background:#fff}@media(max-width:900px){.cb-c b:before{content:"Cpk ";font-size:12px;color:#64748B}.cb-n,.cb-c{text-align:right}.cb-h>span:not(.cb-lg){display:none}.cb-r{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px}.cb-h{display:block}.cb-bar{grid-column:1/-1}}';document.head.appendChild(st)})();
 function kpCpk(X){var h=kpHead(X,'Cpk','Process Capability · 공정능력지수','최종 Brix가 규격(저·고) 안에서 얼마나 안정적으로 나오는지 · 1.33 이상 양호');
  var Q=kpCpkRows(X.B),R=Q.R,nos=Q.nos;
  var C=R.filter(function(r){return r.cpk!=null}),good=C.filter(function(r){return r.cpk>=1.33}).length,outN=R.reduce(function(a,r){return a+r.out},0),tot=R.reduce(function(a,r){return a+r.v.length},0),noN=Object.keys(nos);
  var wavg=C.length?C.reduce(function(a,r){return a+Math.max(0,Math.min(r.cpk,3))*r.v.length},0)/C.reduce(function(a,r){return a+r.v.length},0):null;
- h+=kpTiles([['평균 Cpk',wavg==null?'—':wavg.toFixed(2),'배치 수 가중 · 제품 '+C.length+'개',wavg==null?'':cpkGrade(wavg)[1]],['Cpk 1.33 이상',C.length?good+' / '+C.length:'—',C.length?'제품 '+kpFmt(kpPct(good,C.length)):'제품 없음'],['규격 이탈 배치',outN+'배치',tot?kpFmt(kpPct(outN,tot))+' · 최종 Brix 기준':'—',outN?'#B91C1C':''],['규격 적용 제품',R.length+'개',tot+'배치'],['규격 확인 필요',noN.length+'개',noN.length?'규격이 없거나 단위가 다름':'모두 찾음',noN.length?'#B45309':'']]);
+ h+=kpTiles([['평균 Cpk',wavg==null?'—':wavg.toFixed(2),'배치 수 가중 · 제품 '+C.length+'개',wavg==null?'':cpkGrade(wavg)[1]],['Cpk 1.33 이상',C.length?good+' / '+C.length:'—',C.length?'제품 '+kpFmt(kpPct(good,C.length)):'제품 없음'],['규격 이탈 배치',outN+'배치',tot?kpFmt(kpPct(outN,tot))+' · 최종 Brix 기준':'—',outN?'#B91C1C':''],['규격 적용 제품',R.length+'개',tot+'배치'],['규격 확인 필요',noN.length+'개',noN.length?'규격이 없거나 단위가 다름':'모두 찾음',noN.length?'#B45309':''],['Brix 입력 확인',R.reduce(function(a,r){return a+r.bad.length},0)+'배치','규격과 크게 달라 계산에서 뺌']]);
  if(!R.length)return h+'<div class="card"><div class="empty">이 기간 최종 Brix와 규격이 함께 있는 배치가 없습니다.</div></div>';
  h+=cpkBoard(C);
  h+='<details class="card"><summary style="cursor:pointer;font-weight:800;font-size:15px">제품별 상세 숫자</summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>제품</th><th>배치</th><th>규격(저~고)</th><th>평균</th><th>표준편차</th><th>Cp</th><th>Cpk</th><th>판정</th><th>이탈</th></tr></thead><tbody>'+
-  R.slice().sort(function(a,b){return (a.cpk==null)-(b.cpk==null)||(a.cpk||0)-(b.cpk||0)||b.v.length-a.v.length}).map(function(r){var g=cpkGrade(r.cpk);return '<tr><td>'+esc(r.p)+'</td><td>'+r.v.length+'</td><td>'+r.sp.lo+' ~ '+r.sp.hi+'</td><td>'+r.st.m.toFixed(2)+'</td><td>'+(r.st.n>1?r.st.s.toFixed(3):'—')+'</td><td>'+cpkFmt(r.cp)+'</td><td><b>'+cpkFmt(r.cpk)+'</b></td><td style="color:'+g[1]+';font-weight:700">'+g[0]+'</td><td'+(r.out?' style="color:#B91C1C;font-weight:700"':'')+'>'+r.out+'</td></tr>'}).join('')+'</tbody></table></div></details>';
+  R.slice().sort(function(a,b){return (a.cpk==null)-(b.cpk==null)||(a.cpk||0)-(b.cpk||0)||b.v.length-a.v.length}).map(function(r){var g=cpkGrade(r.cpk);return '<tr><td>'+esc(r.p)+'</td><td>'+r.v.length+'</td><td>'+r.sp.lo+' ~ '+r.sp.hi+'</td><td>'+r.st.m.toFixed(cpkDec(r.sp))+'</td><td>'+(r.st.n>1?r.st.s.toFixed(cpkDec(r.sp)+1):'—')+'</td><td>'+cpkFmt(r.cp)+'</td><td><b>'+cpkFmt(r.cpk)+'</b></td><td style="color:'+g[1]+';font-weight:700">'+g[0]+'</td><td'+(r.out?' style="color:#B91C1C;font-weight:700"':'')+'>'+r.out+'</td></tr>'}).join('')+'</tbody></table></div></details>';
  if(noN.length)h+='<section class="card"><h2>규격 확인이 필요한 제품 <small class="note">혼합수율에 맞는 규격이 없거나 단위가 다름 · Cpk 계산에서 제외</small></h2><div style="display:flex;flex-wrap:wrap;gap:6px">'+noN.sort(function(a,b){return nos[b]-nos[a]}).map(function(n){return '<span class="chip-s">'+esc(n)+' · '+nos[n]+'배치</span>'}).join('')+'</div></section>';
  return h}
 function kpHold(X){var h=kpHead(X,'대기 · 지연','Hold Time · Schedule Adherence','혼합 완료 후 이송까지 기다린 시간과 계획 대비 늦은 시작 · 사유는 지연 · 정비 기록에서'),cats=CATS(SUMMER),Q=kpHoldRows(X.A),H=Q.H,miss=Q.miss;
@@ -1528,7 +1545,7 @@ function weekTable(W,key,edit){var ds=dates(key),WD=['월','화','수','목','�
  var SN={};staff().forEach(function(p){SN[K(p.n)]=p});
  var h='<div class="mxw-tw"><table class="mxw-g"><thead><tr><th colspan="2">구분</th>'+lab.map(function(l,i){return '<th class="'+(i===5?'sat':i===6?'sun':'')+'">'+E(l)+'</th>'}).join('')+'</tr></thead><tbody>';
  (W.groups||[]).forEach(function(g,gi){(g.rows||[]).forEach(function(r,ri){h+='<tr>'+(ri===0?'<td class="lab" rowspan="'+(g.rows||[]).length+'">'+E(g.label)+'</td>':'')+'<td class="sub">'+E(r.sub||'')+'</td>';
-  for(var i=0;i<7;i++){var t=(r.time||[])[i]||'',n=(r.names||[])[i]||'';
+  for(var i=0;i<7;i++){var t=(r.time||[])[i]||'',n=wkOn(W,i,(r.names||[])[i]);if(!edit&&!n&&(r.names||[])[i])t='-';
    if(edit)h+='<td class="ed"><input class="mxw-t" data-g="'+gi+'" data-r="'+ri+'" data-i="'+i+'" data-k="time" value="'+E(t)+'" placeholder="시간"><input class="mxw-n" list="mxw-staff" data-g="'+gi+'" data-r="'+ri+'" data-i="'+i+'" data-k="names" value="'+E(n)+'" placeholder="이름, 이름"></td>';
    else h+='<td><div class="t">'+E(t)+'</div><div class="n">'+names(n).map(function(x){return '<span'+(SN[K(x)]?'':' class="unk"')+'>'+E(x)+'</span>'}).join('')+'</div></td>'}
   h+='</tr>'})});
@@ -1550,8 +1567,13 @@ function readEdit(){var b=root();if(!b||!ED)return;[].forEach.call(b.querySelect
 function asgOf(W,i){var out={},map={'오전':'오전','중간':'정상','오후':'오후','4층':'정상','정상':'정상'},ST={};staff().forEach(function(p){ST[K(p.n)]=p});
  (W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){names((r.names||[])[i]).forEach(function(x){var p=ST[K(x)];if(!p)return;var v=map[g.label]||'';if(v==='정상'&&g.label==='중간'&&p.st==='착즙')v='배합지원';if(v==='오전'&&(r.sub||'')==='착즙'&&p.st!=='착즙')v='착즙지원';if(v)out[p.n]=v})})});
  (W.single||[]).forEach(function(s){if(s.label!=='휴무자')return;names((s.values||[])[i]).forEach(function(x){var p=ST[K(x)];if(p&&!out[p.n])out[p.n]='휴무'})});return out}
+/* 근무 칸과 휴무자 칸에 같이 있으면: 이번에 근무 칸에 새로 넣은 사람 → 근무, 그 밖에는 휴무 */
+function settle(W,W0){for(var i=0;i<7;i++){var off=wkOff(W,i),was={},add={};(W0.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){names(wkOn(W0,i,(r.names||[])[i])).forEach(function(x){was[K(x)]=1})})});var off0=wkOff(W0,i);
+ (W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){names((r.names||[])[i]).forEach(function(x){var k=K(x);if(off[k]&&off0[k]&&!was[k]&&!/수련회/.test(x))add[k]=1})})});
+ (W.single||[]).forEach(function(s){if(s.label==='휴무자'&&s.values&&s.values[i])s.values[i]=names(s.values[i]).filter(function(x){return !add[K(x)]}).join(',')});
+ (W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){if(!r.names||!r.names[i])return;var n=wkOn(W,i,r.names[i]).replace(/, /g,',');if(n!==names(r.names[i]).join(','))r.names[i]=n||'-'})})}}
 function saveWeek(){readEdit();var u=me();if(!u||!canEdit()){mxToast('근무표 수정은 최고관리자와 근무 편성 담당만 할 수 있습니다.',true);return}
- var key=ED.key,W=JSON.parse(JSON.stringify(ED.W)),at=new Date().toISOString();W.edited={by:u.name||'',at:at,src:'배합팀 포털'};W._u=at;if(W.confirmed)W.confirmed={at:at,by:u.name||''};
+ settle(ED.W,ED.W0);var key=ED.key,W=JSON.parse(JSON.stringify(ED.W)),at=new Date().toISOString();W.edited={by:u.name||'',at:at,src:'배합팀 포털'};W._u=at;if(W.confirmed)W.confirmed={at:at,by:u.name||''};
  var sv=function(w){var x=(w.single||[]).filter(function(q){return q.label==='1팀 지원'})[0];return (x&&x.values)||[]},s1=sv(W),s0=sv(ED.W0);for(var q=0;q<7;q++)if((s1[q]||'')!==(s0[q]||'')){W.supMan=W.supMan||{};W.supMan[q]=s1[q]&&!/^0\s*명?$/.test(s1[q])?(/^\d+$/.test(s1[q])?s1[q]+'명':s1[q]):'-';s1[q]=W.supMan[q]}
  var ds=dates(key),A=ds.map(function(d,i){return asgOf(W,i)}),A0=ds.map(function(d,i){return asgOf(ED.W0,i)}),SN=staff().map(function(p){return p.n});
  var apply=function(d){d.weeklyPlans=d.weeklyPlans||{};d.weeklyPlans[key]=JSON.parse(JSON.stringify(W));

@@ -7178,8 +7178,13 @@ function selectWeek(key){
  if(!DB.data.planWeeks||!DB.data.planWeeks[key]||DB.data.planWeeks[key].deleted)return;
  CUR_WEEK=key;LAST=DB.data.planWeeks[key];
 }
+/* 배합팀 포털 안쪽 창: 이번 주(월~일) 계획을 먼저 */
+var EMBP=/[?&]embed=1(&|$)/.test(location.search),PICKED=false;
+function thisWeekKey(){var t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-(t.getDay()+6)%7);var D=[];for(var i=0;i<7;i++){var d=new Date(t);d.setDate(t.getDate()+i);D.push((d.getMonth()+1)+'/'+d.getDate())}
+ var n=new Date(),td=(n.getMonth()+1)+'/'+n.getDate(),b=null,bs=0;weekList().forEach(function(x){var R=(x.w.rows||[]).map(function(r){return String(r).trim()}),c=R.filter(function(r){return D.indexOf(r)>=0}).length;if(!c)return;if(R.indexOf(td)>=0)c+=10;if(c>bs){bs=c;b=x.key}});return b}
 function pickDefaultWeek(){
  var list=weekList();
+ if(EMBP){var tk=thisWeekKey();if(tk){selectWeek(tk);try{window.SiloPlan&&SiloPlan._week&&SiloPlan._week(tk)}catch(e){}return}}
  if(list.length)selectWeek(list[0].key);
 }
 
@@ -7482,7 +7487,7 @@ function handleFile(ev){
   var key=weekKeyOf(r.rows);
   DB.data.planWeeks[key]={rows:r.rows,cols:r.cols,cells:r.cells,maint:r.maint||[],fileName:file.name,uploadedAt:Date.now()};
   DB.save();
-  selectWeek(key);
+  PICKED=true;selectWeek(key);
   if(status)status.textContent='분석 완료 — '+r.cells.length+'개 품목 인식 ('+file.name+')';
   var tabs=$('#pc-weektabs');if(tabs)tabs.innerHTML=weekTabsHtml();
   var box=$('#pc-result-wrap');if(box)box.innerHTML=renderResult();
@@ -7490,7 +7495,7 @@ function handleFile(ev){
  }).catch(function(e){if(status)status.textContent='분석 실패: '+e.message;console.error(e)});
 }
 function switchWeek(key){
- selectWeek(key);
+ PICKED=true;selectWeek(key);
  var tabs=$('#pc-weektabs');if(tabs)tabs.innerHTML=weekTabsHtml();
  var box=$('#pc-result-wrap');if(box)box.innerHTML=renderResult();
  var exp=$('#pc-export-row');if(exp)exp.style.display=LAST?'flex':'none';
@@ -7557,7 +7562,7 @@ function showSpecList(){
 /* ---------- 화면 ---------- */
 function view(){
  ensureSeed();ensureWeeks();ensureNotionHistory();
- if(!CUR_WEEK||!DB.data.planWeeks[CUR_WEEK]||DB.data.planWeeks[CUR_WEEK].deleted){CUR_WEEK=null;LAST=null;pickDefaultWeek()}
+ if(!CUR_WEEK||!DB.data.planWeeks[CUR_WEEK]||DB.data.planWeeks[CUR_WEEK].deleted||(EMBP&&!PICKED)){CUR_WEEK=null;LAST=null;pickDefaultWeek()}
  var cnt=Object.keys(DB.data.planSpec).length;
  setTimeout(function(){var inp=$('#pc-file');if(inp)inp.onchange=handleFile},0);
  return '<div class="panel" style="padding:22px 24px;border-left:4px solid #0E7490">'+
@@ -7566,7 +7571,7 @@ function view(){
   '<div style="color:var(--muted);font-size:13px">원본(미기재) 생산계획표 PDF를 올리면 등록된 규격으로 WT·데칸타·콩종류·로스팅·온도·균질압 조건 상자를 자동으로 채웁니다. (등록된 규격 '+cnt+'건)</div></div>'+
   '<button class="btn btn-o btn-sm" onclick="PlanConv.openAddBlank()">+ 새 규격 추가</button></div>'+
   '<div style="margin:14px 0 4px;font-size:12.5px;font-weight:700;color:var(--muted)">주차 선택</div>'+
-  '<div id="pc-weektabs" style="margin-bottom:10px">'+weekTabsHtml()+'</div>'+
+  '<div id="pc-weektabs" style="margin-bottom:10px">'+weekTabsHtml()+'</div>'+(EMBP?'<div id="pc-result-wrap" style="margin-bottom:16px">'+(LAST?renderResult():'')+'</div>':'')+
   '<div style="margin:4px 0 16px;padding:14px 16px;border:1px dashed var(--line,#CBD2DB);border-radius:10px;background:var(--bg-soft,#F7F9FB)">'+
   '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">새 주차 생산계획표 PDF 올리기</div>'+
   '<input type="file" id="pc-file" accept="application/pdf"> <span id="pc-status" style="font-size:12.5px;color:var(--muted);margin-left:8px">'+(LAST?(LAST.cells.length+'개 품목 · '+(LAST.fileName||'')):'')+'</span>'+
@@ -7575,7 +7580,7 @@ function view(){
   '<button class="btn btn-p btn-sm" onclick="PlanConv.exportPdf()">PDF 다운로드</button>'+
   '<button class="btn btn-o btn-sm" onclick="PlanConv.exportWord()">워드 다운로드(.doc)</button>'+
   '</div>'+
-  '<div id="pc-result-wrap">'+(LAST?renderResult():'')+'</div>'+
+  (EMBP?'':'<div id="pc-result-wrap">'+(LAST?renderResult():'')+'</div>')+
   '<div style="margin-top:20px"><button class="btn btn-o btn-sm" onclick="PlanConv.showSpecList()">전체 규격 목록 보기/숨기기</button>'+
   '<div id="pc-speclist" style="display:none;margin-top:10px"></div></div>'+
   '</div>';
@@ -7592,7 +7597,7 @@ function delWeek(key){var w=DB.data.planWeeks&&DB.data.planWeeks[key];if(!w||w.d
  var exp=document.getElementById('pc-export-row');if(exp)exp.style.display=LAST?'flex':'none';
  var sp=document.getElementById('sp-panel');if(sp&&!LAST)sp.remove();
  try{U.toast('「'+key+'」 주차를 삭제했습니다.','ok')}catch(e){}}
-window.PlanConv={delWeek:delWeek,view:view,openAdd:openAdd,saveAdd:saveAdd,openAddBlank:openAddBlank,exportPdf:exportPdf,exportWord:exportWord,showSpecList:showSpecList,switchWeek:switchWeek};
+window.PlanConv={thisWeek:function(){var k=thisWeekKey();if(k&&k!==CUR_WEEK)PlanConv.switchWeek(k);PICKED=false;window.scrollTo(0,0)},delWeek:delWeek,view:view,openAdd:openAdd,saveAdd:saveAdd,openAddBlank:openAddBlank,exportPdf:exportPdf,exportWord:exportWord,showSpecList:showSpecList,switchWeek:switchWeek};
 })();
 </script>
 <script id="workschedjs">
@@ -10394,7 +10399,7 @@ setInterval(function(){try{var t=document.querySelector('#pc-result-wrap table.p
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
 try{var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st)}catch(e){}
 
-window.SiloPlan={edit:edit,silos:silosModal,specs:specsModal,print:printPlan,resetAll:resetAll,refresh:refresh,_parse:parse,_extract:extract,_plan:function(){return compute()}};
+window.SiloPlan={_week:function(k){CUR=k},edit:edit,silos:silosModal,specs:specsModal,print:printPlan,resetAll:resetAll,refresh:refresh,_parse:parse,_extract:extract,_plan:function(){return compute()}};
 console.log('[확장 모듈 33] 원유 수유 · 사이로 운영 계획 로드 완료');
 })();
 </script>
@@ -27570,6 +27575,8 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-185',tag:'mix',t:'배합팀 업무포털: 품목 옆 배치 수 · 이번 주 생산계획 바로 보기 · 휴무자 근무 칸 정리',by:'함진식',ds:'호기 카드의 「오늘 계획」 줄을 없애고 품목 뒤에 배치 수만 표시합니다. 생산계획표를 열면 이번 주 계획이 바로 나오고, 근무표에서 휴무자는 근무 칸에 나오지 않습니다.'},
+ {d:'12.24',v:'v.15-184',tag:'mix',t:'배합 KPI의 FPY · Cpk 계산 바로잡기와 Cpk 화면 새 디자인',by:'함진식',ds:'조정 칸의 자동 「→」를 재조정으로 세던 것을 고치고, 규격을 벗어난 배치는 합격에서 뺐습니다. Cpk는 입력 실수로 보이는 값을 빼고 계산하며, 제품마다 낮음 · 맞음 · 높음 배치 수를 막대로 보여 줍니다.'},
  {d:'12.24',v:'v.15-183',tag:'ui',t:'홈 화면 아래에 「고장 · 요청 접수」 버튼 추가',by:'함진식',ds:'시스템 관리 연락처의 전화번호를 빼고, 노션 접수 페이지로 바로 가는 버튼을 넣었습니다.'},
  {d:'12.24',v:'v.15-182',tag:'doc',t:'업무보고를 배합팀 업무포털로 옮김',by:'함진식',ds:'부문포털의 업무보고 메뉴를 빼고 배합팀 업무포털에 「업무보고」를 새로 만듦 (배합팀만 작성). 이미 쓴 배합팀 보고는 그대로 이어서 보임'},
  {d:'12.24',v:'v.15-181',tag:'fix',t:'서버 로그인이 끊긴 PC 알림',by:'함진식',ds:'서버 로그인이 끊긴 PC에서는 일지가 그 PC에만 저장되고 다른 PC에서 안 보이던 문제 — 상단에 「서버 로그인 끊김 · 다시 로그인」을 빨갛게 표시하고, 저장할 때도 알림. 다시 로그인하면 이 PC에 있던 일지가 서버에 올라감'},
