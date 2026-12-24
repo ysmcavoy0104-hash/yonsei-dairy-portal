@@ -367,7 +367,7 @@ h1.pgt{font-size:24px;font-weight:800;letter-spacing:-.02em;color:var(--navy)}
    ② 이 창이 안 보일 때(다른 탭 · 최소화)는 3초보다 자주 도는 화면 보조 작업을 쉼 → 돌아오면 바로 다시
    ③ 새로고침 직후 15초 안에 사용자가 누르지 않았는데 생산현황 · 착즙 · 홈 화면으로 저절로 넘어가면 보던 화면으로 되돌림 */
 /* 배합 포털 등에 칸으로 띄울 때(embed=1)는 메뉴가 없으니 「메뉴 숨기기」 버튼도 숨김 */
-try{if(/[?&]embed=1(&|$)/.test(location.search))document.write('<style>#sb-tg{display:none!important}</style>')}catch(e){}
+try{if(/[?&]embed=1(&|$)/.test(location.search))document.write('<style>#sb-tg{display:none!important}html{overscroll-behavior:contain}</style>')}catch(e){}
 (function(){var LI=0,DT=null,dirty=0;['pointerdown','keydown','wheel','touchstart','input'].forEach(function(e){addEventListener(e,function(){LI=Date.now()},{capture:true,passive:true})});
  addEventListener('scroll',function(){LI=Date.now()},{capture:true,passive:true});
  window.yumLastInput=function(){return LI};
@@ -1408,7 +1408,7 @@ const SupaSync={
  on(){return !!(window.SUPA_URL&&window.SUPA_ANON&&window.supabase)},
  c(){if(!this.cli)this.cli=window.supabase.createClient(window.SUPA_URL,window.SUPA_ANON,{global:{fetch:function(){return window.fetch.apply(window,arguments)}}});return this.cli},
  async pull(){if(window.yumStatePull)return window.yumStatePull(this);/* 2026-12-10 바뀐 항목만 받기 */try{const r=await this.c().from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error){console.warn('[SupaSync pull]',r.error.message);return null}return r.data}catch(e){console.warn('[SupaSync pull]',e);return null}},
- async push(data){try{const pr=await this.pull();let d=data;if(pr&&pr.data&&pr.data!==data){try{d=this.mergeState(pr.data,data,true)}catch(e){d=data}}const ua=new Date().toISOString();await this.c().from('app_state').upsert({id:1,data:d,updated_at:ua});this.lastRemoteAt=ua;this.lastSeen=Date.now()}catch(e){console.warn('[SupaSync push]',e)}},
+ async push(data){try{const pr=await this.pull();if(!(pr&&pr.data))return;let d=data;if(pr.data!==data)d=this.mergeState(pr.data,data,true);const ua=new Date().toISOString();await this.c().from('app_state').upsert({id:1,data:d,updated_at:ua});this.lastRemoteAt=ua;this.lastSeen=Date.now()}catch(e){console.warn('[SupaSync push]',e)}},
  queuePush(){if(!this.on())return;clearTimeout(this.pushT);this.pushT=setTimeout(()=>{this.push(DB.data)},4000)},
  async boot(){
   const remote=await this.pull();
@@ -1501,7 +1501,7 @@ const SupaSync={
  adopt(data){if(!data)return;
   try{data=this.mergeState(data,DB.data,false)}catch(e){}
   DB.data=data;try{yumCachePut(data)}catch(e){}this.lastSeen=Date.now();this.adopted=true},
- async pushNow(data){try{for(let t=0;t<6;t++){const pr=await this.pull();let d=data;if(pr&&pr.data&&pr.data!==data){try{d=this.mergeState(pr.data,data,true)}catch(e){d=data}}const ua=new Date().toISOString();let r;if(t<5&&pr&&pr.updated_at){r=await this.c().from('app_state').update({data:d,updated_at:ua}).eq('id',1).eq('updated_at',pr.updated_at).select('updated_at');if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){console.log('[동기화] 다른 기기가 방금 저장함 → 합쳐서 다시 저장');await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}}else r=await this.c().from('app_state').upsert({id:1,data:d,updated_at:ua});if(r&&r.error)return r.error.message||'push_failed';this.lastRemoteAt=ua;this.lastSeen=Date.now();try{window.__yumPushedAt=ua}catch(e){}return null}return 'push_conflict'}catch(e){return (e&&e.message)||String(e)}},
+ async pushNow(data){try{for(let t=0;t<6;t++){const pr=await this.pull();/* 2026-12-24 서버 최신본을 못 받았으면 올리지 않음 (이 기기의 옛 사본이 서버를 덮던 문제) */if(!(pr&&pr.data&&pr.updated_at))return 'timeout: 서버 최신 자료를 받지 못해 저장을 미룸';let d=data;if(pr.data!==data)d=this.mergeState(pr.data,data,true);const ua=new Date().toISOString();let r;{r=await this.c().from('app_state').update({data:d,updated_at:ua}).eq('id',1).eq('updated_at',pr.updated_at).select('updated_at');if(r&&!r.error&&Array.isArray(r.data)&&!r.data.length){console.log('[동기화] 다른 기기가 방금 저장함 → 합쳐서 다시 저장');await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}}if(r&&r.error)return r.error.message||'push_failed';this.lastRemoteAt=ua;this.lastSeen=Date.now();try{window.__yumPushedAt=ua}catch(e){}return null}return 'push_conflict'}catch(e){return (e&&e.message)||String(e)}},
  async resolveEmail(id){if(!id)return null;if(id.indexOf('@')>=0)return id;
   try{const r=await this.c().from('user_index').select('email').eq('emp_no',id.toLowerCase()).maybeSingle();return r&&r.data?r.data.email:null}catch(e){return null}},
  async authLogin(id,pw){if(!this.on())return null;
@@ -7166,7 +7166,7 @@ function ensureWeeks(){
  if(!DB.data.planWeeks)DB.data.planWeeks={};
  if(!DB.data.planWeeksSeeded){
   var key=weekKeyOf(WEEK_SEED.rows);
-  if(!DB.data.planWeeks[key])DB.data.planWeeks[key]={rows:WEEK_SEED.rows,cols:WEEK_SEED.cols,cells:WEEK_SEED.cells,fileName:'26_10_5__261020.pdf',uploadedAt:Date.now()};
+  if(!DB.data.planWeeks[key])DB.data.planWeeks[key]={rows:WEEK_SEED.rows,cols:WEEK_SEED.cols,cells:WEEK_SEED.cells,fileName:'26_10_5__261020.pdf',uploadedAt:Date.parse('2026-10-20')};
   DB.data.planWeeksSeeded=true;DB.save();
  }
 }
@@ -13113,26 +13113,28 @@ S.pull=async function(){
 /* 저장: 다른 사람이 바꾸지 않았으면 바로 올림 */
 var PENDING=false;
 var _qp=S.queuePush.bind(S);S.queuePush=function(){if(this.on())PENDING=true;return _qp.apply(this,arguments)};
+var hold=false;function later(ms){hold=true;clearTimeout(window.__yumPushLater);window.__yumPushLater=setTimeout(function(){S.queuePush()},ms)}
 S.push=async function(data){
  try{
-  var d=data,m=await meta();
-  if(!(m&&LAST&&m.updated_at===LAST)){var pr=await _pull();if(pr&&pr.updated_at)LAST=pr.updated_at;try{if(pr&&pr.data)window.__yumSrvJS=window.yumCanonState?yumCanonState(pr.data):JSON.stringify(pr.data)}catch(e){}if(pr&&pr.data&&pr.data!==data){try{d=this.mergeState(pr.data,data,true)}catch(e){d=data}}}
+  /* 2026-12-24 올리기 전에는 늘 서버 최신본과 합침 — 합쳐 올린 뒤에도 이 기기 자료는 옛것이라, 다음 저장이 남의 자료를 지우던 문제 (바뀐 항목만 받으므로 전송량은 거의 같음) */
+  var d=data,was=LAST,news=false;hold=false;
+  {var pr=await _pull();if(!(pr&&pr.data&&pr.updated_at)){/* 2026-12-24 서버 최신본을 못 받았으면 올리지 않고 20초 뒤 다시 */console.warn('[동기화] 서버 최신 자료를 받지 못해 저장을 미룸');later(20000);return}LAST=pr.updated_at;news=LAST!==was;try{if(pr&&pr.data)window.__yumSrvJS=window.yumCanonState?yumCanonState(pr.data):JSON.stringify(pr.data)}catch(e){}if(pr.data!==data)d=this.mergeState(pr.data,data,true)}
   var js=null;try{js=window.yumCanonState?yumCanonState(d):JSON.stringify(d)}catch(e){}
-  if(js&&js===window.__yumSrvJS){this.lastSeen=Date.now();return}
+  if(js&&js===window.__yumSrvJS){if(news)LAST='';this.lastSeen=Date.now();return}
   var ts=new Date().toISOString(),w;
   if(LAST){w=await this.c().from('app_state').update({data:d,updated_at:ts}).eq('id',1).eq('updated_at',LAST).select('updated_at');
    if(w&&!w.error&&Array.isArray(w.data)&&!w.data.length){
     /* 그사이 다른 사람이 저장함 → 서버 최신본을 받아 합친 뒤 다시 저장 (최대 4번) */
     window.__yumCasN=(window.__yumCasN||0)+1;
     if(window.__yumCasN<=4){LAST='';console.log('[동기화] 동시 저장 감지 → 서버 최신본과 합쳐 다시 저장');return await S.push.call(this,data)}
-    /* 계속 안 되면 예전 방식(합친 뒤 바로 저장)으로 */
-    w=await this.c().from('app_state').upsert({id:1,data:d,updated_at:ts});
+    /* 계속 안 되면 잠시 뒤 다시 (덮어쓰지 않음) */
+    window.__yumCasN=0;LAST='';later(8000);return;
    }
-  }else w=await this.c().from('app_state').upsert({id:1,data:d,updated_at:ts});
+  }else return;
   window.__yumCasN=0;
-  if(!w||!w.error){LAST=ts;this.lastSeen=Date.now();if(js)window.__yumSrvJS=js}else console.warn('[SupaSync push]',w.error.message);
- }catch(e){console.warn('[SupaSync push]',e)}
- finally{PENDING=false}
+  if(!w||!w.error){LAST=news?'':ts;/* 서버에 새 내용이 있었으면 곧바로 받아 화면에도 반영 */this.lastSeen=Date.now();if(js)window.__yumSrvJS=js}else{console.warn('[SupaSync push]',w.error.message);later(20000)}
+ }catch(e){console.warn('[SupaSync push]',e);later(20000)}
+ finally{PENDING=hold}
 };
 
 /* 새 변경 확인 */
@@ -24121,7 +24123,8 @@ wrap();setInterval(wrap,1000);window.addEventListener('load',wrap);
 var lastUser=0,lastNav=0,lastY=window.scrollY||0,hold=null,holdT=null;
 ['wheel','touchstart','touchmove','keydown','mousedown','pointerdown'].forEach(function(ev){window.addEventListener(ev,function(){lastUser=Date.now()},{passive:true,capture:true})});
 window.addEventListener('hashchange',function(){lastNav=Date.now();lastY=0});
-function user(){return Date.now()-lastUser<700}
+var bar=0;window.addEventListener('mousedown',function(e){bar=e.clientX>=document.documentElement.clientWidth||e.target===document.documentElement?1:0},true);['mousemove','mouseup'].forEach(function(ev){window.addEventListener(ev,function(){if(bar){bar=0;lastUser=Date.now()}},true)});
+function user(){return !!bar||Date.now()-lastUser<700}
 function nav(){return Date.now()-lastNav<1200}
 window.addEventListener('scroll',function(){var y=window.scrollY;if(user()||nav()){lastY=y;return}
  if(y<lastY-80){var want=lastY,go=function(){var max=document.documentElement.scrollHeight-window.innerHeight;if(!user()&&!nav()&&window.scrollY<want-80&&max>=want-5)window.scrollTo(window.scrollX,want)};requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,400);setTimeout(go,900);return}
@@ -27575,6 +27578,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-186',tag:'fix',t:'서버가 불안정할 때 옛 자료가 최신 자료를 덮던 문제 수정',by:'함진식',ds:'서버에서 최신 자료를 받지 못하면 저장을 미루고, 받은 뒤 합쳐서 저장합니다. 스크롤이 되돌아가던 것과 배합팀 업무포털 근무표에서 휴무자가 정상 칸에 섞이던 것도 고쳤습니다.'},
  {d:'12.24',v:'v.15-185',tag:'mix',t:'배합팀 업무포털: 품목 옆 배치 수 · 이번 주 생산계획 바로 보기 · 휴무자 근무 칸 정리',by:'함진식',ds:'호기 카드의 「오늘 계획」 줄을 없애고 품목 뒤에 배치 수만 표시합니다. 생산계획표를 열면 이번 주 계획이 바로 나오고, 근무표에서 휴무자는 근무 칸에 나오지 않습니다.'},
  {d:'12.24',v:'v.15-184',tag:'mix',t:'배합 KPI의 FPY · Cpk 계산 바로잡기와 Cpk 화면 새 디자인',by:'함진식',ds:'조정 칸의 자동 「→」를 재조정으로 세던 것을 고치고, 규격을 벗어난 배치는 합격에서 뺐습니다. Cpk는 입력 실수로 보이는 값을 빼고 계산하며, 제품마다 낮음 · 맞음 · 높음 배치 수를 막대로 보여 줍니다.'},
  {d:'12.24',v:'v.15-183',tag:'ui',t:'홈 화면 아래에 「고장 · 요청 접수」 버튼 추가',by:'함진식',ds:'시스템 관리 연락처의 전화번호를 빼고, 노션 접수 페이지로 바로 가는 버튼을 넣었습니다.'},
@@ -28231,12 +28235,12 @@ function md(d){return (+d.slice(5,7))+'/'+(+d.slice(8,10))}
 function monOf(d){var t=new Date(d+'T00:00:00Z'),k=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-k);return t.toISOString().slice(0,10)}
 function on(){return (location.hash||'').split('?')[0]===ROUTE}
 function cli(){try{return window.SupaSync&&SupaSync.c()}catch(e){return null}}
-async function load(){var out={weeks:{}};try{var c=cli();if(c){var r=await c.from('app_state').select('data').eq('id',ROW).maybeSingle();if(r&&r.data&&r.data.data&&r.data.data.weeks)out=r.data.data}}catch(e){}
+async function load(){var out={weeks:{}};try{var c=cli();if(c){var r=await c.from('app_state').select('data').eq('id',ROW).maybeSingle();if(r&&r.error)out.__bad=1;if(r&&r.data&&r.data.data&&r.data.data.weeks)out=r.data.data}}catch(e){out.__bad=1}
  try{if(out.pack&&typeof pwMerge==='function'&&DB.data){var pm=pwMerge(DB.data.packWeeks,out.pack),pc=pwClean(pm);DB.data.packWeeks=pm;if(pc){try{DB.save()}catch(e){}}}}catch(e){}
  try{var L=(DB.data.dayPlan&&DB.data.dayPlan.weeks)||{};Object.keys(L).forEach(function(k){if(!out.weeks[k])out.weeks[k]=L[k]})}catch(e){}return out}
 function keep4(W){var ks=Object.keys(W).sort().reverse();ks.slice(4).forEach(function(k){delete W[k]});return W}
 async function save(wk,obj){var c=cli(),ok=false,msg='';
- try{if(c){var cur=await load(),W=cur.weeks||{};W[wk]=obj;keep4(W);var r=await c.from('app_state').upsert({id:ROW,data:Object.assign({},cur,{weeks:W}),updated_at:new Date().toISOString()});if(!r.error)ok=true;else msg=r.error.message}}catch(e){msg=e.message}
+ try{if(c){var cur=await load();if(cur.__bad)throw new Error('서버 응답이 늦어 저장하지 못했습니다');var W=cur.weeks||{};W[wk]=obj;keep4(W);var r=await c.from('app_state').upsert({id:ROW,data:Object.assign({},cur,{weeks:W}),updated_at:new Date().toISOString()});if(!r.error)ok=true;else msg=r.error.message}}catch(e){msg=e.message}
  if(!ok){/* 따로 저장이 안 되면 공용 자료에 — 그림을 작게 (전송량) · 이 주만 보관 */try{var sm={name:obj.name,at:obj.at,by:obj.by,pages:[]};for(var i=0;i<obj.pages.length;i++){var q=obj.pages[i];sm.pages.push({d:q.d,t:q.t,img:await shrink(q.img,820,0.6)})}obj=sm;DB.data.dayPlan={weeks:{}};DB.data.dayPlan.weeks[wk]=obj;keep4(DB.data.dayPlan.weeks);DB.save();ok=true;msg='공용 자료에 저장'}catch(e){msg=e.message}}
  return {ok:ok,msg:msg}}
 function pdfjs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise(function(ok,no){var s=document.createElement('script');s.src=CDN+'pdf.js/3.11.174/pdf.min.js';s.onload=function(){try{pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}ok(window.pdfjsLib)};s.onerror=function(){no(new Error('PDF 읽기 도구를 불러오지 못했습니다'))};document.head.appendChild(s)})}
@@ -28304,7 +28308,7 @@ function dcSync(){try{if(window.SupaSync&&SupaSync.on()&&SupaSync.pushNow){clear
 function pkSync(){try{pkRow()}catch(e){}try{if(window.SupaSync&&SupaSync.on()&&SupaSync.pushNow){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data).then(function(e){try{U.toast(e?'포장팀 근무를 서버에 올리지 못했습니다 ('+e+') — 이 기기에는 저장되었고 잠시 후 다시 올립니다':'포장팀 근무를 서버에 저장했습니다',e?'bad':'ok')}catch(x){}})}else{try{U.toast('서버 미연결 — 포장팀 근무가 이 기기에만 저장되었습니다. 위쪽 표시가 「서버 연결됨」일 때 다시 올려 주세요','bad')}catch(x){}}}catch(e){}}
 /* 2026-12-22 포장팀 근무 계획서가 새로고침하면 예전으로 돌아가던 것 → 생산 · 근무 계획 PDF와 같은 따로 저장 줄(7번)에도 보관 · 화면을 열 때 더 최근 것을 씀 */
 async function pkRow(){var c=cli();if(!c)return;var W=packStore(),P={};Object.keys(W).sort().reverse().slice(0,8).forEach(function(k){P[k]=W[k]});
- var cur={weeks:{}};try{var r=await c.from('app_state').select('data').eq('id',ROW).maybeSingle();if(r&&r.data&&r.data.data)cur=r.data.data}catch(e){}
+ var cur={weeks:{}};try{var r=await c.from('app_state').select('data').eq('id',ROW).maybeSingle();if(r&&r.error)return;if(r&&r.data&&r.data.data)cur=r.data.data}catch(e){return}
  var m=pwMerge(cur.pack||{},P);pwClean(m);await c.from('app_state').upsert({id:ROW,data:Object.assign({},cur,{weeks:cur.weeks||{},pack:m}),updated_at:new Date().toISOString()})}
 function packKnown(){var o=[];try{(DB.data.users||[]).forEach(function(u){if(u&&u.name&&/포장/.test((u.team||'')+' '+(u.deptName||'')+' '+(u.dept||'')))o.push(String(u.name).trim())})}catch(e){}return o}
 async function packPdf(L,doc,file){var it=await pkItems(L,doc),str=it.map(function(x){return x.s}).join(' ').replace(/\s+/g,' ');if(!/포장팀\s*주간\s*근무\s*계획/.test(str))return null;
@@ -28332,7 +28336,7 @@ async function upload(file){if(!file)return;if(!/\.pdf$/i.test(file.name)&&file.
   var r=await save(wk,obj);ST.busy='';if(!r.ok){alert('저장하지 못했습니다: '+r.msg);paint();return}
   ST.data=null;ST.w=wk;ST.d=null;await refresh();try{U.toast(md(wk)+' 주 생산 · 근무 계획을 올렸습니다 ('+pages.length+'쪽)','ok')}catch(e){}}
  catch(e){ST.busy='';alert('PDF를 읽지 못했습니다: '+e.message);paint()}}
-async function delWeek(wk){if(!confirm(md(wk)+' 주 계획을 지울까요?'))return;var c=cli();try{var cur=await load();delete cur.weeks[wk];if(c)await c.from('app_state').upsert({id:ROW,data:Object.assign({},cur,{weeks:cur.weeks}),updated_at:new Date().toISOString()})}catch(e){}
+async function delWeek(wk){if(!confirm(md(wk)+' 주 계획을 지울까요?'))return;var c=cli();try{var cur=await load();if(cur.__bad)return alert('서버 응답이 늦어 지우지 못했습니다. 잠시 뒤 다시 해 주세요.');delete cur.weeks[wk];if(c)await c.from('app_state').upsert({id:ROW,data:Object.assign({},cur,{weeks:cur.weeks}),updated_at:new Date().toISOString()})}catch(e){}
  try{if(DB.data.dayPlan&&DB.data.dayPlan.weeks&&DB.data.dayPlan.weeks[wk]){delete DB.data.dayPlan.weeks[wk];DB.save()}}catch(e){}ST.data=null;ST.w=null;ST.d=null;refresh()}
 async function refresh(){if(ST.loading)return;ST.loading=true;paint();try{ST.data=await load();ST.err=''}catch(e){ST.err=e.message;ST.data={weeks:{}}}ST.loading=false;paint()}
 function pick(){var W=(ST.data&&ST.data.weeks)||{},ks=Object.keys(W).sort().reverse(),t=kst();
