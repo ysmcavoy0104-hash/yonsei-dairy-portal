@@ -8315,13 +8315,15 @@ function chunk3(v,hiSet){
  if(lines.length===1)return render(lines[0]);
  return '<div class="wp-off3">'+lines.map(function(l){return '<div>'+render(l)+'</div>'}).join('')+'</div>';
 }
+/* 2026-12-24 휴무자 칸에 있는 사람은 근무 칸에서 뺌 (간부 수련회 표시는 그대로) */
+function onlyOn(v,di){try{if(!v)return v;var nk=function(x){return String(x).replace(/\(.*?\)/g,'').replace(/\s+/g,'')},S=((D()[CUR]||{}).single||[]).filter(function(x){return x.label==='휴무자'})[0],o={};String((S&&S.values&&S.values[di])||'').split(/[,，、·\/\n]+/).forEach(function(x){x=nk(x);if(x&&x!=='-')o[x]=1});var a=String(v).split(','),n=a.filter(function(x){return /수련회/.test(x)||!o[nk(x)]});return n.length===a.length?v:n.join(',')}catch(e){return v}}
 function groupRowsHtml(g){
  var html='';
  g.rows.forEach(function(r,ri){
   var labCell = ri===0?('<td class="wp-lab" rowspan="'+(g.rows.length*2)+'">'+esc(g.label)+'</td>'):'';
   var subCell = '<td class="wp-lab" rowspan="2" style="font-weight:700">'+(r.sub?esc(r.sub):'')+'</td>';
   html += '<tr>'+labCell+subCell+r.time.map(function(v){return '<td class="wp-time">'+esc(v||'-')+'</td>'}).join('')+'</tr>';
-  var dts=weekDates(CUR),NN=((D()||{})[CUR]||{}).nameNote||null;html += '<tr>'+r.names.map(function(v,di){if(NN&&NN[di]&&v){v=String(v).split(',').map(function(x){var t=x.trim(),b=t.replace(/\s+/g,'');return NN[di][b]&&t.indexOf('(')<0?t+'('+NN[di][b]+')':x}).join(',')}   /* 이름 옆 근무 시각 (주 표의 nameNote — 표를 다시 만들어도 남음) */
+  var dts=weekDates(CUR),NN=((D()||{})[CUR]||{}).nameNote||null;html += '<tr>'+r.names.map(function(v,di){v=onlyOn(v,di);if(NN&&NN[di]&&v){v=String(v).split(',').map(function(x){var t=x.trim(),b=t.replace(/\s+/g,'');return NN[di][b]&&t.indexOf('(')<0?t+'('+NN[di][b]+')':x}).join(',')}   /* 이름 옆 근무 시각 (주 표의 nameNote — 표를 다시 만들어도 남음) */
    return '<td class="wp-names">'+chunk3(v,dts[di]?supSet(dts[di]):null)+(window.yumEduHtml?window.yumEduHtml(CUR,g.label,di):'')+'</td>'}).join('')+'</tr>';
  });
  return html;
@@ -27209,7 +27211,7 @@ var WD='월화수목금토일';
 var TIME=/\d{1,2}:\d{2}\s*~\s*(\d{1,2}:\d{2})?/;
 
 /* ---------- 이름 정리: 「신입 강형준,문원희」 → 강형준,문원희 · 쉼표로 ---------- */
-function names(parts){var out=[];parts.forEach(function(t){String(t||'').replace(TIME,' ').replace(/신입/g,' ').split(/[,，、·\/\n]+/).forEach(function(x){x=x.replace(/\s+/g,'');if(x&&x!=='-'&&out.indexOf(x)<0)out.push(x)})});return out.join(',')}
+function names(parts){var out=[];parts.forEach(function(t){String(t||'').replace(TIME,' ').replace(/신입/g,' ').split(/[,，、·\/\n]+/).forEach(function(x0){cutNames(x0.trim()).forEach(function(x){if(x&&x!=='-'&&out.indexOf(x)<0)out.push(x)})})});return out.join(',')}
 
 /* ---------- 줄 이름 판단 ---------- */
 var MAJ=[['오전',/^오전$/],['중간',/^중간$/],['오후',/^오후$/],['4층',/^4층$/],['정상',/^정상(근무)?$/],['휴무자',/^휴무(자)?$/],['배합 오후',/^배합\s*오후$/],['배합 근무',/^배합\s*근무$/],['착즙 근무',/^착즙\s*근무$/],['1팀 지원',/^1\s*팀\s*지원$/]];
@@ -27232,12 +27234,28 @@ function finish(R,period,heads){/* period: {mo,d0,mo2,d1} · heads: [일 숫자 
  var n=0;Object.keys(R.g).forEach(function(k){R.g[k][1].forEach(function(v){if(v)n++})});if(!n)throw new Error('근무자 이름을 하나도 읽지 못했습니다');
  return R}
 
+/* 쉼표 없이 띄어 쓴 이름 나누기: 근무 명단 이름으로 먼저, 안 되면 띄어쓰기로 (「정 웅」처럼 한 글자씩 띄운 이름은 이어 붙임) */
+function cutNames(t){var z=t.replace(/\s+/g,'');if(!/\s/.test(t)&&z.length<5)return [z];var N={};try{(window.mxStaffNames?mxStaffNames():YSched._staff().map(function(p){return p.n})).forEach(function(n){N[K(n)]=1})}catch(e){}
+ var go=function(i){if(i>=z.length)return [];for(var l=4;l>=2;l--){var q=z.substr(i,l);if(q.length!==l||!N[q])continue;var j=i+l,b=/^\([^)]*\)/.exec(z.slice(j));if(b){q+=b[0];j+=b[0].length}var r=go(j);if(r)return [q].concat(r)}return null},R=go(0);if(R)return R;
+ var P=[],one='';t.split(/\s+/).forEach(function(q){if(q==='-'||!q)return;if(/^[가-힣]$/.test(q)){one+=q;return}if(one){P.push(one);one=''}P.push(q)});if(one)P.push(one);
+ return P.every(function(q){return /^[가-힣]{2,4}(\(.*\))?$/.test(q)})?P:[z]}
+/* 한 글자씩 쪼개진 PDF: 같은 줄에서 붙어 있는 글자는 한 낱말로, 조금 떨어진 글자는 띄어쓰기로 이음 */
+/* 표의 가로 칸 선 (y · 왼쪽 · 오른쪽) */
+function rulesOf(L,ol){var O=L.OPS,M=[1,0,0,1,0,0],st=[],R=[],mul=function(a,b){return [a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]]},P=function(x,y){return [M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]]},
+  seg=function(a,b){if(Math.abs(a[1]-b[1])<0.8&&Math.abs(a[0]-b[0])>12)R.push({y:(a[1]+b[1])/2,a:Math.min(a[0],b[0]),b:Math.max(a[0],b[0])})};
+ for(var i=0;i<ol.fnArray.length;i++){var f=ol.fnArray[i],g=ol.argsArray[i];if(f===O.save)st.push(M);else if(f===O.restore){if(st.length)M=st.pop()}else if(f===O.transform)M=mul(M,g);else if(f===O.paintFormXObjectBegin){st.push(M);if(g&&g[0])M=mul(M,g[0])}else if(f===O.paintFormXObjectEnd){if(st.length)M=st.pop()}
+  else if(f===O.constructPath){var ps=g[0],c=g[1],j=0,cur=null,beg=null;for(var k=0;k<ps.length;k++){var o=ps[k];if(o===O.rectangle){var x=c[j],y=c[j+1],w=c[j+2],h=c[j+3];j+=4;var p=P(x,y),q=P(x+w,y+h);if(Math.abs(p[1]-q[1])<2.5)seg([p[0],(p[1]+q[1])/2],[q[0],(p[1]+q[1])/2]);else{seg(p,[q[0],p[1]]);seg([p[0],q[1]],q)}}
+    else if(o===O.moveTo){cur=beg=P(c[j],c[j+1]);j+=2}else if(o===O.lineTo){var n=P(c[j],c[j+1]);j+=2;if(cur)seg(cur,n);cur=n}else if(o===O.curveTo){cur=P(c[j+4],c[j+5]);j+=6}else if(o===O.curveTo2||o===O.curveTo3){cur=P(c[j+2],c[j+3]);j+=4}else if(o===O.closePath){if(cur&&beg)seg(cur,beg);cur=beg}}}}
+ return R}
+function joinTx(it){var L=[],o=[];it.slice().sort(function(a,b){return b.y-a.y}).forEach(function(x){var g=L[L.length-1];if(g&&Math.abs(g.y-x.y)<1.5)g.p.push(x);else L.push({y:x.y,p:[x]})});
+ L.forEach(function(g){var c=null;g.p.sort(function(a,b){return a.x-b.x}).forEach(function(x){var gap=c?x.x-(c.x+c.w):99;if(c&&gap<c.f*0.7){c.s+=(gap>c.f*0.12?' ':'')+x.s;c.w=x.x+x.w-c.x}else{c={s:x.s,x:x.x,y:x.y,w:x.w,f:x.f};o.push(c)}})});
+ o.forEach(function(x){x.cx=x.x+x.w/2});return o}
 /* ---------- PDF: 글자 위치(x · y)로 칸을 나눔 ---------- */
-function readPdf(buf){return pdfjs().then(function(L){return L.getDocument({data:buf}).promise}).then(function(doc){return doc.getPage(1)}).then(function(pg){return pg.getTextContent()}).then(function(tc){
- var it=tc.items.filter(function(x){return x.str&&x.str.trim()}).map(function(x){return {s:x.str.trim(),x:x.transform[4],y:x.transform[5],w:x.width||0,cx:x.transform[4]+(x.width||0)/2}});
+function readPdf(buf){var LB,RU=[];return pdfjs().then(function(L){LB=L;return L.getDocument({data:buf}).promise}).then(function(doc){return doc.getPage(1)}).then(function(pg){return pg.getOperatorList().then(function(ol){try{RU=rulesOf(LB,ol)}catch(e){RU=[]}},function(){}).then(function(){return pg.getTextContent()})}).then(function(tc){
+ var it=tc.items.filter(function(x){return x.str&&x.str.trim()}).map(function(x){return {s:x.str.trim(),x:x.transform[4],y:x.transform[5],w:x.width||0,f:Math.hypot(x.transform[2]||0,x.transform[3]||0)||9,cx:0}});it=joinTx(it);
  var full=it.map(function(x){return x.s}).join(' '),pm=/기간\s*[:：]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(full),period=pm?{mo:+pm[1],d0:+pm[2]}:null;
  var H=it.filter(function(x){return /^\d{1,2}\s*\((월|화|수|목|금|토|일)\)$/.test(x.s)}).sort(function(a,b){return a.cx-b.cx});
- if(H.length<7)throw new Error('요일 머리글(7(월) … 13(일))을 찾지 못했습니다 — 글자가 들어 있는 PDF인지 확인해 주세요');
+ if(!it.length)throw new Error('그림으로만 된 PDF라 읽을 수 없습니다. 근무표를 워드에서 「PDF로 저장」하거나 인쇄 창에서 「PDF로 저장」한 파일을 올려 주세요');if(H.length<7)throw new Error('가공2팀 주간근무계획표가 아닙니다 (요일 머리글을 찾지 못함)');
  H=H.slice(0,7);var hy=H[0].y,cols=H.map(function(h){return h.cx}),left=cols[0]-(cols[1]-cols[0])/2;
  /* 쪽 아래 제목·쪽 번호(「… 계획표 (12월 7일 ~ …) · 수정안   1/2」)는 표가 아님 */ var cwP=cols[1]-cols[0];it=it.filter(function(x){return !(x.w>cwP*1.6||/계획표|^\d+\s*\/\s*\d+$/.test(x.s))});
  var heads=H.map(function(h){return +/^\d+/.exec(h.s)[0]});
@@ -27253,16 +27271,27 @@ function readPdf(buf){return pdfjs().then(function(L){return L.getDocument({data
  anc.sort(function(a,b){return b.y-a.y});
  if(!anc.length)throw new Error('줄 이름(오전 · 중간 · 오후 · 4층 · 정상 · 휴무자)을 찾지 못했습니다');
  var lim=anc.map(function(a,i){var up=i?(anc[i-1].y+a.y)/2:hy-2,dn=i<anc.length-1?(a.y+anc[i+1].y)/2:-1e9;return {k:a.k,up:up,dn:dn}});
+ /* 칸 선이 있으면 그 선으로 줄을 나눔 (휴무자가 바로 위 「정상」 칸으로 섞이던 것 — 글자 높이로 짐작하지 않음) */
+ var GR=cols.map(function(cx){var ys=RU.filter(function(r){return r.a<=cx+2&&r.b>=cx-2&&r.y<hy+1}).map(function(r){return r.y}).sort(function(a,b){return b-a}).filter(function(y,i,A){return !i||A[i-1]-y>2});if(ys.length<2)return null;
+  var B=anc.map(function(a){var mid=a.y+3,up=null,dn=null;ys.forEach(function(y){if(y>mid)up=y;else if(dn==null)dn=y});return up!=null&&dn!=null?{k:a.k,up:up,dn:dn}:null});
+  if(B.some(function(b){return !b}))return null;for(var i=1;i<B.length;i++)if(B[i].up>B[i-1].dn+2)return null;return B});
+ var grid=GR.every(Boolean);
  var cell={};it.forEach(function(x){if(x.y>=hy-2||x.cx<left)return;if(/^\d+\s*\/\s*\d+$/.test(x.s))return;
-  var r=lim.filter(function(l){return x.y<=l.up&&x.y>l.dn})[0];if(!r)return;var ci=0;cols.forEach(function(c,i){if(Math.abs(c-x.cx)<Math.abs(cols[ci]-x.cx))ci=i});
+  var ci=0;cols.forEach(function(c,i){if(Math.abs(c-x.cx)<Math.abs(cols[ci]-x.cx))ci=i});var r=(grid?GR[ci]:lim).filter(function(l){return grid?(x.y+3<=l.up&&x.y+3>l.dn):(x.y<=l.up&&x.y>l.dn)})[0];if(!r)return;
   if(Math.abs(cols[ci]-x.cx)>(cols[1]-cols[0])*0.75)return;(cell[r.k+'#'+ci]=cell[r.k+'#'+ci]||[]).push(x)});
+ /* 휴무자처럼 줄이 많은 칸: 가운데 높이가 줄 이름과 맞도록 정상 · 휴무자 · 그다음 줄 사이를 다시 나눔 */
+ var oi=-1;anc.forEach(function(a,i){if(a.k==='@휴무자')oi=i});if(!grid&&oi>0)for(var ci0=0;ci0<7;ci0++)(function(ci){var A=[anc[oi-1],anc[oi]].concat(anc[oi+1]?[anc[oi+1]]:[]),all=[];A.forEach(function(a){all=all.concat(cell[a.k+'#'+ci]||[])});if(all.length<2)return;
+  var ys=[];all.sort(function(a,b){return b.y-a.y}).forEach(function(x){if(!ys.length||ys[ys.length-1]-x.y>1.5)ys.push(x.y)});var n=ys.length,best=null,cost=function(f,t,a){return t>f?Math.abs((ys[f]+ys[t-1])/2-a.y):4};
+  for(var i=0;i<=n;i++)for(var j=i;j<=n;j++){if(A.length<3&&j<n)continue;var c=cost(0,i,A[0])+cost(i,j,A[1])+(A[2]?cost(j,n,A[2]):0);if(!best||c<best.c-0.01)best={c:c,i:i,j:j}}
+  A.forEach(function(a){cell[a.k+'#'+ci]=[]});all.forEach(function(x){var q=0;ys.forEach(function(y,k){if(Math.abs(y-x.y)<=1.5)q=k});cell[A[q<best.i?0:q<best.j?1:2].k+'#'+ci].push(x)})})(ci0);
  var R=blank();Object.keys(cell).forEach(function(kk){var k=kk.split('#')[0],ci=+kk.split('#')[1],L=cell[kk].sort(function(a,b){return b.y-a.y||a.x-b.x});
-  var tm=(L.filter(function(x){return TIME.test(x.s)})[0]||{}).s||'',nm=names(L.filter(function(x){return !TIME.test(x.s)||x.s.replace(TIME,'').trim()}).map(function(x){return x.s}));
+  var tm=(L.filter(function(x){return TIME.test(x.s)})[0]||{}).s||'',nm=names([L.map(function(x){return x.s.replace(TIME,' ').trim()}).filter(Boolean).join(' ')]);
   if(k.charAt(0)==='@'){var lb=k.slice(1);R.single[lb]=R.single[lb]||['','','','','','',''];R.single[lb][ci]=lb==='휴무자'?nm:L.map(function(x){return x.s}).join(' ').replace(/\s+/g,' ').trim();return}
   if(!R.g[k])return;var mt=TIME.exec(tm);R.g[k][0][ci]=mt?mt[0].replace(/\s+/g,''):'';R.g[k][1][ci]=nm});
  /* 이름이 없는 칸의 시간은 「-」 */
  Object.keys(R.g).forEach(function(k){for(var i=0;i<7;i++)if(!R.g[k][1][i]){R.g[k][1][i]='';if(!R.g[k][0][i])R.g[k][0][i]='-'}});
- return finish(R,period,heads)})}
+ R.nogrid=!grid;return finish(R,period,heads)})}
+
 
 /* ---------- 워드(docx): 표 칸을 그대로 읽음 ---------- */
 function readDocx(buf){return jszip().then(function(Z){return Z.loadAsync(buf)}).then(function(z){var f=z.file('word/document.xml');if(!f)throw new Error('워드 파일 안에서 본문을 찾지 못했습니다');return f.async('string')}).then(function(xml){
@@ -27334,7 +27363,7 @@ function preview(w,fname){LAST={w:w,f:fname};var ex=(DB.data.weeklyPlans||{})[w.
  var sx=[['휴무자',w.off]].concat(Object.keys(w.single).filter(function(k){return k!=='휴무자'}).map(function(k){return [k,w.single[k]]})).map(function(r){return '<tr><th>'+esc(r[0])+'</th>'+r[1].map(function(v){return '<td>'+esc(v||'')+'</td>'}).join('')+'</tr>'}).join('');
  U.modal('근무표 파일 확인 — '+w.range,
   '<style>.wpu-t{width:100%;border-collapse:collapse;font-size:12.5px}.wpu-t th,.wpu-t td{border:1px solid #E2E8F0;padding:4px 5px;text-align:center;vertical-align:top}.wpu-t th{background:#F8FAFC;white-space:nowrap}.wpu-t small{color:#64748B}</style>'+
-  '<p style="font-size:13px;margin:0 0 8px">파일 <b>'+esc(fname)+'</b>에서 읽은 내용입니다. 맞으면 「주간근무계획표에 넣기」를 누르세요.'+(ex?'<br><b style="color:#B45309">이 주('+esc(w.range)+') 주간근무계획표가 이미 있어 이 내용으로 바뀝니다.</b>':'')+'</p>'+
+  '<p style="font-size:13px;margin:0 0 8px">파일 <b>'+esc(fname)+'</b>에서 읽은 내용입니다. 맞으면 「주간근무계획표에 넣기」를 누르세요.'+(w.nogrid?'<br><b style="color:#B42318">표 선을 찾지 못했습니다 — 정상 칸과 휴무자 칸을 꼭 확인하세요.</b>':'')+(ex?'<br><b style="color:#B45309">이 주('+esc(w.range)+') 주간근무계획표가 이미 있어 이 내용으로 바뀝니다.</b>':'')+'</p>'+
   '<div style="overflow-x:auto"><table class="wpu-t">'+th+tr+sx+'</table></div>'+
   '<p style="font-size:12px;color:#64748B;margin:8px 0 0">넣으면: 주간근무계획표 게시 · 그 주 근무 기록과 휴무 개수 · 휴일체크표 다시 계산 · 생산작업일보 근무현황 이름이 이 표대로 들어갑니다.</p>',
   {size:'lg',foot:'<button class="btn btn-o btn-sm" onclick="U.closeModal()">취소</button><button class="btn btn-p btn-sm" onclick="yumWpUpload.ok()">주간근무계획표에 넣기</button>'})}
@@ -27588,6 +27617,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-188',tag:'fix',t:'근무표: 휴무자가 정상 칸에 섞이던 것 수정',by:'함진식',ds:'근무표 PDF를 읽을 때 표의 칸 선으로 줄을 나눠 휴무자가 정상 칸으로 들어가지 않습니다. 부문포털 주간근무계획표도 휴무자를 근무 칸에 표시하지 않습니다.'},
  {d:'12.24',v:'v.15-187',tag:'ap',t:'결재함: 팀장 이상은 같은 목록 · 같은 숫자',by:'함진식',ds:'팀장 · 부문장 · 최고관리자가 모든 팀 일지를 똑같이 봅니다. 결재 · 반려 · 인쇄는 권한이 있는 팀 일지에만 할 수 있습니다. 배합팀 업무포털 「근무」에서 근무표 PDF를 올릴 수 있습니다.'},
  {d:'12.24',v:'v.15-186',tag:'fix',t:'서버가 불안정할 때 옛 자료가 최신 자료를 덮던 문제 수정',by:'함진식',ds:'서버에서 최신 자료를 받지 못하면 저장을 미루고, 받은 뒤 합쳐서 저장합니다. 스크롤이 되돌아가던 것과 배합팀 업무포털 근무표에서 휴무자가 정상 칸에 섞이던 것도 고쳤습니다.'},
  {d:'12.24',v:'v.15-185',tag:'mix',t:'배합팀 업무포털: 품목 옆 배치 수 · 이번 주 생산계획 바로 보기 · 휴무자 근무 칸 정리',by:'함진식',ds:'호기 카드의 「오늘 계획」 줄을 없애고 품목 뒤에 배치 수만 표시합니다. 생산계획표를 열면 이번 주 계획이 바로 나오고, 근무표에서 휴무자는 근무 칸에 나오지 않습니다.'},
