@@ -12552,6 +12552,7 @@ var SEC={
  kpi:    {en:'KPI · PERFORMANCE', ic:'◎', a:'#4338CA', d:'#1E1B4B', s:'#EDEDFB', rgb:'67,56,202'},
  mh:     {en:'LABOR ANALYTICS', ic:'⏱', a:'#7C3AED', d:'#2E1065', s:'#F2ECFE', rgb:'124,58,237'},
  data:   {en:'RESOURCES',            ic:'📋', a:'#4D7C0F', d:'#1E3305', s:'#EFF6E4', rgb:'77,124,15'},
+ workrpt:{en:'WORK REPORT',          ic:'📝', a:'#0F766E', d:'#0B3B37', s:'#E6F4F2', rgb:'15,118,110'},
  talk:   {en:'TEAM TALK',            ic:'💬', a:'#0891B2', d:'#083344', s:'#E4F6FA', rgb:'8,145,178'},
  ai:     {en:'AI ASSISTANT',         ic:'✦', a:'#C026D3', d:'#4A044E', s:'#FBEAFC', rgb:'192,38,211'},
  journal:{en:'JOURNALS · APPROVAL', ic:'✎', a:'#A16207', d:'#422006', s:'#FBF4E1', rgb:'161,98,7'},
@@ -17983,7 +17984,7 @@ function landing(){
  var menu=document.querySelector('#lnav .menu');if(!menu)return;
  if(!LM){var keep=document.createElement('div');keep.id='lnav-keep';keep.style.display='none';[].slice.call(menu.querySelectorAll('a[id]')).forEach(function(a){keep.appendChild(a)});menu.parentNode.appendChild(keep);LM=1}
  var sup=isSuper(),kc=!!(window.yumKPICan&&yumKPICan()),my=!!(window.yumMixYieldAllowed&&yumMixYieldAllowed()),mc=!!(window.yumMixCrewOwn&&yumMixCrewOwn()),sig=sup+'/'+kc+'/'+my+'/'+mc,A=function(r,t){return '<a href="#'+r.slice(2)+'" onclick="lnavGo(\''+r+'\');return false" style="font-weight:700;color:#ffffff">'+t+'</a>'};
- var h=A('#/journals','일지')+A('#/ap2','결재함')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):(window.yumWpMgr&&yumWpMgr()?A('#/weekplan','근무'):''))+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'')+(mc?'<a href="#/mixcrew" onclick="lnavGo(\'#/mixcrew\');return false" class="lnav-my" style="font-weight:800;color:#FDE68A">적정 인원</a>':'');
+ var h=A('#/journals','일지')+A('#/workreport','업무보고')+A('#/ap2','결재함')+A('#/prodmap','생산 현황')+A('#/juice','대시보드')+A('#/oee','OEE')+(kc?A('#/mh?t=%EB%B6%80%EB%AC%B8','인시 · 노무비'):'')+(sup?A('#/reports','자료'):'')+(sup?A('#/weekplan','근무')+A('#/admin','시스템'):(window.yumWpMgr&&yumWpMgr()?A('#/weekplan','근무'):''))+(my?'<a href="#/mixyield" onclick="lnavGo(\'#/mixyield\');return false" class="lnav-my" title="부문장 · 최고관리자 전용" style="font-weight:800;color:#FDE68A">혼합수율</a>':'')+(mc?'<a href="#/mixcrew" onclick="lnavGo(\'#/mixcrew\');return false" class="lnav-my" style="font-weight:800;color:#FDE68A">적정 인원</a>':'');
  if(menu.getAttribute('data-sig')!==sig){menu.innerHTML=h;menu.setAttribute('data-sig',sig)}
  /* 영역 카드 */
  var g=document.querySelector('#areas .ha-g');
@@ -27549,6 +27550,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-174',tag:'doc',t:'업무보고 메뉴',by:'함진식',ds:'1팀 · 2팀 보고일지를 양옆에 놓고 같이 작성하고, 다 쓴 보고는 날짜별로 아래에 쌓임 (제목을 누르면 자세히)'},
  {d:'12.24',v:'v.15-173',tag:'doc',t:'멸균팀 포털에서 올린 일지도 집계에 포함',by:'함진식',ds:'멸균팀 포털에서 [결재하기]로 올린 HACCP · Aseptic · CIP · 근무일보 · 점검표 · 업무일지를 대시보드 · 인시 · 근무 집계표 · 보고서에서 직접 쓴 일지와 똑같이 셈 (시험 문서 제외)'},
  {d:'12.24',v:'v.15-172',tag:'ppl',t:'인시 · 근태 · 노무비에서 퇴사자 이름 뺌',by:'함진식',ds:'가공2팀 김민성 · 이연우 — 12월부터 근무 집계표 · 막대그래프 · 사람별 근태에서 안 보임 (11월까지 기록과 투입 인시 합계는 그대로)'},
  {d:'12.23',v:'v.15-171',tag:'ap',t:'결재에 올라간 일지는 휴지통으로 못 감 · 휴지통에서 바로 결재 올리기',by:'함진식',ds:'결재에 올라간 일지는 반려하기 전에는 삭제 안 됨 · 같은 일지 자동 합치기는 내용과 서명자가 그대로 겹치는 사본만 · 휴지통에 삭제 사유 표시와 「결재 올리기」 단추(관리자)'},
@@ -28973,6 +28975,165 @@ window.yumDeptFix=function(){return run(true)};
  if(Math.abs((parseFloat(el.style.maxHeight)||0)-h)>1){var st=el.scrollTop,sl=el.scrollLeft;el.style.maxHeight=h+'px';el.scrollTop=st;el.scrollLeft=sl}
  }catch(e){}busy=false}
 window.addEventListener('resize',fit);setInterval(fit,700);document.addEventListener('DOMContentLoaded',fit)})();
+</script>
+<script id="yum-workrpt">
+/* ============ 2026-12-24 업무보고 (#/workreport) ============
+   · 1팀 · 2팀 보고일지를 양옆에 놓고 같이 작성 (자유 기재) · 다 쓴 보고는 날짜별로 아래에 쌓임 → 제목을 누르면 자세히
+   · 저장: DB.data['workRpt_YYYYMM'][날짜][칸]={v,at,by} (달마다 새 키 · 칸마다 따로 저장해 동시에 적어도 지워지지 않음)
+   · 실시간 신호에는 내용을 싣지 않음: 「바뀜」 · 「작성 중」 신호만 보내고, 내용은 로그인한 공용 자료에서 받음 */
+(function(){'use strict';if(window.__YUM_WORKRPT__)return;window.__YUM_WORKRPT__=1;
+var R='#/workreport',PK='workRpt_',WD='일월화수목금토';
+var T=[{id:'t1',n:'1팀',f:[['c','']]},{id:'t2',n:'2팀',f:[['mix','배합팀'],['juice','착즙팀']]}];
+function E(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function me(){try{return Auth.user()}catch(e){return null}}
+function un(id){try{var u=(DB.data.users||[]).filter(function(x){return x&&x.id===id})[0];return u&&u.name||''}catch(e){return ''}}
+function today(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10)}
+function okD(d){return /^\d{4}-\d\d-\d\d$/.test(d||'')&&!isNaN(Date.parse(d))}
+function addD(s,k){var d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+k);return d.toISOString().slice(0,10)}
+function ko(d){return (+d.slice(5,7))+'월 '+(+d.slice(8))+'일 ('+WD[new Date(d+'T00:00:00Z').getUTCDay()]+')'}
+function hm(t){var d=new Date(t+9*3600e3).toISOString();return (d.slice(0,10)===today()?'':(+d.slice(5,7))+'/'+(+d.slice(8,10))+' ')+d.slice(11,16)}
+function mk(d){return PK+d.slice(0,4)+d.slice(5,7)}
+function day(d){return ((DB.data||{})[mk(d)]||{})[d]||{}}
+function val(d,k){var c=day(d)[k];return c&&c.v!=null?c.v:''}
+function on(){return (location.hash||'').split('?')[0]===R}
+function q(){var o={};((location.hash||'').split('?')[1]||'').split('&').forEach(function(x){var a=x.split('=');if(a[0])o[a[0]]=decodeURIComponent(a[1]||'')});return o}
+function go(h){location.hash=h}
+
+/* ---------- 같은 칸을 둘이 고쳤을 때: 바뀐 부분끼리 합침 ---------- */
+function span(a,b){var p=0,m=Math.min(a.length,b.length);while(p<m&&a[p]===b[p])p++;var s=0;while(s<m-p&&a[a.length-1-s]===b[b.length-1-s])s++;return {p:p,e:a.length-s,t:b.slice(p,b.length-s)}}
+function mix3(o,x,y){if(x===y||y===o)return x;if(x===o)return y;var a=span(o,x),b=span(o,y);
+ if(a.e<b.p||(a.e===b.p&&a.p<b.p))return o.slice(0,a.p)+a.t+o.slice(a.e,b.p)+b.t+o.slice(b.e);
+ if(b.e<a.p||(b.e===a.p&&b.p<a.p))return o.slice(0,b.p)+b.t+o.slice(b.e,a.p)+a.t+o.slice(a.e);
+ /* 같은 자리를 함께 고침 → 둘 다 남김 */
+ var p=Math.min(a.p,b.p),e=Math.max(a.e,b.e),A=o.slice(p,a.p)+a.t+o.slice(a.e,e),B=o.slice(p,b.p)+b.t+o.slice(b.e,e);
+ return o.slice(0,p)+B+(A&&B&&!/\n$/.test(B)&&!/^\n/.test(A)?'\n':'')+A+o.slice(e)}
+function isTxt(k){return !/\.(w|done)$/.test(k)}
+
+/* ---------- 서버와 합치기 ---------- */
+var SV={},OURS=new WeakSet();   /* SV: 서버에 있는 것으로 확인된 칸 값 */
+function sk(m,d,k){return m+'|'+d+'|'+k}
+function mergeMonth(m,a,b){var raw=!OURS.has(a),M={};a=a||{};b=b||{};
+ Object.keys(Object.assign({},a,b)).forEach(function(d){var x=a[d]||{},y=b[d]||{},o=M[d]={};
+  Object.keys(Object.assign({},x,y)).forEach(function(k){var r=x[k],l=y[k],id=sk(m,d,k),base=SV[id];
+   if(!r||!l)o[k]=r||l;
+   else if(String(r.v)===String(l.v))o[k]=(r.at||0)>=(l.at||0)?r:l;
+   else if(base!==undefined&&String(l.v)===String(base))o[k]=(r.at||0)>=(l.at||0)?r:l;   /* 늦게 도착한 옛 값은 쓰지 않음 */
+   else if(base!==undefined&&String(r.v)===String(base))o[k]=l;
+   else if(base!==undefined&&isTxt(k))o[k]={v:mix3(String(base),String(l.v),String(r.v)),at:Math.max(r.at||0,l.at||0)+1,by:l.by};
+   else o[k]=(r.at||0)>=(l.at||0)?r:l;
+   if(raw)SV[id]=r?r.v:''})});
+ OURS.add(M);return M}
+function months(o){return Object.keys(o||{}).filter(function(k){return k.indexOf(PK)===0})}
+(function hook(){var S=window.SupaSync;if(!S||!S.mergeState)return setTimeout(hook,800);if(S.__wrpt)return;S.__wrpt=1;
+ var _m=S.mergeState;S.mergeState=function(remote,local){var out=_m.apply(this,arguments);
+  try{if(remote&&local&&out&&typeof out==='object'){var ks={};months(remote).concat(months(local)).forEach(function(k){ks[k]=1});
+   Object.keys(ks).forEach(function(k){var mine=DB.data&&local[k]===DB.data[k],M=mergeMonth(k,remote[k],local[k]);out[k]=M;if(mine&&DB.data)DB.data[k]=M});soon()}}catch(e){console.warn('[업무보고]',e)}
+  return out};
+ var _a=S.adopt;S.adopt=function(){var r=_a.apply(this,arguments);soon();return r}})();
+/* 저장이 서버에 들어간 것을 확인하면 기준값으로 삼고 다른 기기에 「바뀜」 신호 */
+function cut(s,i){var d=0,q=false;for(var j=i;j<s.length;j++){var c=s[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')d++;else if(c==='}'&&--d===0)return s.slice(i,j+1)}return ''}
+var _f=window.fetch;window.fetch=function(u,init){var got=null;
+ try{var url=typeof u==='string'?u:(u&&u.url)||'',b=init&&init.body;if(/\/rest\/v1\/app_state/.test(url)&&/^(PATCH|POST)$/i.test(init&&init.method||'')&&typeof b==='string'&&b.indexOf('"'+PK)>=0){got={};
+  var re=/"(workRpt_\d{6})":\{/g,m;while((m=re.exec(b))){var t=cut(b,m.index+m[0].length-1);if(t){try{got[m[1]]=JSON.parse(t)}catch(e){}re.lastIndex=m.index+m[0].length-1+t.length}}}}catch(e){got=null}
+ var p=_f.apply(this,arguments);
+ if(got)p.then(function(r){if(!r||!r.ok)return;return r.clone().text().then(function(t){if(String(t).trim()==='[]')return;PV++;var ch=false;
+   Object.keys(got).forEach(function(m){Object.keys(got[m]).forEach(function(d){Object.keys(got[m][d]).forEach(function(k){var id=sk(m,d,k),v=got[m][d][k].v;if(SV[id]!==v){SV[id]=v;ch=true}})})});
+   if(ch){send('saved',{});soon()}})}).catch(function(){});
+ return p};
+
+/* ---------- 실시간 신호 ---------- */
+var CH=null,ready=false,TY={};
+function chan(){if(CH)return CH;try{var S=window.SupaSync;if(!S||!S.on()||!me())return null;var c=S.c();if(!c||!c.channel)return null;
+ CH=c.channel('yum-work-report',{config:{broadcast:{self:false}}});
+ CH.on('broadcast',{event:'saved'},function(){if(on())pullSoon(100)});
+ CH.on('broadcast',{event:'typing'},function(m){var x=m&&m.payload;if(!x||typeof x.k!=='string'||!un(x.u))return;TY[x.d+'|'+x.k]={u:x.u,t:Date.now()};if(on())typing()});
+ CH.subscribe(function(s){ready=s==='SUBSCRIBED'})}catch(e){CH=null}return CH}
+function send(ev,p){try{var c=chan();if(c&&ready)c.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+/* 업무보고 자료만 바로 받기 (공용 자료 전체는 받지 않음 · 바뀐 때만) */
+var PT=null,PB=false,PA=false,PV=0,SEEN={},lastP=0;
+function pullSoon(ms){clearTimeout(PT);PT=setTimeout(pullMine,ms)}
+async function pullMine(){if(PB){PA=true;return}var S=window.SupaSync;if(!S||!S.on()||!me()||!on())return;PB=true;lastP=Date.now();try{var Q=q(),m=mk(okD(Q.d)?Q.d:okD(Q.e)?Q.e:today()),v=PV;
+ var a=await S.c().from('app_state').select('updated_at').eq('id',1).maybeSingle();if(a.error||!a.data||SEEN[m]===a.data.updated_at)return;
+ var r=await S.c().from('app_state').select('updated_at,m:data->'+m).eq('id',1).maybeSingle();if(r.error||!r.data)return;
+ if(PV!==v){PA=true;return}   /* 받는 사이 내 저장이 들어감 → 다시 받음 */
+ SEEN[m]=r.data.updated_at;if(r.data.m){DB.data[m]=mergeMonth(m,r.data.m,DB.data[m]);sync();if(owe(m))later(700)}
+ }catch(e){}finally{PB=false;if(PA){PA=false;pullSoon(300)}}}
+/* 합친 결과가 서버와 다르면 올림 */
+function owe(m){var M=DB.data[m]||{};return Object.keys(M).some(function(d){return Object.keys(M[d]).some(function(k){return SV[sk(m,d,k)]!==M[d][k].v})})}
+function later(ms){DB.save();var S=window.SupaSync;try{if(S&&S.on()){clearTimeout(S.pushT);S.pushT=setTimeout(function(){S.push(DB.data)},ms)}}catch(e){}}
+setInterval(function(){if(!on()||document.hidden||!me())return;chan();typing();if(Date.now()-lastP>(ready?20000:6000))pullMine()},2000);
+function typing(){[].forEach.call(document.querySelectorAll('#wr-root [data-ty]'),function(s){var x=TY[s.dataset.ty],t=x&&Date.now()-x.t<6000?un(x.u)+' 작성 중':'';if(s.textContent!==t)s.textContent=t})}
+
+/* ---------- 입력 · 저장 ---------- */
+var CD=today(),DOMB={},ct=null,first=0,lastTy=0;
+function put(d,k,v){var u=me();if(!u)return;var m=mk(d),M=DB.data[m]=DB.data[m]||{},D=M[d]=M[d]||{};if(D[k]?D[k].v===v:!v)return false;D[k]={v:v,at:Math.max(Date.now(),(D[k]&&D[k].at||0)+1),by:u.id};return true}
+function boxes(){return [].slice.call(document.querySelectorAll('#wr-root [data-k]'))}
+function commit(){clearTimeout(ct);first=0;var ch=false;boxes().forEach(function(e){var k=e.dataset.k,d=e.dataset.d,b=DOMB[d+'|'+k];if(b===undefined||e.value===b)return;
+  var cur=val(d,k),v=isTxt(k)?mix3(b,e.value,cur):e.value;if(put(d,k,v))ch=true;DOMB[d+'|'+k]=e.value;if(v!==e.value)setBox(e,v)});
+ if(ch){later(700);foot()}}
+function setBox(e,v){var f=document.activeElement===e,s,n,o=e.value;if(f){s=e.selectionStart;n=e.selectionEnd}e.value=v;DOMB[e.dataset.d+'|'+e.dataset.k]=v;
+ if(f&&s!=null){var c=span(o,v),dl=v.length-o.length,mv=function(x){return x<=c.p?x:x>=c.e?x+dl:c.p+c.t.length};try{e.setSelectionRange(mv(s),mv(n))}catch(x){}}fit(e)}
+function fit(e){if(e.tagName!=='TEXTAREA')return;var y=window.scrollY;e.style.height='auto';e.style.height=Math.max(e.scrollHeight+2,+e.dataset.mh||0)+'px';if(window.scrollY!==y)window.scrollTo(0,y)}
+/* 받은 내용을 화면에: 적고 있는 글 · 커서 · 스크롤은 그대로 두고 바뀐 칸만 */
+function sync(){var root=document.getElementById('wr-root');if(!root||!on())return;
+ boxes().forEach(function(e){var k=e.dataset.k,d=e.dataset.d,b=DOMB[d+'|'+k],v=val(d,k);if(b===undefined||v===b)return;if(e.__comp)return;
+  if(e.value===b)setBox(e,v);else{var n=isTxt(k)?mix3(b,e.value,v):e.value;setBox(e,n);DOMB[d+'|'+k]=v}});
+ foot();var L=document.getElementById('wr-list');if(L){var h=list();if(L.__h!==h){L.__h=h;L.innerHTML=h}}
+ var V=document.getElementById('wr-view');if(V){var w=read(V.dataset.d);if(V.__h!==w){V.__h=w;V.innerHTML=w}}}
+var ST=null;function soon(){clearTimeout(ST);ST=setTimeout(function(){try{sync()}catch(e){console.warn(e)}},30)}
+function lastOf(d,t){var D=day(d),x=null;Object.keys(D).forEach(function(k){if(k.indexOf(t+'.')===0&&(!x||D[k].at>x.at))x=D[k]});return x}
+function foot(){T.forEach(function(t){var c=document.querySelector('#wr-root .wr-c[data-t="'+t.id+'"]');if(!c)return;var d=c.dataset.d,dn=!!val(d,t.id+'.done'),l=lastOf(d,t.id);
+  c.classList.toggle('done',dn);[].forEach.call(c.querySelectorAll('[data-k]'),function(e){e.readOnly=dn});
+  var s=c.querySelector('.wr-s'),b=c.querySelector('.wr-b'),f=c.querySelector('.wr-l');s.textContent=dn?'작성 완료':has(d,t)?'작성 중':'작성 전';s.className='wr-s '+(dn?'ok':has(d,t)?'ing':'');b.textContent=dn?'다시 수정':'작성 완료';b.className='btn btn-sm wr-b '+(dn?'btn-o':'btn-p');
+  f.textContent=l?'마지막 수정 '+(un(l.by)||'')+' '+hm(l.at):''})}
+document.addEventListener('input',function(ev){var e=ev.target;if(!e||!e.dataset||!e.dataset.k||!e.closest('#wr-root'))return;fit(e);var n=Date.now();if(!first)first=n;clearTimeout(ct);ct=setTimeout(function(){if(!e.__comp)commit();else ct=setTimeout(commit,1500)},n-first>5000?0:1200);
+ if(n-lastTy>2500){lastTy=n;var u=me();send('typing',{u:u&&u.id,d:e.dataset.d,k:e.dataset.k})}});
+document.addEventListener('compositionstart',function(ev){if(ev.target&&ev.target.dataset&&ev.target.dataset.k)ev.target.__comp=1});
+document.addEventListener('compositionend',function(ev){if(ev.target&&ev.target.dataset&&ev.target.dataset.k){ev.target.__comp=0;soon()}});
+document.addEventListener('focusout',function(ev){var e=ev.target;if(e&&e.dataset&&e.dataset.k&&e.closest('#wr-root')){e.__comp=0;commit()}});
+window.addEventListener('hashchange',commit,true);window.addEventListener('pagehide',commit);document.addEventListener('visibilitychange',function(){if(document.hidden)commit()});
+
+/* ---------- 화면 ---------- */
+function has(d,t){return t.f.some(function(f){return String(val(d,t.id+'.'+f[0])).trim()})}
+function days(){var o=[],n=today();months(DB.data).forEach(function(m){Object.keys(DB.data[m]||{}).forEach(function(d){if(!okD(d))return;var any=T.some(function(t){return has(d,t)}),all=T.every(function(t){return val(d,t.id+'.done')});if(any&&(d<n||all))o.push(d)})});return o.sort().reverse()}
+var MORE=30;
+function list(){var L=days(),y='';if(!L.length)return '<div class="wr-e">쌓인 업무보고가 없습니다.</div>';
+ return L.slice(0,MORE).map(function(d){var h='';if(d.slice(0,7)!==y){y=d.slice(0,7);h='<div class="wr-m">'+y.slice(0,4)+'년 '+(+y.slice(5))+'월</div>'}
+  return h+'<a class="wr-r" href="'+R+'?d='+d+'"><b>'+ko(d)+' 업무보고</b><span>'+T.map(function(t){var w=String(val(d,t.id+'.w')).trim(),dn=val(d,t.id+'.done');return '<i class="'+(dn?'ok':'')+'">'+t.n+(w?' '+E(w):'')+(dn?'':has(d,t)?' · 작성 중':' · 미작성')+'</i>'}).join('')+'</span></a>'}).join('')+(L.length>MORE?'<button class="btn btn-o btn-sm wr-mo" onclick="yumWorkRpt.more()">더 보기</button>':'')}
+function card(d,t){var B=function(k,l,h){var K=t.id+'.'+k;return '<label class="wr-f">'+(l?'<span class="wr-fl">'+l+'<em data-ty="'+d+'|'+K+'"></em></span>':'')+'<textarea aria-label="'+(l||'내용 및 특이사항')+'"  data-k="'+K+'" data-d="'+d+'" data-mh="'+h+'" spellcheck="false"></textarea></label>'};
+ return '<section class="wr-c '+t.id+'" data-t="'+t.id+'" data-d="'+d+'"><header><h2>'+t.n+' 보고일지</h2><span class="wr-s"></span><button class="btn btn-sm wr-b" onclick="yumWorkRpt.done(\''+t.id+'\',\''+d+'\')"></button></header>'+
+  '<div class="wr-t"><label><span>작성자</span><input type="text" data-k="'+t.id+'.w" data-d="'+d+'" autocomplete="off"></label><label><span>날짜</span><input type="date" value="'+d+'" onchange="yumWorkRpt.date(this.value)"></label></div>'+
+  '<div class="wr-h">내용 및 특이사항'+(t.f.length>1?'':'<em data-ty="'+d+'|'+t.id+'.c"></em>')+'</div><div class="wr-bd">'+t.f.map(function(f){return B(f[0],f[1],t.f.length>1?190:430)}).join('')+'</div><div class="wr-l"></div></section>'}
+function read(d){return T.map(function(t){var dn=val(d,t.id+'.done');return '<section class="wr-c '+t.id+'"><header><h2>'+t.n+' 보고일지</h2><span class="wr-s '+(dn?'ok':has(d,t)?'ing':'')+'">'+(dn?'작성 완료':has(d,t)?'작성 중':'미작성')+'</span></header><div class="wr-t"><div><span>작성자</span><p>'+(E(val(d,t.id+'.w'))||'-')+'</p></div><div><span>날짜</span><p>'+d+'</p></div></div><div class="wr-h">내용 및 특이사항</div><div class="wr-bd">'+
+  t.f.map(function(f){return '<div class="wr-f">'+(f[1]?'<span class="wr-fl">'+f[1]+'</span>':'')+'<div class="wr-tx">'+(E(val(d,t.id+'.'+f[0]))||'<i>내용 없음</i>')+'</div></div>'}).join('')+'</div></section>'}).join('')}
+function view(){var Q=q();
+ if(okD(Q.d))return '<div id="wr-root" class="wr"><div class="wr-hd"><h1>'+Q.d.slice(0,4)+'년 '+ko(Q.d)+' 업무보고</h1><div><button class="btn btn-o btn-sm" onclick="yumWorkRpt.go(\'\')">목록으로</button><button class="btn btn-p btn-sm" onclick="yumWorkRpt.go(\'?e='+Q.d+'\')">고치기</button></div></div><div class="wr-g" id="wr-view" data-d="'+Q.d+'"></div></div>';
+ var d=okD(Q.e)?Q.e:today();CD=d;
+ return '<div id="wr-root" class="wr"><div class="wr-hd"><h1>업무보고</h1><div class="wr-dn"><button class="btn btn-o btn-sm" aria-label="전날" onclick="yumWorkRpt.date(\''+addD(d,-1)+'\')">‹</button><b>'+ko(d)+'</b><button class="btn btn-o btn-sm" aria-label="다음 날" onclick="yumWorkRpt.date(\''+addD(d,1)+'\')">›</button>'+(d!==today()?'<button class="btn btn-o btn-sm" onclick="yumWorkRpt.go(\'\')">오늘</button>':'')+'</div></div>'+
+  '<div class="wr-g">'+T.map(function(t){return card(d,t)}).join('')+'</div><h2 class="wr-lh">지난 업무보고</h2><div id="wr-list" class="wr-ls"></div></div>'}
+function mount(M){M.innerHTML=view();var r=document.getElementById('wr-root');r.dataset.h=location.hash;boxes().forEach(function(e){var v=val(e.dataset.d,e.dataset.k);DOMB[e.dataset.d+'|'+e.dataset.k]=v;e.value=v;fit(e)});sync();chan();pullSoon(50)}
+window.yumWorkRpt={go:function(x){go(R+x)},date:function(d){if(okD(d))go(R+(d===today()?'':'?e='+d))},more:function(){MORE+=60;sync()},
+ done:function(t,d){commit();var o=T.filter(function(x){return x.id===t})[0],dn=!!val(d,t+'.done');if(!dn){if(!String(val(d,t+'.w')).trim())return U.toast('작성자를 적어 주세요.','bad');if(!has(d,o))return U.toast('내용을 적어 주세요.','bad')}
+  put(d,t+'.done',dn?'':'1');later(200);sync();U.toast(dn?'다시 고칠 수 있습니다.':o.n+' 보고일지를 작성 완료했습니다.','ok')},
+ _mix3:mix3,_sv:SV,pull:pullMine};
+var _r=App.render;App.render=function(){if(!on()||!me())return _r.apply(this,arguments);
+ var x=document.getElementById('wr-root');if(x&&x.dataset.h===location.hash){try{App.refreshChrome&&App.refreshChrome()}catch(e){}sync();return}
+ var r=_r.apply(this,arguments),M=document.getElementById('main');if(M&&me()){try{mount(M)}catch(e){M.innerHTML='<pre>'+E(e.stack||e)+'</pre>'}}return r};
+var _n=App.navItems;App.navItems=function(){var a=_n.apply(this,arguments);try{if(!me())return a;var tab={id:'workrpt',t:'업무보고',i:'📝',items:[{k:R,t:'업무보고',i:'📝'}]},act=(this.baseRoute||'').split('?')[0]===R;
+ a.forEach(function(n){if(n&&n.tabs&&!n.tabs.some(function(t){return t.id==='workrpt'})){var i=-1;n.tabs.forEach(function(t,k){if(t.id==='journal')i=k});n.tabs.splice(i+1,0,tab)}if(n&&n.tabs&&act)n.cur='workrpt'});
+ if(act){var g=-1;a.forEach(function(n,k){if(n&&n.g)g=k});a=a.slice(0,g).concat([{g:'업무보고'}],tab.items)}}catch(e){}return a};
+var st=document.createElement('style');st.textContent=
+'.wr{display:flex;flex-direction:column;gap:16px;color:#0F172A}.wr-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.wr-hd h1{margin:0;font-size:24px}.wr-hd>div{display:flex;gap:8px;align-items:center}.wr-dn b{font-size:16px;min-width:118px;text-align:center}'+
+'.wr-g{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}.wr-c{--c:#1E3A5F;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid #D5DCE6;border-top:4px solid var(--c);border-radius:12px;padding:16px}.wr-c.t2{--c:#0F766E}'+
+'.wr-c header{display:flex;align-items:center;gap:10px;margin-bottom:12px}.wr-c h2{margin:0;font-size:19px;color:var(--c)}.wr-s{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;background:#EEF2F7;color:#475569;white-space:nowrap}.wr-s.ing{background:#FEF3C7;color:#92400E}.wr-s.ok{background:#DCFCE7;color:#166534}.wr-b{margin-left:auto}'+
+'.wr-t{display:grid;grid-template-columns:1fr 1fr;border:1px solid #D5DCE6;border-radius:8px;overflow:hidden}.wr-t>*{display:flex;align-items:center;margin:0;min-width:0}.wr-t>*+*{border-left:1px solid #D5DCE6}.wr-t span{flex:none;width:66px;align-self:stretch;display:flex;align-items:center;justify-content:center;background:#F1F5F9;font-size:13px;font-weight:700;color:#334155}.wr .wr-t input{flex:1;min-width:0;width:100%;border:0!important;border-radius:0;background:#fff;height:42px;padding:0 12px;font:inherit;font-size:15px;color:#0F172A}.wr-t p{margin:0;padding:10px 12px;font-size:15px}'+
+'.wr-h{margin:14px 0 8px;font-size:14px;font-weight:800;color:#334155}.wr-bd{flex:1;display:flex;flex-direction:column;gap:12px}.wr-f{flex:1 0 auto;display:flex;flex-direction:column;margin:0;min-width:0}.wr-fl{display:flex;gap:10px;align-items:center;min-height:20px;font-size:14px;font-weight:800;color:var(--c);margin-bottom:4px}.wr-h em{margin-left:10px}.wr-h em,.wr-fl em{font-style:normal;font-size:12.5px;font-weight:700;color:#B45309}'+
+'.wr .wr-f textarea{flex:1 0 auto;width:100%;box-sizing:border-box;resize:none;overflow:hidden;border:1px solid #CBD5E1;border-radius:8px;padding:12px;font:inherit;font-size:15px;line-height:1.7;color:#0F172A;background:#fff}.wr .wr-f textarea:focus,.wr .wr-t input:focus{outline:2px solid var(--c);outline-offset:-1px}.wr-c.done textarea,.wr-c.done .wr-t input[data-k]{background:#F8FAFC!important}'+
+'.wr-l{min-height:18px;margin-top:10px;font-size:12.5px;color:#64748B;text-align:right}.wr-tx{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.7;border:1px solid #E2E8F0;border-radius:8px;padding:12px;min-height:90px}.wr-tx i{font-style:normal;color:#64748B}'+
+'.wr-lh{margin:10px 0 -6px;font-size:18px}.wr-ls{background:#fff;border:1px solid #D5DCE6;border-radius:12px;overflow:hidden}.wr-m{padding:8px 16px;background:#F1F5F9;font-size:13px;font-weight:800;color:#475569}.wr-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:13px 16px;border-top:1px solid #EEF2F7;color:#0F172A;text-decoration:none}.wr-r:hover{background:#F8FAFC}.wr-r b{font-size:15.5px}.wr-r span{display:flex;gap:14px;font-size:13.5px}.wr-r i{font-style:normal;color:#92400E}.wr-r i.ok{color:#475569}.wr-e{padding:26px;text-align:center;color:#64748B}.wr-mo{display:block;margin:12px auto}'+
+'@media(max-width:860px){.wr-g{grid-template-columns:1fr}.wr-t{grid-template-columns:1fr}.wr-t>*+*{border-left:0;border-top:1px solid #D5DCE6}}';
+document.head.appendChild(st);
+})();
 </script>
 </body>
 </html>
