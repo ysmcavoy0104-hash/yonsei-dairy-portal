@@ -208,6 +208,7 @@
     var inP = docs.filter(function (d) { var x = docDate(d); return x >= from && x <= to; });
     var R = { docs: inP, byForm: {}, byTeam: {}, byDay: {}, devs: [], notes: [], ot: { total: 0, byTeam: {}, people: 0 }, heads: [], ster: {}, sterDay: {}, stops: [], ccpChecks: 0, pending: 0, completed: 0, rejected: 0, leadH: [] };
     inP.forEach(function (d) {
+      if (extDup(d, data)) return;
       var f = forms[extFid(d, data)] || { id: d.formId, name: d.title || '문서' }, team = teamOf(f), day = docDate(d);
       (R.byForm[f.id] = R.byForm[f.id] || { id: f.id, code: f.code, name: shortName(f.name), team: team, n: 0, days: {} }).n++;
       R.byForm[f.id].days[day] = (R.byForm[f.id].days[day] || 0) + 1;
@@ -494,7 +495,12 @@
   function light(level) { return level === 2 ? chip('주의', C.redBg, C.red) : level === 1 ? chip('관찰', C.amberBg, '#B8701A') : chip('양호', C.greenBg, C.green); }
 
   /* 멸균팀 포털에서 올린 일지(ext)는 formId가 따로라 집계에서 빠짐 → 적힌 양식 번호로 찾음 (시험 문서 제외) */
-  function extFid(d, data) { var x = d && d.ext, q = d && d.data; if (!x || x.src !== 'ster' || x.test || !q || !q.grid || !q.ext || !q.ext.form) return d && d.formId; var c = String(q.ext.form).trim().toUpperCase(), L = ((data && data.forms) || []).filter(function (f) { return f && String(f.code || '').trim().toUpperCase() === c; }); return (L.filter(function (f) { return f.active !== false; })[0] || L[0] || { id: d.formId }).id; }
+  /* 2026-12-24 멸균팀 포털에서 올린 문서와 [불러오기]로 만든 일지가 같은 번호면 하나만 집계 (결재에 올라간 멸균팀 포털 문서 우선 · 아니면 부문포털 일지) */
+  var XD = { a: null, n: 0, t: 0, m: null };
+  function extDup(d, data) { try { if (!d || !(d.externalId || (d.ext && d.ext.src === 'ster' && !d.ext.test))) return false; var A = (data && data.docs) || [], now = Date.now();
+    if (XD.a !== A || XD.n !== A.length || now - XD.t > 1500) { var E = {}, P = {}, M = {}; A.forEach(function (x) { if (!x || x.deleted || x.deletedAt || x.mergedInto || x.status === 'deleted') return; if (x.externalId) P[x.externalId] = 1; else if (x.ext && x.ext.src === 'ster' && !x.ext.test && x.ext.id) { var p = x.ap2; E[x.ext.id] = p ? p.stage !== 'reject' || String(x.apSub || '') > String(p.rejAt || '') : true; } }); Object.keys(P).forEach(function (k) { if (E[k] !== undefined) M[k] = E[k] ? 'E' : 'P'; }); XD = { a: A, n: A.length, t: now, m: M }; }
+    var w = XD.m[d.externalId || d.ext.id]; return !!w && w !== (d.externalId ? 'P' : 'E'); } catch (e) { return false; } }
+  function extFid(d, data) { if (extDup(d, data)) return 'ext-dup'; var x = d && d.ext, q = d && d.data; if (!x || x.src !== 'ster' || x.test || !q || !q.grid || !q.ext || !q.ext.form) return d && d.formId; var c = String(q.ext.form).trim().toUpperCase(), L = ((data && data.forms) || []).filter(function (f) { return f && String(f.code || '').trim().toUpperCase() === c; }); return (L.filter(function (f) { return f.active !== false; })[0] || L[0] || { id: d.formId }).id; }
   /* ═════════ 보고서 v2 (2026-11-11) — 전문 보고서 형식 · 근무일보 인시 · 노무비 · KPI · 작성 현황 반영 ═════════ */
   /* 근무일보 7종: 줄마다 이름 · 근무시간(OT 포함) · OT · 심야 · 식사 칸 위치 (이름 칸 기준 몇 칸 뒤) */
   var LAB_LAY = { m14: [3, 4, 5, 7], m28: [3, 4, 5, 7], m66: [3, 4, 6, 8], m70: [3, 4, 6, 8], m67: [3, 4, 5, 8], m68: [3, 4, 5, 8], m69: [3, 4, 5, 8] };
