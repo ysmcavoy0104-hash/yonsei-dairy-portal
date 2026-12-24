@@ -17687,6 +17687,7 @@ if(window.__YUM_SYNCBADGE__)return;window.__YUM_SYNCBADGE__=1;
 function S(){return window.SupaSync}
 function paint(){var el=document.getElementById('tb-sync');if(!el)return;var s=S(),txt,bg,fg,tip,click=null;
  if(!s||!s.on||!s.on()){txt='⚠ 서버 미연결';bg='#C0392B';fg='#fff';tip='서버 연결 도구를 불러오지 못했습니다(인터넷 · 회사망 차단 확인). 지금 저장하는 일지는 이 기기에만 남습니다. 새로고침(Ctrl+F5) 해 보세요.';click=function(){location.reload()}}
+ else if(window.__yumNoSess){txt='⚠ 서버 로그인 끊김 · 다시 로그인';bg='#C0392B';fg='#fff';tip='일지가 이 PC에만 저장되고 서버에 올라가지 않습니다. 누르면 로그아웃합니다. 다시 로그인하면 이 PC에 저장된 일지가 올라갑니다.';click=function(){if(confirm('로그아웃하고 다시 로그인할까요?\n이 PC에 저장된 일지는 그대로 남아 있고, 로그인하면 서버에 올라갑니다.'))Auth.logout()}}
  else if(s.lastErr){txt='⚠ 서버 저장 실패 · 다시 연결';bg='#C0392B';fg='#fff';tip='서버에 올리지 못했습니다: '+(s.syncWhy?s.syncWhy(s.lastErr):s.lastErr)+' — 누르면 다시 연결합니다. (이 기기에는 저장되어 있습니다)';click=function(){if(window.yumReconnect)yumReconnect()}}
  else if(s.retryErr){txt='서버 저장 다시 시도 중…';bg='#B7791F';fg='#fff';tip='잠깐 서버에 못 올려 곧 다시 올립니다 ('+(s.syncWhy?s.syncWhy(s.retryErr):s.retryErr)+'). 이 기기에는 저장되어 있습니다.'}
  else if(s.adopted){txt='서버 연결됨';bg='rgba(39,174,96,.9)';fg='#fff';tip='서버와 연결되어 저장 내용이 모든 직원에게 공유됩니다.'}
@@ -27569,6 +27570,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-181',tag:'fix',t:'서버 로그인이 끊긴 PC 알림',by:'함진식',ds:'서버 로그인이 끊긴 PC에서는 일지가 그 PC에만 저장되고 다른 PC에서 안 보이던 문제 — 상단에 「서버 로그인 끊김 · 다시 로그인」을 빨갛게 표시하고, 저장할 때도 알림. 다시 로그인하면 이 PC에 있던 일지가 서버에 올라감'},
  {d:'12.24',v:'v.15-180',tag:'ui',t:'팀 포털 바로 가기를 상단으로',by:'함진식',ds:'생산 현황에 있던 착즙팀 · 배합팀 · 멸균팀 · 포장팀 포털 버튼을 상단 통합검색 옆으로 옮겨 어느 화면에서나 보이게 (휴대폰에서는 생산 현황에 그대로)'},
  {d:'12.24',v:'v.15-179',tag:'fix',t:'포장 일지 결재함 · 서명 · 정지 현황 · 칸 글자',by:'함진식',ds:'결재함에서 포장1팀 · 포장2팀 일지가 서로 보임 · 완제품 용량 검증 일보 등 결재란이 겹쳐 그려지는 양식에서 다른 사람 서명을 내 이름으로 바꿀 수 있음 · 기계 정지 현황이 2건이어도 정지 횟수 · 시간을 한 번만 계산하고, 직접 쓴 일지가 있으면 자동 작성본은 휴지통으로 · 좁은 칸의 숫자는 칸에 맞게 줄여 다 보이게'},
  {d:'12.24',v:'v.15-178',tag:'fix',t:'DE생산 현황 일보가 한 호기만 남던 문제',by:'함진식',ds:'D호기를 쓴 뒤 다시 열면 D호기 일지가 그대로 열려 E · F호기로 덮어써지던 것을 고침 — 호기마다 따로 저장되고, 저장된 일지의 호기를 바꾸면 새로 쓸지 고칠지 먼저 물음'},
@@ -29289,5 +29291,12 @@ setInterval(function(){try{if(!document.hidden&&document.getElementById('docpape
 @media(min-width:901px){#page-app .topbar .gsearch{min-width:110px}#page-app .topbar .sp{flex:0 1 0px;margin-left:auto}}
 @media(max-width:1640px){#tb-teams span{display:none}}@media(max-width:1420px) and (min-width:901px){#page-app .topbar .logo b{display:none}}@media(max-width:1180px) and (min-width:901px){#page-app .topbar .logo span,#page-app .topbar .div{display:none}#page-app .topbar{gap:10px}#tb-teams{gap:4px}#tb-teams button{padding:0 8px;font-size:12px}#page-app .topbar .usermenu .ut{display:none}}
 @media(min-width:901px){.pm-links{display:none!important}}@media(max-width:900px){#tb-teams{display:none}}</style>
+<script>/* 2026-12-24 서버 로그인이 끊긴 PC 알림: 포털에는 들어와 있는데 서버 로그인만 끊기면 일지가 이 PC에만 저장되고 아무 표시가 없던 문제 */
+(function(){'use strict';if(window.__YUM_NOSESS__)return;window.__YUM_NOSESS__=1;var miss=0,busy=false;
+async function chk(){var S=window.SupaSync;if(busy||!S||!S.on||!S.on()||window.__YUM_EMB__)return;var u=null;try{u=Auth.user()}catch(e){}if(!u){miss=0;window.__yumNoSess=false;return}
+ busy=true;try{var g=await S.c().auth.getSession();if(g&&g.data&&g.data.session){miss=0;window.__yumNoSess=false}else if(navigator.onLine!==false){miss++;if(miss>=3)window.__yumNoSess=true}}catch(e){}finally{busy=false}}
+setInterval(chk,8000);setTimeout(chk,5000);
+try{var _p=Doc.persist;Doc.persist=function(){var r=_p.apply(this,arguments);try{if(window.__yumNoSess)setTimeout(function(){U.toast('이 PC에만 저장됐습니다. 서버 로그인이 끊겨 있으니 로그아웃 후 다시 로그인해 주세요.','bad')},700)}catch(e){}return r}}catch(e){}
+})();</script>
 </body>
 </html>
