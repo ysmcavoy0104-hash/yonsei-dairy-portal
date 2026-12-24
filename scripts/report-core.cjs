@@ -208,7 +208,7 @@
     var inP = docs.filter(function (d) { var x = docDate(d); return x >= from && x <= to; });
     var R = { docs: inP, byForm: {}, byTeam: {}, byDay: {}, devs: [], notes: [], ot: { total: 0, byTeam: {}, people: 0 }, heads: [], ster: {}, sterDay: {}, stops: [], ccpChecks: 0, pending: 0, completed: 0, rejected: 0, leadH: [] };
     inP.forEach(function (d) {
-      var f = forms[d.formId] || { id: d.formId, name: d.title || '문서' }, team = teamOf(f), day = docDate(d);
+      var f = forms[extFid(d, data)] || { id: d.formId, name: d.title || '문서' }, team = teamOf(f), day = docDate(d);
       (R.byForm[f.id] = R.byForm[f.id] || { id: f.id, code: f.code, name: shortName(f.name), team: team, n: 0, days: {} }).n++;
       R.byForm[f.id].days[day] = (R.byForm[f.id].days[day] || 0) + 1;
       R.byTeam[team] = (R.byTeam[team] || 0) + 1;
@@ -280,7 +280,7 @@
   function proc(data, from, to, templates) {
     var forms = {}; ((data && data.forms) || []).forEach(function (f) { if (f.code) forms[f.code] = f; });
     function latest(code) { var f = forms[code], m = {}; if (!f) return m;
-      var L = {}; ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || d.formId !== f.id || !d.data) return; var k = docDate(d); if (k < from || k > to) return; (L[k] = L[k] || []).push(d); });
+      var L = {}; ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || extFid(d, data) !== f.id || !d.data) return; var k = docDate(d); if (k < from || k > to) return; (L[k] = L[k] || []).push(d); });
       /* 같은 날 여러 장이면 칸마다 적힌 값을 합침 (같은 칸은 나중에 저장한 값) */
       Object.keys(L).forEach(function (k) { var a = L[k].sort(function (x, y) { return String(x.updatedAt || '').localeCompare(String(y.updatedAt || '')); }), last = a[a.length - 1];
         if (a.length === 1) { m[k] = last; return; } var gg = {}; a.forEach(function (d) { var G0 = (d.data && d.data.grid) || {}; Object.keys(G0).forEach(function (q) { var val = G0[q]; if (val != null && String(val).trim() !== '') gg[q] = val; }); });
@@ -297,7 +297,7 @@
     /* 같은 날 · 같은 호기끼리만 합침 (B · D호기 공용 Check List · HACCP는 호기 칸으로 나눔) */
     var CKHO = { 'FRM-024': 'p24_ho', 'FRM-025': 'p25_ho', 'FRM-026': '', 'FRM-055': 'A', 'FRM-056': 'C', 'FRM-057': 'F', 'FRM-058': 'F', 'FRM-059': 'A', 'FRM-062': 'E', 'FRM-063': 'E' };
     function latestHo(code) { var f = forms[code], m = {}; if (!f) return m; var hk = CKHO[code] || '', L = {};
-      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || d.formId !== f.id || !d.data) return; var k = docDate(d); if (k < from || k > to) return;
+      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || extFid(d, data) !== f.id || !d.data) return; var k = docDate(d); if (k < from || k > to) return;
         var ho = /_ho$/.test(hk) ? (g(d, hk) || 'B') : hk; var key = k + '|' + ho; (L[key] = L[key] || []).push(d); });
       Object.keys(L).forEach(function (key) { var a = L[key].sort(function (x, y) { return String(x.updatedAt || '').localeCompare(String(y.updatedAt || '')); }), last = a[a.length - 1], gg = {};
         a.forEach(function (d) { var G0 = (d.data && d.data.grid) || {}; Object.keys(G0).forEach(function (q) { var val = G0[q]; if (val != null && String(val).trim() !== '') gg[q] = val; }); });
@@ -338,7 +338,7 @@
         if (ea != null) o.ea = (o.ea || 0) + ea; if (box != null) o.box = (o.box || 0) + box; }); });
     /* 밀봉 공정 중간검사 & 불량팩 (테트라 B·C·D·F · SIG A·E): 그날 문서 모두(호기마다 한 장)의 불량 합계 · 호기별 */
     [['FRM-048', 'p48'], ['FRM-065', 'p65']].forEach(function (W) { var f = forms[W[0]], P = W[1]; if (!f) return;
-      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || d.formId !== f.id || !d.data) return; var D = docDate(d); if (D < from || D > to) return;
+      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || extFid(d, data) !== f.id || !d.data) return; var D = docDate(d); if (D < from || D > to) return;
         function rs(y) { var t = n(d, P + '_' + y + '_29'), t2 = y === 17 ? n(d, P + '_17b_29') : null; if (t != null || t2 != null) return (t || 0) + (t2 || 0); var a = []; for (var x = 2; x <= 28; x++) { a.push(n(d, P + '_' + y + '_' + x)); if (y === 17) a.push(n(d, P + '_17b_' + x)); } return tot(a); }
         var ft = rs(18); if (ft == null) { var a = []; for (var y = 7; y <= 17; y++) a.push(rs(y)); ft = tot(a); }
         if (ft != null) { var o = pack[D] = pack[D] || {}, ho = g(d, P + '_ho') || '?'; o.waste = (o.waste || 0) + ft; o.wasteBy = o.wasteBy || {}; o.wasteBy[ho] = (o.wasteBy[ho] || 0) + ft; } }); });
@@ -493,6 +493,8 @@
   function chip(t, bg, fg) { return '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:' + bg + ';color:' + fg + ';font-size:11.5px;font-weight:700;white-space:nowrap">' + t + '</span>'; }
   function light(level) { return level === 2 ? chip('주의', C.redBg, C.red) : level === 1 ? chip('관찰', C.amberBg, '#B8701A') : chip('양호', C.greenBg, C.green); }
 
+  /* 멸균팀 포털에서 올린 일지(ext)는 formId가 따로라 집계에서 빠짐 → 적힌 양식 번호로 찾음 (시험 문서 제외) */
+  function extFid(d, data) { var x = d && d.ext, q = d && d.data; if (!x || x.src !== 'ster' || x.test || !q || !q.grid || !q.ext || !q.ext.form) return d && d.formId; var c = String(q.ext.form).trim().toUpperCase(), L = ((data && data.forms) || []).filter(function (f) { return f && String(f.code || '').trim().toUpperCase() === c; }); return (L.filter(function (f) { return f.active !== false; })[0] || L[0] || { id: d.formId }).id; }
   /* ═════════ 보고서 v2 (2026-11-11) — 전문 보고서 형식 · 근무일보 인시 · 노무비 · KPI · 작성 현황 반영 ═════════ */
   /* 근무일보 7종: 줄마다 이름 · 근무시간(OT 포함) · OT · 심야 · 식사 칸 위치 (이름 칸 기준 몇 칸 뒤) */
   var LAB_LAY = { m14: [3, 4, 5, 7], m28: [3, 4, 5, 7], m66: [3, 4, 6, 8], m70: [3, 4, 6, 8], m67: [3, 4, 5, 8], m68: [3, 4, 5, 8], m69: [3, 4, 5, 8] };
@@ -509,7 +511,7 @@
       var f = forms[code]; if (!f) return; var wt = (templates && templates[code]) || f.wtpl; if (!wt || !wt.blocks) return; var rows = [];
       wt.blocks.forEach(function (b) { (b.rows || []).forEach(function (r) { var ks = (r || []).filter(function (c) { return c && c.k; }).map(function (c) { return c.k; }), ni = -1; ks.forEach(function (k, x) { if (/^m\d+_nm\d+$/.test(k)) ni = x; }); if (ni < 0) return; var L = LAB_LAY[ks[ni].split('_')[0]]; if (!L) return; rows.push({ nm: ks[ni], wk: ks[ni + L[0]], ot: ks[ni + L[1]], ng: ks[ni + L[2]], ml: [0, 1, 2, 3].map(function (j) { return ks[ni + L[3] + j]; }) }); }); });
       var last = {};
-      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || d.status === 'deleted' || d.formId !== f.id || !d.data) return; var D = gridDay(d); if (!D || D < from || D > to) return; if (last[D] && String(last[D].updatedAt || '') > String(d.updatedAt || '')) return; last[D] = d; });
+      ((data && data.docs) || []).forEach(function (d) { if (!d || d.deleted || d.status === 'deleted' || extFid(d, data) !== f.id || !d.data) return; var D = gridDay(d); if (!D || D < from || D > to) return; if (last[D] && String(last[D].updatedAt || '') > String(d.updatedAt || '')) return; last[D] = d; });
       var dv = LAB_DIV[code];
       Object.keys(last).forEach(function (D) { var d = last[D], g = (d.data && d.data.grid) || {};
         var tr = trn.filter(function (x) { return (!x.from || D >= x.from) && (!x.to || D <= x.to); }).map(function (x) { return String(x.n).replace(/\s+/g, ''); });
@@ -803,7 +805,7 @@
     ((data && data.docs) || []).forEach(function (d) {
       if (!d || d.deleted || d.status === 'draft' || d.status === 'temp') return;
       var day = docDate(d); if (day < from || day > to) return;
-      var f = forms[d.formId]; if (!f) return;
+      var f = forms[extFid(d, data)]; if (!f) return;
       var wt = (templates && f.code && templates[f.code]) || f.wtpl;
       var grid = (d.data && d.data.grid) || {};
       introspect(f.code || f.id, wt).forEach(function (fd) {
