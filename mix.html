@@ -1519,6 +1519,91 @@ document.head.appendChild(css);
 </script>
 
 <script>
+/* 2026-12-24 근무표 PDF 읽기 — 부문포털 「근무표 파일 올리기」와 같은 규칙 (읽은 뒤 근무 탭 수정 화면에 채워 확인하고 저장) */
+(function(){'use strict';
+var CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+function lib(u){return new Promise(function(ok,no){if(document.querySelector('script[src="'+u+'"]')&&(/pdf\.min/.test(u)?window.pdfjsLib:window.JSZip))return ok();var s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=function(){no(new Error('라이브러리를 받지 못했습니다'))};document.head.appendChild(s)})}
+function pdfjs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return lib(CDN+'pdf.js/3.11.174/pdf.min.js').then(function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.js/3.11.174/pdf.worker.min.js';return window.pdfjsLib})}
+function pad(n){return ('0'+n).slice(-2)}
+function K(n){return String(n||'').replace(/\(.*?\)/g,'').replace(/\s+/g,'')}
+var WD='월화수목금토일';
+var TIME=/\d{1,2}:\d{2}\s*~\s*(\d{1,2}:\d{2})?/;
+
+/* ---------- 이름 정리: 「신입 강형준,문원희」 → 강형준,문원희 · 쉼표로 ---------- */
+function names(parts){var out=[];parts.forEach(function(t){String(t||'').replace(TIME,' ').replace(/신입/g,' ').split(/[,，、·\/\n]+/).forEach(function(x0){cutNames(x0.trim()).forEach(function(x){if(x&&x!=='-'&&out.indexOf(x)<0)out.push(x)})})});return out.join(',')}
+
+/* ---------- 줄 이름 판단 ---------- */
+var MAJ=[['오전',/^오전$/],['중간',/^중간$/],['오후',/^오후$/],['4층',/^4층$/],['정상',/^정상(근무)?$/],['휴무자',/^휴무(자)?$/],['배합 오후',/^배합\s*오후$/],['배합 근무',/^배합\s*근무$/],['착즙 근무',/^착즙\s*근무$/],['1팀 지원',/^1\s*팀\s*지원$/]];
+function majOf(t){t=String(t||'').replace(/\s+/g,' ').trim();for(var i=0;i<MAJ.length;i++)if(MAJ[i][1].test(t))return MAJ[i][0];return null}
+function subOf(t){t=String(t||'').replace(/\s+/g,'');return t==='배합'||t==='착즙'?t:null}
+
+/* ---------- 결과 모양 (기존 결재본 반영과 같은 모양) ---------- */
+function blank(){var g={};[['오전','배합'],['오전','착즙'],['중간','배합'],['오후','배합'],['오후','착즙'],['4층',''],['정상','']].forEach(function(x){g[x[0]+'|'+x[1]]=[['','','','','','',''],['','','','','','','']]});return {g:g,single:{}}}
+function weekKey(mo,d0){var now=new Date(),best=null;[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].forEach(function(y){var t=new Date(y,mo-1,d0);if(!best||Math.abs(t-now)<Math.abs(best-now))best=t});
+ var m=new Date(best);m.setDate(m.getDate()-((m.getDay()+6)%7));return m}
+function finish(R,period,heads){/* period: {mo,d0,mo2,d1} · heads: [일 숫자 7개] */
+ var mo=period&&period.mo,d0=period&&period.d0;if(!mo&&heads&&heads.length){var tt=new Date();mo=tt.getMonth()+1;d0=heads[0]}
+ if(!mo||!d0)throw new Error('「기간 : ○월 ○일 ~」을 찾지 못했습니다');
+ var m=weekKey(mo,d0),key=m.getFullYear()+'-'+pad(m.getMonth()+1)+'-'+pad(m.getDate()),days=[],ds=[];
+ for(var i=0;i<7;i++){var t=new Date(m);t.setDate(m.getDate()+i);days.push(t.getDate());ds.push(t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate()))}
+ if(heads&&heads.length===7&&heads.join()!==days.join())throw new Error('날짜 머리글('+heads.join(',')+')이 '+key+' 주와 맞지 않습니다');
+ var e=new Date(m);e.setDate(m.getDate()+6);
+ R.key=key;R.days=days;R.ds=ds;R.range=(m.getMonth()+1)+'월 '+m.getDate()+'일 ~ '+(e.getMonth()+1)+'월 '+e.getDate()+'일';
+ R.off=(R.single['휴무자']||['','','','','','','']).slice();R.sup=(R.single['1팀 지원']||['','','','','','','']).map(function(v){return v||'-'});
+ var n=0;Object.keys(R.g).forEach(function(k){R.g[k][1].forEach(function(v){if(v)n++})});if(!n)throw new Error('근무자 이름을 하나도 읽지 못했습니다');
+ return R}
+
+/* 쉼표 없이 띄어 쓴 이름 나누기: 근무 명단 이름으로 먼저, 안 되면 띄어쓰기로 (「정 웅」처럼 한 글자씩 띄운 이름은 이어 붙임) */
+function cutNames(t){var z=t.replace(/\s+/g,'');if(!/\s/.test(t))return [z];var N={};try{(mxStaffNames()||[]).forEach(function(n){N[K(n)]=1})}catch(e){}
+ var go=function(i){if(i>=z.length)return [];for(var l=4;l>=2;l--){var q=z.substr(i,l);if(q.length!==l||!N[q])continue;var j=i+l,b=/^\([^)]*\)/.exec(z.slice(j));if(b){q+=b[0];j+=b[0].length}var r=go(j);if(r)return [q].concat(r)}return null},R=go(0);if(R)return R;
+ var P=[],one='';t.split(/\s+/).forEach(function(q){if(/^[가-힣]$/.test(q)){one+=q;return}if(one){P.push(one);one=''}P.push(q)});if(one)P.push(one);
+ return P.every(function(q){return /^[가-힣]{2,4}(\(.*\))?$/.test(q)})?P:[z]}
+/* 한 글자씩 쪼개진 PDF: 같은 줄에서 붙어 있는 글자는 한 낱말로, 조금 떨어진 글자는 띄어쓰기로 이음 */
+function joinTx(it){var L=[],o=[];it.slice().sort(function(a,b){return b.y-a.y}).forEach(function(x){var g=L[L.length-1];if(g&&Math.abs(g.y-x.y)<1.5)g.p.push(x);else L.push({y:x.y,p:[x]})});
+ L.forEach(function(g){var c=null;g.p.sort(function(a,b){return a.x-b.x}).forEach(function(x){var gap=c?x.x-(c.x+c.w):99;if(c&&gap<c.f*0.7){c.s+=(gap>c.f*0.2?' ':'')+x.s;c.w=x.x+x.w-c.x}else{c={s:x.s,x:x.x,y:x.y,w:x.w,f:x.f};o.push(c)}})});
+ o.forEach(function(x){x.cx=x.x+x.w/2});return o}
+/* ---------- PDF: 글자 위치(x · y)로 칸을 나눔 ---------- */
+function readPdf(buf){return pdfjs().then(function(L){return L.getDocument({data:buf}).promise}).then(function(doc){return doc.getPage(1)}).then(function(pg){return pg.getTextContent()}).then(function(tc){
+ var it=tc.items.filter(function(x){return x.str&&x.str.trim()}).map(function(x){return {s:x.str.trim(),x:x.transform[4],y:x.transform[5],w:x.width||0,f:Math.hypot(x.transform[2]||0,x.transform[3]||0)||9,cx:0}});it=joinTx(it);
+ var full=it.map(function(x){return x.s}).join(' '),pm=/기간\s*[:：]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(full),period=pm?{mo:+pm[1],d0:+pm[2]}:null;
+ var H=it.filter(function(x){return /^\d{1,2}\s*\((월|화|수|목|금|토|일)\)$/.test(x.s)}).sort(function(a,b){return a.cx-b.cx});
+ if(!it.length)throw new Error('그림으로만 된 PDF라 읽을 수 없습니다. 근무표를 워드에서 「PDF로 저장」하거나 인쇄 창에서 「PDF로 저장」한 파일을 올려 주세요');if(H.length<7)throw new Error('가공2팀 주간근무계획표가 아닙니다 (요일 머리글을 찾지 못함)');
+ H=H.slice(0,7);var hy=H[0].y,cols=H.map(function(h){return h.cx}),left=cols[0]-(cols[1]-cols[0])/2;
+ /* 쪽 아래 제목·쪽 번호(「… 계획표 (12월 7일 ~ …) · 수정안   1/2」)는 표가 아님 */ var cwP=cols[1]-cols[0];it=it.filter(function(x){return !(x.w>cwP*1.6||/계획표|^\d+\s*\/\s*\d+$/.test(x.s))});
+ var heads=H.map(function(h){return +/^\d+/.exec(h.s)[0]});
+ var lab0=it.filter(function(x){return x.y<hy-2&&x.cx<left}).sort(function(a,b){return b.y-a.y||a.x-b.x}),lab=[];
+ /* 같은 높이 글자를 한 줄로: 「배합 오후」 「1팀 지원」처럼 두 조각이어도 한 이름으로 · 「중간 배합」은 따로 */
+ lab0.forEach(function(x){var L=lab[lab.length-1];if(L&&Math.abs(L.y-x.y)<2)L.p.push(x);else lab.push({y:x.y,p:[x]})});
+ var majL=[],subL=[];lab.forEach(function(L){var all=L.p.map(function(x){return x.s}).join(' '),m=majOf(all);if(m&&!/^(오전|중간|오후)$/.test(m)||m&&L.p.length===1){majL.push({m:m,y:L.y});return}
+  L.p.forEach(function(x){var mm=majOf(x.s),ss=subOf(x.s);if(mm)majL.push({m:mm,y:x.y});else if(ss)subL.push({s:ss,y:x.y})})});
+ /* 줄 기준점: 배합 · 착즙 작은 칸은 가까운 오전 · 중간 · 오후에, 나머지 큰 칸은 그대로 */
+ var grp=majL.filter(function(x){return x.m==='오전'||x.m==='중간'||x.m==='오후'});
+ var anc=[];subL.forEach(function(s){var b=null;majL.forEach(function(g){if(!b||Math.abs(g.y-s.y)<Math.abs(b.y-s.y))b=g});if(b&&grp.indexOf(b)>=0)anc.push({k:b.m+'|'+s.s,y:s.y})});
+ majL.forEach(function(x){if(x.m==='오전'||x.m==='중간'||x.m==='오후')return;anc.push({k:x.m==='4층'||x.m==='정상'?x.m+'|':'@'+x.m,y:x.y})});
+ anc.sort(function(a,b){return b.y-a.y});
+ if(!anc.length)throw new Error('줄 이름(오전 · 중간 · 오후 · 4층 · 정상 · 휴무자)을 찾지 못했습니다');
+ var lim=anc.map(function(a,i){var up=i?(anc[i-1].y+a.y)/2:hy-2,dn=i<anc.length-1?(a.y+anc[i+1].y)/2:-1e9;return {k:a.k,up:up,dn:dn}});
+ var cell={};it.forEach(function(x){if(x.y>=hy-2||x.cx<left)return;if(/^\d+\s*\/\s*\d+$/.test(x.s))return;
+  var r=lim.filter(function(l){return x.y<=l.up&&x.y>l.dn})[0];if(!r)return;var ci=0;cols.forEach(function(c,i){if(Math.abs(c-x.cx)<Math.abs(cols[ci]-x.cx))ci=i});
+  if(Math.abs(cols[ci]-x.cx)>(cols[1]-cols[0])*0.75)return;(cell[r.k+'#'+ci]=cell[r.k+'#'+ci]||[]).push(x)});
+ /* 휴무자처럼 줄이 많은 칸: 가운데 높이가 줄 이름과 맞도록 정상 · 휴무자 · 그다음 줄 사이를 다시 나눔 */
+ var oi=-1;anc.forEach(function(a,i){if(a.k==='@휴무자')oi=i});if(oi>0)for(var ci0=0;ci0<7;ci0++)(function(ci){var A=[anc[oi-1],anc[oi]].concat(anc[oi+1]?[anc[oi+1]]:[]),all=[];A.forEach(function(a){all=all.concat(cell[a.k+'#'+ci]||[])});if(all.length<2)return;
+  var ys=[];all.sort(function(a,b){return b.y-a.y}).forEach(function(x){if(!ys.length||ys[ys.length-1]-x.y>1.5)ys.push(x.y)});var n=ys.length,best=null,cost=function(f,t,a){return t>f?Math.abs((ys[f]+ys[t-1])/2-a.y):4};
+  for(var i=0;i<=n;i++)for(var j=i;j<=n;j++){if(A.length<3&&j<n)continue;var c=cost(0,i,A[0])+cost(i,j,A[1])+(A[2]?cost(j,n,A[2]):0);if(!best||c<best.c-0.01)best={c:c,i:i,j:j}}
+  A.forEach(function(a){cell[a.k+'#'+ci]=[]});all.forEach(function(x){var q=0;ys.forEach(function(y,k){if(Math.abs(y-x.y)<=1.5)q=k});cell[A[q<best.i?0:q<best.j?1:2].k+'#'+ci].push(x)})})(ci0);
+ var R=blank();Object.keys(cell).forEach(function(kk){var k=kk.split('#')[0],ci=+kk.split('#')[1],L=cell[kk].sort(function(a,b){return b.y-a.y||a.x-b.x});
+  var tm=(L.filter(function(x){return TIME.test(x.s)})[0]||{}).s||'',nm=names(L.filter(function(x){return !TIME.test(x.s)||x.s.replace(TIME,'').trim()}).map(function(x){return x.s}));
+  if(k.charAt(0)==='@'){var lb=k.slice(1);R.single[lb]=R.single[lb]||['','','','','','',''];R.single[lb][ci]=lb==='휴무자'?nm:L.map(function(x){return x.s}).join(' ').replace(/\s+/g,' ').trim();return}
+  if(!R.g[k])return;var mt=TIME.exec(tm);R.g[k][0][ci]=mt?mt[0].replace(/\s+/g,''):'';R.g[k][1][ci]=nm});
+ /* 이름이 없는 칸의 시간은 「-」 */
+ Object.keys(R.g).forEach(function(k){for(var i=0;i<7;i++)if(!R.g[k][1][i]){R.g[k][1][i]='';if(!R.g[k][0][i])R.g[k][0][i]='-'}});
+ return finish(R,period,heads)})}
+
+
+window.mxReadWp=readPdf;
+})();
+</script>
+<script>
 /* ============ 2026-12-23 근무 — 배합팀 업무포털 안에서 바로 (부문포털 화면을 불러오지 않음) ============
    · 주간근무계획표: DATA.weeklyPlans (부문포털과 같은 자료) — 보기 · 인쇄, 최고관리자와 근무 편성 담당(윤인기 · 조의석 · 채승엽)은 칸을 직접 고쳐 저장
      저장하면 그 주 근무 기록(workSched.months[달].asg)도 표대로 맞춤 (부문포털 「수정하기」와 같은 결과)
@@ -1553,7 +1638,7 @@ function root(){return document.getElementById('mxw-root')}
 
 /* ── 주간근무계획표 ── */
 function names(v){return String(v||'').split(',').map(function(x){return x.trim()}).filter(Boolean)}
-function weekTable(W,key,edit){if(!edit)W=wkFix(W,key);var ds=dates(key),WD=['월','화','수','목','금','토','일'],lab=(W.dayLabels&&W.dayLabels.length===7)?W.dayLabels:ds.map(function(d,i){return (+d.slice(8))+'('+WD[i]+')'});
+function weekTable(W,key,edit,raw){if(!edit&&!raw)W=wkFix(W,key);var ds=dates(key),WD=['월','화','수','목','금','토','일'],lab=(W.dayLabels&&W.dayLabels.length===7)?W.dayLabels:ds.map(function(d,i){return (+d.slice(8))+'('+WD[i]+')'});
  var SN={};staff().forEach(function(p){SN[K(p.n)]=p});
  var h='<div class="mxw-tw"><table class="mxw-g"><thead><tr><th colspan="2">구분</th>'+lab.map(function(l,i){return '<th class="'+(i===5?'sat':i===6?'sun':'')+'">'+E(l)+'</th>'}).join('')+'</tr></thead><tbody>';
  (W.groups||[]).forEach(function(g,gi){(g.rows||[]).forEach(function(r,ri){h+='<tr>'+(ri===0?'<td class="lab" rowspan="'+(g.rows||[]).length+'">'+E(g.label)+'</td>':'')+'<td class="sub">'+E(r.sub||'')+'</td>';
@@ -1565,12 +1650,29 @@ function weekTable(W,key,edit){if(!edit)W=wkFix(W,key);var ds=dates(key),WD=['�
    if(edit)h+='<td class="ed"><input class="mxw-n" list="mxw-staff" data-s="'+si+'" data-i="'+i+'" value="'+E(v)+'"></td>';
    else h+='<td><div class="n">'+(s.label==='휴무자'||s.label==='1팀 지원'?names(v).map(function(x){return '<span>'+E(x)+'</span>'}).join(''):E(v))+'</div></td>'}h+='</tr>'});
  return h+'</tbody></table></div>'+(edit?'<datalist id="mxw-staff">'+staff().filter(function(p){return !left(p.n,key.slice(0,7))}).map(function(p){return '<option value="'+E(p.n)+'">'}).join('')+'</datalist>':'')}
-function weekView(){var ks=keys();if(!CUR||!WP()[CUR])CUR=nearest();if(!CUR)return '<section class="card"><div class="empty">등록된 주간근무계획표가 없습니다.</div></section>';
+/* 근무표 PDF → 수정 화면에 채움 (「저장하기」를 눌러야 들어감) */
+function upPdf(){if(!canEdit())return;var x=document.createElement('input');x.type='file';x.accept='.pdf,application/pdf';x.onchange=function(){if(x.files&&x.files[0])loadPdf(x.files[0])};x.click()}
+function loadPdf(f){if(!/\.pdf$/i.test(f.name||'')&&f.type!=='application/pdf'){mxToast('PDF 파일을 올려 주세요.',true);return Promise.resolve()}
+ mxToast('근무표를 읽는 중…');return f.arrayBuffer().then(function(b){return mxReadWp(b)}).then(function(w){
+  var WD='월화수목금토일',G=[['오전',['배합','착즙']],['중간',['배합']],['오후',['배합','착즙']],['4층',['']],['정상',['']]].map(function(g){return {label:g[0],rows:g[1].map(function(sub){var c=w.g[g[0]+'|'+sub];return {sub:sub,time:c[0].slice(),names:c[1].slice()}})}});
+  var sv=function(a,d){return (a||[]).some(Boolean)?a.map(function(v){return v||'-'}):w.days.map(function(){return d})},old=WP()[w.key]||{},sm={};w.sup.forEach(function(v,i){if(v&&v!=='-')sm[i]=v});
+  var W={range:w.range,dayLabels:w.days.map(function(d,i){return d+'('+WD[i]+')'}),groups:G,single:[{label:'휴무자',values:w.off.slice()},{label:'배합 근무',values:sv(w.single['배합 오후']||w.single['배합 근무'],'주간 교대 2')},{label:'착즙 근무',values:sv(w.single['착즙 근무'],'주간 교대 2')},{label:'1팀 지원',values:w.sup.slice()}],supMan:sm,file:f.name||''};
+  if(old.auto)W.auto=old.auto;
+  SUB='week';CUR=w.key;ED={key:w.key,W:W,C:JSON.parse(JSON.stringify(W)),W0:JSON.parse(JSON.stringify(old.groups?old:{groups:[],single:[]})),file:f.name||'PDF',view:1,ex:!!old.groups};paint();mxToast('읽은 내용을 확인하고 「저장하기」를 눌러 주세요.')
+ }).catch(function(e){console.warn('[근무표 PDF]',e);mxToast('근무표를 읽지 못했습니다: '+(e&&e.message||e),true)})}
+window.mxLoadWp=loadPdf;window.mxStaffNames=function(){return staff().map(function(p){return p.n})};
+function unkOf(W){var S={},o=[];staff().forEach(function(p){S[K(p.n)]=1});var ck=function(v){names(v).forEach(function(x){if(x!=='-'&&!S[K(x)]&&!S[K(x.replace(/\(.*?\)/g,''))]&&o.indexOf(x)<0)o.push(x)})};(W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){(r.names||[]).forEach(ck)})});(W.single||[]).forEach(function(s){if(s.label==='휴무자')(s.values||[]).forEach(ck)});return o}
+/* PDF로 올린 주의 근무 기록 — 부문포털 파일 올리기와 같은 값 */
+function asgFile(W,i){var o={},ST={};staff().forEach(function(p){ST[K(p.n)]=p});(W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){names((r.names||[])[i]).forEach(function(x){var p=ST[K(x)]||ST[K(x.replace(/\(.*?\)/g,''))];if(!p)return;var st=p.st,v;
+  if(/수련회/.test(x))v='수련회';else if(/\(대체\)/.test(x))v='4층대체';else if(g.label==='오전')v=(r.sub==='착즙'&&st!=='착즙')?'착즙지원':'오전';else if(g.label==='중간')v=st==='착즙'?'배합지원':'정상';else if(g.label==='오후')v='오후';else v=st==='4층'?'정상근무':'정상';o[p.n]=v})})});
+ (W.single||[]).forEach(function(s){if(s.label==='휴무자')names((s.values||[])[i]).forEach(function(x){var p=ST[K(x)];if(p&&!o[p.n])o[p.n]='휴무'})});return o}
+function weekView(){var ks=keys();if(!(ED&&ED.key===CUR)&&(!CUR||!WP()[CUR]))CUR=nearest();if(!CUR)return '<section class="card"><div class="empty">등록된 주간근무계획표가 없습니다.'+(canEdit()?'<br><button type="button" class="btn gold" data-w="pdf" style="margin-top:12px">📄 근무표 PDF 올리기</button>':'')+'</div></section>';
  var W=ED&&ED.key===CUR?ED.W:WP()[CUR],idx=ks.indexOf(CUR),edit=!!(ED&&ED.key===CUR);
  var h='<section class="card mxw-card"><div class="mxw-hd"><button type="button" class="btn ghost2" data-w="prev"'+(idx<=0||edit?' disabled':'')+'>◀ 이전주</button><h2>상온제품 가공2팀 주간근무 계획표</h2><button type="button" class="btn ghost2" data-w="next"'+(idx>=ks.length-1||edit?' disabled':'')+'>다음주 ▶</button>'+
   '<span class="mxw-range">기간 : '+E(W.range||CUR)+'</span>'+(W.confirmed?'<span class="mxw-cf">🔒 확정</span>':'<span class="mxw-nc">확정 전</span>')+
-  (edit?'<button type="button" class="btn ghost2" data-w="cancel">취소</button><button type="button" class="btn gold" data-w="save">저장하기</button>':(canEdit()?'<button type="button" class="btn ghost2" data-w="edit">✎ 수정하기</button>':'')+'<button type="button" class="btn ghost2" data-w="print">🖨 인쇄</button>')+'<span class="mx-st"></span></div>';
- h+=weekTable(W,CUR,edit);
+  (edit?'<button type="button" class="btn ghost2" data-w="cancel">취소</button>'+(ED.view?'<button type="button" class="btn ghost2" data-w="fix">✎ 고치기</button>':'')+'<button type="button" class="btn gold" data-w="save">저장하기</button>':(canEdit()?'<button type="button" class="btn ghost2" data-w="edit">✎ 수정하기</button><button type="button" class="btn ghost2" data-w="pdf">📄 근무표 PDF 올리기</button>':'')+'<button type="button" class="btn ghost2" data-w="print">🖨 인쇄</button>')+'<span class="mx-st"></span></div>';
+ if(edit&&ED.file)h+='<div class="mxw-foot"><b>'+E(ED.file)+'</b>'+(ED.ex?' · <b style="color:#B45309">저장하면 이 주 근무표가 이 내용으로 바뀝니다</b>':'')+(function(){var q=unkOf(ED.W);return q.length?' · <b style="color:#B42318">명단에 없는 이름: '+E(q.join(', '))+'</b>':''})()+'</div>';
+ h+=weekTable(W,CUR,edit&&!ED.view,edit&&ED.view);
  if(W.edited&&!edit)h+='<div class="mxw-foot">✎ 직접 수정: '+E(W.edited.by||'')+' · '+E(String(W.edited.at||'').slice(0,16).replace('T',' '))+'</div>';
  return h+'</section>'}
 function readEdit(){var b=root();if(!b||!ED)return;[].forEach.call(b.querySelectorAll('.mxw-g input'),function(el){var i=+el.dataset.i,v=String(el.value||'').replace(/\s*,\s*/g,',').replace(/^,|,$/g,'').trim();
@@ -1585,14 +1687,14 @@ function settle(W,W0){for(var i=0;i<7;i++){var off=wkOff(W,i),was={},add={};(W0.
  (W.single||[]).forEach(function(s){if(s.label==='휴무자'&&s.values&&s.values[i])s.values[i]=names(s.values[i]).filter(function(x){return !add[K(x)]}).join(',')});
  (W.groups||[]).forEach(function(g){(g.rows||[]).forEach(function(r){if(!r.names||!r.names[i])return;var n=wkOn(W,i,r.names[i]).replace(/, /g,',');if(n!==names(r.names[i]).join(','))r.names[i]=n||'-'})})}}
 function saveWeek(){readEdit();var u=me();if(!u||!canEdit()){mxToast('근무표 수정은 최고관리자와 근무 편성 담당만 할 수 있습니다.',true);return}
- settle(ED.W,ED.C);var key=ED.key,W=JSON.parse(JSON.stringify(ED.W)),at=new Date().toISOString();W.edited={by:u.name||'',at:at,src:'배합팀 포털'};W._u=at;if(W.confirmed)W.confirmed={at:at,by:u.name||''};
+ settle(ED.W,ED.C);var key=ED.key,W=JSON.parse(JSON.stringify(ED.W)),at=new Date().toISOString(),fl=ED.file,dl=((DATA&&DATA.wpDel)||{})[key];if(dl&&String(dl)>=at)at=new Date((Date.parse(dl)||Date.now())+1000).toISOString();W.edited={by:u.name||'',at:at,src:fl?'근무표 PDF':'배합팀 포털'};W._u=at;if(fl)W.confirmed={at:at,by:u.name||''};else if(W.confirmed)W.confirmed={at:at,by:u.name||''};
  var sv=function(w){var x=(w.single||[]).filter(function(q){return q.label==='1팀 지원'})[0];return (x&&x.values)||[]},s1=sv(W),s0=sv(ED.W0);for(var q=0;q<7;q++)if((s1[q]||'')!==(s0[q]||'')){W.supMan=W.supMan||{};W.supMan[q]=s1[q]&&!/^0\s*명?$/.test(s1[q])?(/^\d+$/.test(s1[q])?s1[q]+'명':s1[q]):'-';s1[q]=W.supMan[q]}
- var ds=dates(key),A=ds.map(function(d,i){return asgOf(W,i)}),A0=ds.map(function(d,i){return asgOf(ED.W0,i)}),SN=staff().map(function(p){return p.n});
+ var ds=dates(key),A=ds.map(function(d,i){return fl?asgFile(W,i):asgOf(W,i)}),A0=ds.map(function(d,i){return asgOf(ED.W0,i)}),SN=staff().map(function(p){return p.n});
  var apply=function(d){d.weeklyPlans=d.weeklyPlans||{};d.weeklyPlans[key]=JSON.parse(JSON.stringify(W));
   if(d.wpDel&&d.wpDel[key])delete d.wpDel[key];
   var WS=d.workSched=d.workSched||{};WS.months=WS.months||{};
   ds.forEach(function(ds1,i){var ym=ds1.slice(0,7),dd=+ds1.slice(8),o=WS.months[ym];if(!o)return;o.asg=o.asg||{};var y=+ym.slice(0,4),m=+ym.slice(5,7),N=new Date(y,m,0).getDate();
-   SN.forEach(function(n){var v=A[i][n]||'';if(v===(A0[i][n]||''))return;var a=o.asg[n];if(!a&&!v)return;a=o.asg[n]=a||[];while(a.length<N)a.push('');a[dd-1]=v});o.planned=o.planned||{};o.planned[dd]=1;o._u=at})};
+   SN.forEach(function(n){var v=A[i][n]||'';if(!fl&&v===(A0[i][n]||''))return;var a=o.asg[n];if(!a&&!v)return;a=o.asg[n]=a||[];while(a.length<N)a.push('');a[dd-1]=v});o.planned=o.planned||{};o.planned[dd]=1;o._u=at})};
  apply(DATA);mxSave(apply);ED=null;paint();mxToast('저장했습니다 — 부문포털 주간근무계획표에도 반영됩니다.')}
 function printWeek(){var W=WP()[CUR];if(!W)return;var w=window.open('','_blank');if(!w){mxToast('팝업이 차단되었습니다. 팝업을 허용해 주세요.',true);return}
  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+E(W.range||CUR)+' 주간근무계획표</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:\'Noto Sans KR\',\'Malgun Gothic\',sans-serif;margin:0}h1{text-align:center;font-size:20px;margin:0 0 4px}.r{font-size:12.5px;margin:6px 0 8px}'+CSSG+'</style></head><body><h1>상온제품 가공2팀 주간근무 계획표</h1><div class="r">기간 : '+E(W.range||CUR)+'</div>'+weekTable(W,CUR,false)+'</body></html>');w.document.close();setTimeout(function(){try{w.focus();w.print()}catch(e){}},400)}
@@ -1633,7 +1735,7 @@ document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&
  var a=b.dataset.w,ks=keys(),i=ks.indexOf(CUR);
  if(a==='prev'&&i>0){CUR=ks[i-1];paint()}else if(a==='next'&&i<ks.length-1){CUR=ks[i+1];paint()}
  else if(a==='edit'){if(!canEdit())return;ED={key:CUR,W:wkFix(WP()[CUR],CUR),C:wkFix(WP()[CUR],CUR),W0:JSON.parse(JSON.stringify(WP()[CUR]))};paint()}
- else if(a==='cancel'){ED=null;paint()}else if(a==='save')saveWeek();else if(a==='print')printWeek()},true);
+ else if(a==='cancel'){ED=null;paint()}else if(a==='save')saveWeek();else if(a==='pdf')upPdf();else if(a==='fix'&&ED){ED.view=0;paint()}else if(a==='print')printWeek()},true);
 document.addEventListener('change',function(e){var el=e.target;if(el&&el.closest&&el.closest('#mxw-root .mxw-w')&&el.dataset.n)onWish(el)},true);
 setInterval(function(){try{if(TAB==='work')paint(true)}catch(e){}},5000);
 
