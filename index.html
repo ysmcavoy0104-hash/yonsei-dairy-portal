@@ -1048,6 +1048,7 @@ console.log('[확장 모듈 39] 홈페이지 리뉴얼 로드 완료');
       <span class="sic">⌕</span>
       <input type="text" id="gsearch" placeholder="통합검색 — 문서 · 설비 · 자료 · 공지 (Ctrl+K)" onkeydown="if(event.key==='Enter'){App.go('#/search?q='+encodeURIComponent(this.value))}" onfocus="if(this.value)App.go('#/search?q='+encodeURIComponent(this.value))">
     </div>
+    <div id="tb-teams"><button type="button" style="--c:#D98A1F" onclick="yumOpenTeam('juice')" title="착즙팀 업무포털로 바로 가기"><i></i>착즙팀<span> 포털 ↗</span></button><button type="button" style="--c:#7B5CD6" onclick="yumOpenTeam('mix')" title="배합팀 업무포털로 바로 가기"><i></i>배합팀<span> 포털 ↗</span></button><button type="button" style="--c:#12A39A" onclick="yumOpenTeam('ster')" title="멸균팀 업무포털로 바로 가기"><i></i>멸균팀<span> 포털 ↗</span></button><button type="button" style="--c:#3062D8" onclick="yumOpenTeam('pack')" title="포장팀 업무포털로 바로 가기"><i></i>포장팀<span> 포털 ↗</span></button></div>
     <div class="sp"></div><span class="chip" id="tb-sync" style="background:rgba(255,255,255,.1);color:var(--blue-soft);border:none;font-size:11px">실시간 · 기기 내</span>
     <button class="tbtn" title="내 결재함" onclick="App.go('#/approval')">✉<span class="dot" id="tb-appr" style="display:none">0</span></button>
     <button class="tbtn" title="공지" onclick="App.go('#/notice')">🔔</button>
@@ -27568,6 +27569,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-180',tag:'ui',t:'팀 포털 바로 가기를 상단으로',by:'함진식',ds:'생산 현황에 있던 착즙팀 · 배합팀 · 멸균팀 · 포장팀 포털 버튼을 상단 통합검색 옆으로 옮겨 어느 화면에서나 보이게 (휴대폰에서는 생산 현황에 그대로)'},
  {d:'12.24',v:'v.15-179',tag:'fix',t:'포장 일지 결재함 · 서명 · 정지 현황 · 칸 글자',by:'함진식',ds:'결재함에서 포장1팀 · 포장2팀 일지가 서로 보임 · 완제품 용량 검증 일보 등 결재란이 겹쳐 그려지는 양식에서 다른 사람 서명을 내 이름으로 바꿀 수 있음 · 기계 정지 현황이 2건이어도 정지 횟수 · 시간을 한 번만 계산하고, 직접 쓴 일지가 있으면 자동 작성본은 휴지통으로 · 좁은 칸의 숫자는 칸에 맞게 줄여 다 보이게'},
  {d:'12.24',v:'v.15-178',tag:'fix',t:'DE생산 현황 일보가 한 호기만 남던 문제',by:'함진식',ds:'D호기를 쓴 뒤 다시 열면 D호기 일지가 그대로 열려 E · F호기로 덮어써지던 것을 고침 — 호기마다 따로 저장되고, 저장된 일지의 호기를 바꾸면 새로 쓸지 고칠지 먼저 물음'},
  {d:'12.24',v:'v.15-177',tag:'fix',t:'DE생산 현황 일보 12시 칸이 지워지던 문제',by:'함진식',ds:'DE생산 · 선물포장 현황 일보에서 9시나 15시 칸을 쓰면 12시 칸이 지워지거나 다른 숫자로 바뀌던 것을 고침'},
@@ -29282,5 +29284,10 @@ document.addEventListener('focusin',function(e){tip(e.target)},true);document.ad
 setInterval(function(){try{if(!document.hidden&&document.getElementById('docpaper'))all()}catch(e){}},1200);
 })();
 </script>
+<style>/* 2026-12-24 팀 포털 바로 가기: 생산 현황 → 상단 통합검색 옆 (모든 화면) */
+#tb-teams{display:flex;gap:6px;flex:none}#tb-teams button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:999px;background:#fff;color:#12243f;font-size:12.5px;font-weight:800;white-space:nowrap;border:0;cursor:pointer}#tb-teams button:hover{background:#EAF0FB}#tb-teams i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}#tb-teams span{white-space:pre}
+@media(min-width:901px){#page-app .topbar .gsearch{min-width:110px}#page-app .topbar .sp{flex:0 1 0px;margin-left:auto}}
+@media(max-width:1640px){#tb-teams span{display:none}}@media(max-width:1420px) and (min-width:901px){#page-app .topbar .logo b{display:none}}@media(max-width:1180px) and (min-width:901px){#page-app .topbar .logo span,#page-app .topbar .div{display:none}#page-app .topbar{gap:10px}#tb-teams{gap:4px}#tb-teams button{padding:0 8px;font-size:12px}#page-app .topbar .usermenu .ut{display:none}}
+@media(min-width:901px){.pm-links{display:none!important}}@media(max-width:900px){#tb-teams{display:none}}</style>
 </body>
 </html>
