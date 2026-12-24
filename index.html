@@ -6686,6 +6686,7 @@ function base(){if(!DB||!DB.data)return null;if(!DB.data.schedules)DB.data.sched
  var f=DB.data.schedules;if(f.staff&&f.fx2!=='5'){f.fx2='5';f.staff.forEach(function(p){if(STMAP[p.n])p.st=STMAP[p.n];if(p.n==='황용식')p.fx='오전'})}
  if(f.staff&&f.fx4!=='1'){f.fx4='1';var LDS=['윤인기','조성빈','조의석','정웅','표상욱'];f.staff.forEach(function(p){if(LDS.indexOf(String(p.n).replace(/\s+/g,''))>=0){p.lead=true;p.ls='오전,정상,오후'}})}
  /* 2026-12-02 신입 4명 정식 편성 인원으로 (공정 배합 · 근무 시간대 제한 없음 · 요일 제외 없음) */if(f.staff&&f.fx5!=='1'){f.fx5='1';['강형준','김주성','문원희','이송용'].forEach(function(n){if(!f.staff.some(function(p){return String(p.n).replace(/\s+/g,'')===n}))f.staff.push({n:n,st:'배합',lead:false,ls:'오전,정상,오후',active:true,fx:'',exclDow:'',maxConsec:6,minWeekOff:1})})}
+ /* 2026-12-24 포장2팀에서 온 인원 */if(f.staff&&f.fx6!=='1'){f.fx6='1';['안경빈'].forEach(function(n){if(!f.staff.some(function(p){return String(p.n).replace(/\s+/g,'')===n}))f.staff.push({n:n,st:'배합',lead:false,ls:'오전,정상,오후',active:true,fx:'',exclDow:'',maxConsec:6,minWeekOff:1})})}
  if(f.staff&&f.fx3!=='1'){f.fx3='1';f.staff.forEach(function(p){if(p.exclDow==null)p.exclDow=defExcl(p.n);if(p.maxConsec==null)p.maxConsec=6;if(p.minWeekOff==null)p.minWeekOff=1})}
  return f.staff}
 function allStaff(){try{base()}catch(e){}return (DB.data.schedules&&DB.data.schedules.staff)||[]}
@@ -7603,12 +7604,12 @@ window.PlanConv={thisWeek:function(){var k=thisWeekKey();if(k&&k!==CUR_WEEK)Plan
 <script id="workschedjs">
 (function(){
 if(window.WorkSched)return;
-var ROSTER='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기,강형준,김주성,문원희,이송용'.split(',');
+var ROSTER='황용식,우정균,이인철,임성주,윤인기,조성빈,조의석,채승엽,이원석,이연우,김진명,정웅,표상욱,이상민,김민성,목진웅,김용찬,이범직,장영빈,김승기,안경빈,강형준,김주성,문원희,이송용'.split(',');
 var WD=['월','화','수','목','금','토','일']; /* 요일 라벨 (월요일 시작) */
 var TEAMS=['배합','착즙','지원'];
 /* 4층(우정균,김진명)은 별도 그룹을 만들지 않고 지원 인원 풀에 포함해 관리합니다 */
 var TEAM3={'황용식':'착즙','채승엽':'착즙','이원석':'착즙','이연우':'착즙','목진웅':'착즙','장영빈':'착즙',
- '윤인기':'배합','조성빈':'배합','조의석':'배합','김용찬':'배합','김승기':'배합','정웅':'배합','표상욱':'배합','이상민':'배합','김민성':'배합','이범직':'배합','강형준':'배합','김주성':'배합','문원희':'배합','이송용':'배합',
+ '윤인기':'배합','조성빈':'배합','조의석':'배합','김용찬':'배합','김승기':'배합','정웅':'배합','표상욱':'배합','이상민':'배합','김민성':'배합','이범직':'배합','안경빈':'배합','강형준':'배합','김주성':'배합','문원희':'배합','이송용':'배합',
  '이인철':'지원','임성주':'지원','우정균':'지원','김진명':'지원'};
 var TEAM_SIZE={배합:0,착즙:0,지원:0};ROSTER.forEach(function(n){TEAM_SIZE[TEAM3[n]]++});
 function defaultTeamReq(total){
@@ -7618,7 +7619,7 @@ function defaultTeamReq(total){
 /* 2026-11-25 퇴사자: 퇴사일이 그 달 1일 이전(같은 날 포함)이면 그 달 근무편성 · 희망휴무 · 휴일체크표에서 뺌 (예: 김민성 2026-12-01 퇴사 → 12월부터 제외, 11/30까지는 그대로) */
 function LV(){var W=D();W.leavers=W.leavers||[];if(!W.lvSeed1){W.lvSeed1=1;if(!W.leavers.some(function(x){return x.n==='김민성'}))W.leavers.push({n:'김민성',from:'2026-12-01'})}return W.leavers}
 /* 2026-12-02 신입 4명(2026-11-03 배합팀 입사): 12월부터 정식 근무편성 인원 (주말 · 모든 근무 가능) — 11월까지는 명단에 없음(그때는 「신입 지원 근무」로 따로 표시) */
-var JOIN={'강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};window.yumWsJoin=JOIN;
+var JOIN={'안경빈':'2026-12','강형준':'2026-12','김주성':'2026-12','문원희':'2026-12','이송용':'2026-12'};window.yumWsJoin=JOIN;
 window.yumWsLeft=function(n,ym){try{var k=String(n||'').replace(/\s+/g,'');ym=String(ym||'').slice(0,7);if(JOIN[k]&&ym<JOIN[k])return true;return LV().some(function(x){return String(x.n).replace(/\s+/g,'')===k&&x.from&&x.from<=ym+'-01'})}catch(e){return false}};
 window.yumWsLeavers=function(){return LV()};
 /* 2026-12-24 인시 · 근태 · 노무비 화면에서 뺄 퇴사자: 퇴사한 달부터 이름을 안 보임 (그 전 달 기록과 인시 합계는 그대로) */
@@ -27231,7 +27232,7 @@ function finish(R,period,heads){/* period: {mo,d0,mo2,d1} · heads: [일 숫자 
  var e=new Date(m);e.setDate(m.getDate()+6);
  R.key=key;R.days=days;R.ds=ds;R.range=(m.getMonth()+1)+'월 '+m.getDate()+'일 ~ '+(e.getMonth()+1)+'월 '+e.getDate()+'일';
  R.off=['','','','','','',''].map(function(z,i){return names(['휴무자','배합 휴무','착즙 휴무','4층 휴무'].map(function(k){return (R.single[k]||[])[i]||''}))});['배합 휴무','착즙 휴무','4층 휴무'].forEach(function(k){delete R.single[k]});R.sup=(R.single['1팀 지원']||['','','','','','','']).map(function(v){return v||'-'});
- /* 같은 날 근무 칸과 휴무 칸에 같이 적힌 사람 */ R.dup=[];R.off.forEach(function(v,i){var o={};String(v).split(',').forEach(function(x){if(x)o[K(x)]=1});Object.keys(R.g).forEach(function(k){String(R.g[k][1][i]||'').split(',').forEach(function(x){if(x&&o[K(x)]&&!/수련회/.test(x))R.dup.push(days[i]+'일 '+x)})})});
+ /* 같은 날 근무 칸과 휴무 칸에 같이 적힌 사람 */ R.dup=[];R.dupW=[];R.off.forEach(function(v,i){var o={};String(v).split(',').forEach(function(x){if(x)o[K(x)]=1});Object.keys(R.g).forEach(function(k){String(R.g[k][1][i]||'').split(',').forEach(function(x){if(!x||!o[K(x)]||/수련회/.test(x))return;if(k==='4층|'){R.off[i]=R.off[i].split(',').filter(function(z){return K(z)!==K(x)}).join(',');R.dupW.push(days[i]+'일 '+x)}else R.dup.push(days[i]+'일 '+x)})})});
  var n=0;Object.keys(R.g).forEach(function(k){R.g[k][1].forEach(function(v){if(v)n++})});if(!n)throw new Error('근무자 이름을 하나도 읽지 못했습니다');
  return R}
 
@@ -27366,7 +27367,7 @@ function preview(w,fname){LAST={w:w,f:fname};var ex=(DB.data.weeklyPlans||{})[w.
  var sx=[['휴무자',w.off]].concat(Object.keys(w.single).filter(function(k){return k!=='휴무자'}).map(function(k){return [k,w.single[k]]})).map(function(r){return '<tr><th>'+esc(r[0])+'</th>'+r[1].map(function(v){return '<td>'+esc(v||'')+'</td>'}).join('')+'</tr>'}).join('');
  U.modal('근무표 파일 확인 — '+w.range,
   '<style>.wpu-t{width:100%;border-collapse:collapse;font-size:12.5px}.wpu-t th,.wpu-t td{border:1px solid #E2E8F0;padding:4px 5px;text-align:center;vertical-align:top}.wpu-t th{background:#F8FAFC;white-space:nowrap}.wpu-t small{color:#64748B}</style>'+
-  '<p style="font-size:13px;margin:0 0 8px">파일 <b>'+esc(fname)+'</b>에서 읽은 내용입니다. 맞으면 「주간근무계획표에 넣기」를 누르세요.'+((w.dup||[]).length?'<br><b style="color:#B42318">근무와 휴무에 같이 적힌 사람: '+esc(w.dup.join(', '))+'</b>':'')+((w.unk||[]).length?'<br><b style="color:#B42318">읽지 못한 줄: '+esc(w.unk.join(', '))+'</b>':'')+(w.nogrid?'<br><b style="color:#B42318">표 선을 찾지 못했습니다 — 정상 칸과 휴무자 칸을 꼭 확인하세요.</b>':'')+(ex?'<br><b style="color:#B45309">이 주('+esc(w.range)+') 주간근무계획표가 이미 있어 이 내용으로 바뀝니다.</b>':'')+'</p>'+
+  '<p style="font-size:13px;margin:0 0 8px">파일 <b>'+esc(fname)+'</b>에서 읽은 내용입니다. 맞으면 「주간근무계획표에 넣기」를 누르세요.'+((w.dupW||[]).length?'<br><b style="color:#B45309">4층 근무로 넣음 (휴무에도 적힘): '+esc(w.dupW.join(', '))+'</b>':'')+((w.dup||[]).length?'<br><b style="color:#B42318">근무와 휴무에 같이 적힌 사람: '+esc(w.dup.join(', '))+'</b>':'')+((w.unk||[]).length?'<br><b style="color:#B42318">읽지 못한 줄: '+esc(w.unk.join(', '))+'</b>':'')+(w.nogrid?'<br><b style="color:#B42318">표 선을 찾지 못했습니다 — 정상 칸과 휴무자 칸을 꼭 확인하세요.</b>':'')+(ex?'<br><b style="color:#B45309">이 주('+esc(w.range)+') 주간근무계획표가 이미 있어 이 내용으로 바뀝니다.</b>':'')+'</p>'+
   '<div style="overflow-x:auto"><table class="wpu-t">'+th+tr+sx+'</table></div>'+
   '<p style="font-size:12px;color:#64748B;margin:8px 0 0">넣으면: 주간근무계획표 게시 · 그 주 근무 기록과 휴무 개수 · 휴일체크표 다시 계산 · 생산작업일보 근무현황 이름이 이 표대로 들어갑니다.</p>',
   {size:'lg',foot:'<button class="btn btn-o btn-sm" onclick="U.closeModal()">취소</button><button class="btn btn-p btn-sm" onclick="yumWpUpload.ok()">주간근무계획표에 넣기</button>'})}
@@ -27620,6 +27621,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.24',v:'v.15-190',tag:'ppl',t:'근무 명단 1명 추가 · 4층 근무 우선',by:'함진식',ds:'포장2팀에서 온 배합 인원 1명을 12월부터 근무 명단에 넣었습니다. 근무표 PDF에서 4층 근무와 휴무에 같이 적힌 사람은 근무로 넣고 저장 전에 알려 줍니다.'},
  {d:'12.24',v:'v.15-189',tag:'fix',t:'근무표 PDF: 배합·착즙·4층 휴무와 배합정상 줄 읽기',by:'함진식',ds:'실제 근무표 양식의 배합 휴무 · 착즙 휴무 · 4층 휴무 줄을 휴무자로, 배합정상 줄을 따로 읽습니다. 빠지던 근무 시각도 읽고, 모르는 줄이 있으면 저장 전에 알려 줍니다.'},
  {d:'12.24',v:'v.15-188',tag:'fix',t:'근무표: 휴무자가 정상 칸에 섞이던 것 수정',by:'함진식',ds:'근무표 PDF를 읽을 때 표의 칸 선으로 줄을 나눠 휴무자가 정상 칸으로 들어가지 않습니다. 부문포털 주간근무계획표도 휴무자를 근무 칸에 표시하지 않습니다.'},
  {d:'12.24',v:'v.15-187',tag:'ap',t:'결재함: 팀장 이상은 같은 목록 · 같은 숫자',by:'함진식',ds:'팀장 · 부문장 · 최고관리자가 모든 팀 일지를 똑같이 봅니다. 결재 · 반려 · 인쇄는 권한이 있는 팀 일지에만 할 수 있습니다. 배합팀 업무포털 「근무」에서 근무표 PDF를 올릴 수 있습니다.'},
