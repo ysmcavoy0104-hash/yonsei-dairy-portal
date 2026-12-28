@@ -12874,7 +12874,7 @@ var ROLE=/(일반 사용자|시스템 관리자|최고관리자|결재권자)\s*
 function clean(n){
  if(n==null)return n;var s=String(n).replace(/\s+/g,' ').trim();
  if(s.indexOf(' · ')>=0)s=s.split(' · ')[0];
- s=s.replace(ROLE,'').trim();
+ s=s.replace(ROLE,'').trim()||s;   /* 2026-12-28 이름 자체가 「최고관리자」인 계정은 지우지 않음 (서명이 저장 뒤 사라지던 원인) */
  return s;
 }
 window.yumCleanSignName=clean;
@@ -12890,7 +12890,7 @@ function wrap(){
  w.__fixed=1;window.yumSignName=w;
 }
 /* 이미 저장된 서명 정리 */
-function fixSigns(sg){var ch=false;if(!sg)return false;Object.keys(sg).forEach(function(k){var s=sg[k];if(s&&s.name){var c=clean(s.name);if(c!==s.name){s.name=c;ch=true}}});return ch}
+function fixSigns(sg){var ch=false;if(!sg)return false;Object.keys(sg).forEach(function(k){var s=sg[k];if(s&&!s.name&&s.id==='u-admin2'&&s.at){s.name='최고관리자';ch=true;return}if(s&&s.name){var c=clean(s.name);if(c!==s.name){s.name=c;ch=true}}});return ch}
 function fixAll(render){
  var ch=false;
  try{(DB.data.docs||[]).forEach(function(d){if(fixSigns(d.signs))ch=true;
@@ -27645,6 +27645,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-195',tag:'doc',t:'최고관리자 서명이 사라지던 문제',by:'함진식',ds:'최고관리자 계정으로 서명하고 저장하면 이름이 지워져 서명이 없어지던 것을 고쳤습니다. 이름만 지워진 채 남아 있던 서명도 다시 나옵니다.'},
  {d:'12.28',v:'v.15-194',tag:'oee',t:'C호기 OEE 시작',by:'함진식',ds:'12월 23일 생산부터 C호기도 OEE에 들어갑니다. 기준 속도 시간당 6,000개, 표준시간은 작업준비 30분 · SIP 60분 · CIP 120분이고, 후포장(캡 · 잉크젯 · 핫멜트) 정지는 C호기 설비 정지로 봅니다.'},
  {d:'12.28',v:'v.15-193',tag:'oee',t:'자재 대기 분류 · 타임라인 멸균 구간',by:'함진식',ds:'기계 정지 현황에서 트레이 · 빨대라는 말만 있으면 자재 대기로 넣던 것을 고쳤습니다. 자재가 없거나 기다린 정지만 자재 대기로, 성형 불량 · 밀림 · 셋팅은 10분 기준 순간정지 · 고장으로 봅니다. 설비 타임라인은 일지에 멸균완료 시각이 없으면 SIP 시작부터 생산 시작까지 전부 멸균으로 칠하던 것을, SIP 표준시간과 그 뒤 대기로 나눠 보여 줍니다. OEE 값은 그대로입니다.'},
  {d:'12.28',v:'v.15-192',tag:'mix',t:'배합 공정 KPI 빈 화면',by:'함진식',ds:'오늘 일지가 아직 없으면 기록이 있는 최근 7일(없으면 30일)을 먼저 보여 줍니다. 자료 한 줄이 잘못돼도 화면 전체가 비지 않게 했습니다.'},
