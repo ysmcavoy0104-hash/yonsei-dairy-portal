@@ -25826,7 +25826,7 @@ function hasSignBox(f){if(!f)return true;if(WORKF.indexOf(f.code)>=0)return fals
 function curForm(){var id=window.__yumDocId||(window.__CURDOC&&window.__CURDOC.id),d=id?docs().filter(function(x){return x.id===id})[0]:null;if(d)return formOf(d);var sel=document.getElementById('nf-form'),fid=(sel&&sel.value)||window.__yumFormId||window.__PICKFORM;return forms().filter(function(x){return x.id===fid})[0]||null}
 function needSign(){try{U.toast('결재란 「작성」 칸에 서명하세요. 서명한 뒤에 「결재하기」를 누를 수 있습니다.','bad')}catch(e){alert('결재란 「작성」 칸에 서명하세요.')}}
 function canSub(d){return !!(d&&live(d)&&d.status==='saved'&&(!d.ap2||(d.ap2.stage==='reject'&&!(d.apSub&&String(d.apSub)>String(d.ap2.rejAt||'')))))}
-function submit(ids){try{if(window.yumAIRev&&!yumAIRev.gate(ids))return 0}catch(e){}var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(window.yumExtBlock&&yumExtBlock(d))return;d.apSub=new Date(Math.max(Date.now(),(Date.parse(d.ap2&&d.ap2.rejAt||'')||0)+1,(Date.parse(d.updatedAt||'')||0)+1)).toISOString();d.apSubBy=(u||{}).name||'';d.updatedAt=d.apSub;d.version=(+d.version||1)+1;n++});   /* 2026-12-02 수정 시각 · 판 올림 — 안 올리면 서버와 맞출 때 예전 사본이 이겨 「올렸습니다」가 떠도 결재로 안 넘어갔음 */
+function submit(ids){try{if(window.yumAIRev&&!yumAIRev.gate(ids))return 0}catch(e){}var u=me(),n=0,ns=0;ids.forEach(function(id){var d=docs().filter(function(x){return x.id===id})[0];if(!canSub(d))return;if(!docSigned(d)&&hasSignBox(formOf(d))){ns++;return}if(window.yumExtBlock&&yumExtBlock(d))return;d.apSub=new Date(Math.max(Date.now(),(Date.parse(d.ap2&&d.ap2.rejAt||'')||0)+1,(Date.parse(d.ap2Del||'')||0)+1,(Date.parse(d.updatedAt||'')||0)+1)).toISOString();d.apSubBy=(u||{}).name||'';d.updatedAt=d.apSub;d.version=(+d.version||1)+1;n++});   /* 2026-12-02 수정 시각 · 판 올림 — 안 올리면 서버와 맞출 때 예전 사본이 이겨 「올렸습니다」가 떠도 결재로 안 넘어갔음 */
  if(n){save();route();try{U.toast('결재함으로 올렸습니다 ('+n+'건). 이제 팀장 이상만 고칠 수 있습니다.'+(ns?' · 서명 안 된 '+ns+'건은 빼고 올림 — 일지를 열어 서명하세요':''),'ok')}catch(e){}}else if(ns)needSign();return n}
 /* 2026-12-04 결재 바로 됐는지 판정 (결재 점검 · 자동 정리 공통)
    팀장 결재 = 팀장 본인 또는 그 팀 대리가 「결재」를 누른 기록 · 부문장 결재 = 이국진 부문장이 누른 기록 (최고관리자 · 시스템이 대신 누른 것은 결재 아님) */
@@ -25876,6 +25876,7 @@ function route(){var u=me();if(!u||!DB.data||!DB.data.docs)return;unroute();rele
  /* 2026-12-02 팀장 이름 없이 「팀장 결재 대기」로 멈춰 있던 일지(팀 미지정) → 부문장 결재로 */
  DB.data.docs.forEach(function(d){var A=d&&d.ap2;if(!live(d)||!A||A.stage!=='lead'||!A.lead||String(A.lead.name||'').trim())return;A.lead.st='ok';A.lead.at=nowIso();A.lead.auto=1;A.lead.name='(팀 미지정)';A.stage='head';A.hist=(A.hist||[]).concat([{t:nowIso(),a:'팀장 없음 → 부문장 결재로',by:'시스템'}]);d.updatedAt=nowIso();d.version=(+d.version||1)+1;ch++});
  DB.data.docs.forEach(function(d){if(!live(d)||d.status!=='saved'||!d.apSub)return;var A=d.ap2;
+  if(!A&&oldSub(d)){d.apSub=null;d.apSubBy='';d.updatedAt=new Date(Math.max(Date.now(),(Date.parse(d.updatedAt||'')||0)+1)).toISOString();d.version=(+d.version||1)+1;ch++;return}
   if(A){if(!(A.stage==='reject'&&String(d.apSub)>String(A.rejAt||'')))return}   /* 반려 뒤 고쳐서 다시 「결재하기」 하면 다시 올림 */
   var team=teamOfDoc(d),ln=LEADS[team],L=ln?userByName(ln):null,H=headUser(),au=users().filter(function(x){return x.id===d.authorId})[0];
   var TU=new Date(Math.max(Date.now(),(Date.parse(d.updatedAt||'')||0)+1,(A&&A.hist||[]).reduce(function(m,h){return Math.max(m,Date.parse(h&&h.t||'')||0)},0)+1)).toISOString();
@@ -26144,6 +26145,7 @@ function apMergeWrap(){if(!window.SupaSync||!SupaSync.mergeState||SupaSync.merge
    var del=[String(d.ap2Del||''),String(o.ap2Del||'')].sort().pop();if(del&&del!==String(d.ap2Del||'')){W().ap2Del=del}
    if(o.ap2&&lastT(o.ap2)>del&&(!d.ap2||lastT(o.ap2)>lastT(d.ap2))){W().ap2=o.ap2}
    else if(d.ap2&&del&&lastT(d.ap2)<del){W();delete nd.ap2}   /* 지운 뒤의 예전 결재 정보는 살리지 않음 */
+   if(oldSub(nd||d)){W().apSub=null;nd.apSubBy=''}
    return nd||d});}catch(e){}return out};SupaSync.mergeState.__ap2m=1})()}
 try{apMergeWrap();setTimeout(apMergeWrap,0);setTimeout(apMergeWrap,4000)}catch(e){}
 
@@ -26374,14 +26376,17 @@ window.yumRestore={plan:rstPlan,open:rstOpen,apply:rstApply};
 function autoRst(){var u=me();if(!canRst(u))return 0;var now=Date.now();var L=rstPlan().filter(function(x){return x.c.auto&&!wip(x.d)&&(apDone(x.d)||(settledDay(dayOf(x.d))&&!busy(x.d,now)))});   /* 쓰는 중일 수 있는 일지는 자동으로 고치지 않음 */if(!L.length)return 0;var r=rstApply(L);if(r.n)try{U.toast('중복 정리된 사본에서 일지 '+r.n+'건의 내용 · 서명을 되살렸습니다.','ok')}catch(e){}return r.n}
 /* 2026-12-08 작성자 서명 없이 결재에 올라간 일지(예전 「날짜 지나면 자동으로 올림」 등) → 팀장이 아직 결재 안 했으면 「결재 전」으로 되돌리고 작성자에게 알림
    (서명은 작성자 본인만 — 대신 넣지 않음) · 팀장 이상이 이미 결재한 것은 그대로 두고 결재 점검에만 표시 */
+/* 2026-12-28 「결재 전」으로 되돌린 뒤의 예전 상신 시각(apSub)인지 — 되돌린 시각(ap2Del)보다 앞이고 작성 서명이 없으면 무효.
+   다른 기기 사본과 합칠 때 예전 시각이 되살아나 올림 ↔ 되돌림이 끝없이 반복되던 원인 */
+function oldSub(d){return !!(d&&!d.ap2&&d.apSub&&d.ap2Del&&String(d.apSub)<String(d.ap2Del)&&hasSignBox(formOf(d))&&!docSigned(d))}
 function unsignedUp(){return docs().filter(function(d){var A=d.ap2;return A&&A.stage==='lead'&&!(A.hist||[]).some(function(h){return /^결재/.test(h&&h.a||'')})&&hasSignBox(formOf(d))&&!docSigned(d)})}
-function pullUnsigned(){var u=me();if(!canRst(u))return 0;var L=unsignedUp();if(!L.length)return 0;var now=new Date().toISOString(),toW={};
- L.forEach(function(d){delete d.ap2;d.ap2Del=now;d.apSub=null;d.apSubBy='';d.updatedAt=now;d.version=(+d.version||1)+1;try{(d.audit=d.audit||[]).push({at:now,actor:(u||{}).name||'',action:'결재 되돌림',detail:'작성자 서명 없이 결재에 올라가 있어 결재 전으로 되돌림 — 서명 후 다시 결재하기'})}catch(e){}var tm=teamOfDoc(d)||'';(toW[tm]=toW[tm]||[]).push(d)});
+function pullUnsigned(){var u=me();if(!canRst(u))return 0;var L=unsignedUp();if(!L.length)return 0;var now=new Date().toISOString(),toW={},fresh=0;
+ L.forEach(function(d){var again=((d.audit||[]).slice(-1)[0]||{}).action==='결재 되돌림',dt=new Date(Math.max(Date.parse(now),(Date.parse(d.apSub||'')||0)+1,(Date.parse(d.updatedAt||'')||0)+1)).toISOString();delete d.ap2;d.ap2Del=dt;d.apSub=null;d.apSubBy='';d.updatedAt=dt;d.version=(+d.version||1)+1;if(again)return;/* 같은 되돌림을 또 적거나 또 알리지 않음 */fresh++;try{(d.audit=d.audit||[]).push({at:now,actor:(u||{}).name||'',action:'결재 되돌림',detail:'작성자 서명 없이 결재에 올라가 있어 결재 전으로 되돌림 — 서명 후 다시 결재하기'})}catch(e){}var tm=teamOfDoc(d)||'';(toW[tm]=toW[tm]||[]).push(d)});
  save();try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data)}}catch(e){}
  /* 2026-12-08 교대근무라 누가 어느 아이디로 들어올지 모름 → 작성자 한 명이 아니라 그 팀 팀원 전체 + 팀장(대리)에게 알림 */
  Object.keys(toW).forEach(function(tm){var ids={};users().forEach(function(x){if(x&&x.status!=='deleted'&&tm&&teamOfUser(x)===tm)ids[x.id]=1});toW[tm].forEach(function(d){if(d.authorId)ids[d.authorId]=1});var ld=tm&&userByName(LEADS[tm]);if(ld)ids[ld.id]=1;var dp=tm&&depOf(tm);if(dp&&dp.uid)ids[dp.uid]=1;
   notify(Object.keys(ids),(tm?tm+' · ':'')+'서명 후 다시 결재해 주세요 ('+toW[tm].length+'건)',toW[tm].map(function(d){return md(dayOf(d))+' '+(formOf(d).name||'')}).slice(0,4).join(', ')+(toW[tm].length>4?' 외':'')+' — 작성 서명 없이 결재에 올라가 있던 일지입니다 · 결재함 「결재 전 일지」에서 열어 「작성」에 서명하고 「결재하기」',ROUTE+'?t=pre','ap2-sign')});
- try{U.toast('서명 없이 결재에 올라간 일지 '+L.length+'건을 결재 전으로 되돌렸습니다 — 그 팀 팀원 전체에게 「서명 후 다시 결재」 알림을 보냈습니다.','ok')}catch(e){}try{if(/^#\/ap2/.test(location.hash))paint()}catch(e){}return L.length}
+ if(fresh)try{U.toast('서명 없이 결재에 올라간 일지 '+fresh+'건을 결재 전으로 되돌렸습니다 — 그 팀 팀원 전체에게 「서명 후 다시 결재」 알림을 보냈습니다.','ok')}catch(e){}try{if(/^#\/ap2/.test(location.hash))paint()}catch(e){}return L.length}
 function tidy(){if(window.yumDocFresh&&!yumDocFresh())return;try{fixWrong()}catch(e){console.warn('[잘못 정리된 일지]',e)}try{dedupRun()}catch(e){console.warn('[중복 정리]',e)}try{autoRst()}catch(e){console.warn('[복원]',e)}try{pullUnsigned()}catch(e){console.warn('[서명 없는 결재]',e)}}
 window.yumAp2Tidy={run:tidy,unsigned:unsignedUp};
 setTimeout(function(){try{if(DB.data&&me()&&window.__yumIdbOK)tidy()}catch(e){}},12000);setInterval(function(){try{if(DB.data&&me()&&window.__yumIdbOK)tidy()}catch(e){}},2*60e3);window.addEventListener('hashchange',function(){if(/^#\/ap2/.test(location.hash||''))setTimeout(function(){try{if(DB.data&&me()&&window.__yumIdbOK)tidy()}catch(e){}},1500)});
@@ -27658,7 +27663,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
- {d:'12.28',v:'v.15-204',tag:'ap',t:'결재함 건수가 바뀌고 일지가 사라졌다 나오던 문제 · DE일보 양식',by:'함진식',ds:'다른 기기에서 고친 최신 일지를 받기 전에 자동 정리가 먼저 돌아 옛 사본으로 덮어쓰던 것을 막았습니다. 맞추는 동안에는 건수 대신 …이 나옵니다. DE생산 현황 일보는 「가동 시간」 제목을 없애고 소비기한 · 생산 시작 · 생산 종료를 오른쪽 한 칸에 모았고 Tray 칸을 넓혔습니다.'},
+ {d:'12.28',v:'v.15-204',tag:'ap',t:'결재함 건수가 바뀌고 일지가 사라졌다 나오던 문제 · DE일보 양식',by:'함진식',ds:'다른 기기에서 고친 최신 일지를 받기 전에 자동 정리가 먼저 돌아 옛 사본으로 덮어쓰던 것과, 작성 서명이 없는 일지가 결재 올림 ↔ 되돌림을 끝없이 반복하던 것을 막았습니다. 맞추는 동안에는 건수 대신 …이 나옵니다. DE생산 현황 일보는 「가동 시간」 제목을 없애고 소비기한 · 생산 시작 · 생산 종료를 오른쪽 한 칸에 모았고 Tray 칸을 넓혔습니다.'},
  {d:'12.28',v:'v.15-203',tag:'mix',t:'배합 KPI: Cpk 화면이 비는 일 방지',by:'함진식',ds:'배합비 자료를 읽지 못해도 제품별 Brix 결과와 상세 숫자는 그대로 나오게 했습니다.'},
  {d:'12.28',v:'v.15-202',tag:'doc',t:'근무일보 인쇄: 조 · 중 · 석 · 야식 0.5 한 줄로',by:'함진식',ds:'배합 · 착즙 · 가공1팀 근무일보를 인쇄할 때 식사 칸의 0.5 · 1.0이 두 줄로 갈라져 칸이 아래로 늘어나던 것을 고쳤습니다. 배합팀 업무포털 공정 KPI의 Cpk 화면에 「배합비 규격 대조」를 추가했습니다.'},
  {d:'12.28',v:'v.15-201',tag:'mix',t:'제품별 Brix 결과를 배치별 위아래 그래프로 변경',by:'함진식',ds:'배합팀 업무포털 Cpk 화면에서 배치 하나하나가 규격보다 높은지 낮은지 위아래 점과 이어진 선으로 보이고, 마우스를 대면 그 배치의 상세 정보가 나옵니다. 뼈플러스 제품과 리얼검은약콩프로틴에 잘못 붙던 규격도 바로잡았습니다.'},
