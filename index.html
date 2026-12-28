@@ -24629,7 +24629,7 @@ function prodOf(ds){var P=(BK().d[ds]||{}).P;if(P&&P.prod!=null&&P.prod!=='')ret
  var a=((SEED.w||{}).act||{})[ds];if(a&&a.prod!=null)return {v:a.prod,src:'엑셀'};if(ds>=today())return {v:null,src:''};var pk=pkLiters(ds);if(pk!=null)return {v:pk,src:'포장 생산량 × 용량'};var p=prodAuto(ds);return {v:p,src:p!=null?'멸균 일지':''}}
 /* 2026-12-18 가공 생산량(L) = 포장 호기별 생산량(개) × 용량(ml) ÷ 1000 (포장팀 포털 일보) */
 /* 2026-12-28 규격표에서 못 찾는 제품의 용량 (보고방 시트 생산량과 맞춰 확인한 것만) */
-function mlKnown(h,it){it=String(it||'').replace(/\s+/g,'');if(it.indexOf('/')>=0)return 0;
+function mlKnown(h,it){it=String(it||'').replace(/\s+/g,'');if(h==='E'&&it&&it.split('/').every(function(x){return /세브란스케어/.test(x)}))return 200;/* 2026-12-28 E호기 세브란스케어 = 200ml (사용자 확인) */if(it.indexOf('/')>=0)return 0;if(h==='E'&&/고단백pro플레인/i.test(it))return 240;
  if(h==='F'&&/연세멸균유|연세플레인두유/.test(it))return 200;if(h==='B'&&/건국멸균유/.test(it))return 200;
  if(h==='A'&&/키짱유산균중국/.test(it))return 125;if(h==='A'&&/세브란스구수한맛/.test(it))return 150;return 0}
 function pkLiters(ds){try{var D=window.yumPkDaily?yumPkDaily(ds):null;if(!D)return null;var t=0,g=false;Object.keys(D).forEach(function(h){var m=D[h]||{},q=+String(m.qty||'').replace(/,/g,''),ml=+String(m.ml||'').replace(/[^\d.]/g,'');if(!(ml>0)&&q>0){var m0=/^\s*(125|180|190|200|235)\s/.exec(String(m.item||''));if(m0)ml=+m0[1]}if(!(ml>0)&&q>0&&window.yumPkMl)ml=+yumPkMl([m.item||''],ds,h)||0;if(!(ml>0)&&q>0)ml=mlKnown(h,m.item)||190;if(q>0&&ml>0){t+=q*ml/1000;g=true}});return g?Math.round(t):null}catch(e){return null}}
@@ -27663,6 +27663,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-205',tag:'ppl',t:'세브란스케어 · 고단백 PRO 플레인 용량',by:'함진식',ds:'E호기 세브란스케어는 200ml, 고단백 PRO 플레인은 240ml로 생산량(L)을 계산합니다. 용량을 못 찾아 190ml로 계산하던 경우에만 적용됩니다.'},
  {d:'12.28',v:'v.15-204',tag:'ap',t:'결재함 건수가 바뀌고 일지가 사라졌다 나오던 문제 · DE일보 양식',by:'함진식',ds:'다른 기기에서 고친 최신 일지를 받기 전에 자동 정리가 먼저 돌아 옛 사본으로 덮어쓰던 것과, 작성 서명이 없는 일지가 결재 올림 ↔ 되돌림을 끝없이 반복하던 것을 막았습니다. 맞추는 동안에는 건수 대신 …이 나옵니다. DE생산 현황 일보는 「가동 시간」 제목을 없애고 소비기한 · 생산 시작 · 생산 종료를 오른쪽 한 칸에 모았고 Tray 칸을 넓혔습니다.'},
  {d:'12.28',v:'v.15-203',tag:'mix',t:'배합 KPI: Cpk 화면이 비는 일 방지',by:'함진식',ds:'배합비 자료를 읽지 못해도 제품별 Brix 결과와 상세 숫자는 그대로 나오게 했습니다.'},
  {d:'12.28',v:'v.15-202',tag:'doc',t:'근무일보 인쇄: 조 · 중 · 석 · 야식 0.5 한 줄로',by:'함진식',ds:'배합 · 착즙 · 가공1팀 근무일보를 인쇄할 때 식사 칸의 0.5 · 1.0이 두 줄로 갈라져 칸이 아래로 늘어나던 것을 고쳤습니다. 배합팀 업무포털 공정 KPI의 Cpk 화면에 「배합비 규격 대조」를 추가했습니다.'},
