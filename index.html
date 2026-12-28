@@ -25193,7 +25193,12 @@ function sameLv(x,y){x=(x||[]).filter(function(v){return v!=null});y=(y||[]).fil
 function best(L,a,useH){var bi=null,bs=0;L.forEach(function(r){if(r._am)return;var sc=Math.max(sim(r.p,a.p),(r.names||[]).reduce(function(m,n){return Math.max(m,sim(n,a.p))},0));if(useH&&a.h&&r.h===a.h)sc+=0.6;if(useH&&a.lv&&sameLv(r.lv,a.lv))sc+=1;if(sc>bs){bs=sc;bi=r}});return bs>=0.55?bi:null}
 /* 멸균유(흰 우유) 제품은 혼합수율에 기록하지 않음 */
 function isSterMilk(n){n=String(n||'').replace(/\s+/g,'');return !!n&&(/멸균유/.test(n)||/^멸균(흰)?우유/.test(n))}
-window.yumMixNamesR=function(F,T){try{return rowsOf(F,T).map(function(r){return {p:r.p,h:r.h,d:r.d}})}catch(e){return []}};window.yumMixNames=function(D){try{return rowsOf(D,D).map(function(r){return {p:r.p,h:r.h}})}catch(e){return []}};function rowsOf(from,to){var S=store(),R=[],byD={};
+/* 2026-12-28 배합하지 않는 흰 우유류(비타민 · 저지방 · 더클래식 · 전용목장 · A2단백우유 …)와 「원액」은 혼합수율 표에서 뺌 — 맛 우유 · 두유 · 음료 · 엑셀에 적힌 지난 기록은 그대로 */
+function isPlainMilk(n){n=String(n||'').replace(/\s+/g,'');if(!n)return false;if(/^원액$/.test(n))return true;
+ if(/딸기|바나나|초코|초콜|커피|메론|멜론|맬론|라떼|쿠키|민트|솜사탕|스트로|티라미|피스타|옥수수|미숫|곡|흑임자|밀크티|두유|콩|프로틴|음료|요구르트|야쿠르트|주스|잣|아몬드|호두|당근|수정과|오트|락토/.test(n))return false;
+ return /비타민|저지방|더클래식|전용목장|A2단백우유|건강한우유|1A(멸균)?우유|가볍다우유|무항생제|멸균우유|우유멸균/i.test(n)}
+window.yumMixPlainMilk=isPlainMilk;
+window.yumMixNamesR=function(F,T){try{return rowsOf(F,T,1).map(function(r){return {p:r.p,h:r.h,d:r.d}})}catch(e){return []}};window.yumMixNames=function(D){try{return rowsOf(D,D,1).map(function(r){return {p:r.p,h:r.h}})}catch(e){return []}};function rowsOf(from,to,all){var S=store(),R=[],byD={};
  seed().forEach(function(r,i){if(r.d<from||r.d>to)return;var o=Object.assign({},r,{key:'x'+i,lv:(r.lv||[]).slice()});(byD[o.d]=byD[o.d]||[]).push(o)});
  for(var D=from;D<=to;D=addD(D,1)){
   var PL=planDay(D),L=byD[D]=byD[D]||[];
@@ -25218,6 +25223,7 @@ window.yumMixNamesR=function(F,T){try{return rowsOf(F,T).map(function(r){return 
  S.add.forEach(function(r,i){if(r.d>=from&&r.d<=to)(byD[r.d]=byD[r.d]||[]).push(Object.assign({lv:[]},r,{src:'add',key:'n'+(r.id||i)}))});
  Object.keys(byD).sort().forEach(function(D){byD[D].forEach(function(r){if(S.del[r.key]||r._drop)return;if(isSterMilk(r.p)||isSterMilk(r.planName))return;var o=S.ov[r.key];if(o){Object.keys(o).forEach(function(f){if(f[0]!=='_')r[f]=o[f]});r.edited=1}
   var cp=canon(r.p);if(cp!==r.p){r.p0=r.p;r.p=cp}
+  if(!all&&!/^[xn]/.test(r.key)&&isPlainMilk(r.p==='(품목 미기재)'?r.planName:r.p))return;
   if(r.U==null||r.lo==null||r.Y==null){var h=histOf(r.p),ex=!!hist()[norm(r.p)];['lo','hi','U','X','Y'].forEach(function(f){if((o&&(f in o))||(r.src==='add'&&r[f]===null))return;if(r[f]==null&&h[f]!=null){r[f]=h[f];r['_h'+f]=1;if(!ex)r._fz=1}});
    /* 같은 이름 기록에 그 값이 없으면 이름이 비슷한 다른 엑셀 기록에서 (2026-11-30) */
    ['U','Y','lo','hi'].forEach(function(f){if(r[f]!=null||(o&&(f in o))||(r.src==='add'&&r[f]===null))return;var H=hist(),bs=0,bv=null;Object.keys(H).forEach(function(x){if(H[x][f]==null)return;var v=sim(H[x].p||x,r.p);if(v>bs){bs=v;bv=H[x][f]}});if(bs>=0.7){r[f]=bv;r['_h'+f]=1;r._fz=1}})}
@@ -27680,6 +27686,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-208',tag:'mix',t:'혼합수율에서 흰 우유류 제외',by:'함진식',ds:'비타민 · 저지방 · 더클래식 · 전용목장우유 · A2단백우유 · 원액처럼 배합하지 않는 품목은 혼합수율 표에 나오지 않습니다. 딸기 · 바나나 같은 맛 우유와 지난 엑셀 기록은 그대로입니다.'},
  {d:'12.28',v:'v.15-207',tag:'ppl',t:'배합팀 근무일보 명단 빈 줄 정리',by:'함진식',ds:'빈 줄 아래에 혼자 남아 있던 마지막 이름을 한 줄 올려 다른 이름과 같은 칸에 넣었습니다. 총인원에서 빠지던 것도 함께 고쳤고, 아직 결재 올리지 않은 일지도 바로잡습니다.'},
  {d:'12.28',v:'v.15-206',tag:'ppl',t:'포장팀 인시 생산성을 보고방 엑셀과 맞춤 (12월 18~20일)',by:'함진식',ds:'12월 3주차 실 인시생산성 표의 18 · 19 · 20일 생산량 · 투입시간 · 인원을 포장1팀 · 2팀에 넣었습니다.'},
  {d:'12.28',v:'v.15-205',tag:'ppl',t:'세브란스케어 · 고단백 PRO 플레인 용량',by:'함진식',ds:'E호기 세브란스케어는 200ml, 고단백 PRO 플레인은 240ml로 생산량(L)을 계산합니다. 용량을 못 찾아 190ml로 계산하던 경우에만 적용됩니다.'},
