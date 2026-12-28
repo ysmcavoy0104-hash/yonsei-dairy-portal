@@ -26579,6 +26579,23 @@ function fixNm14(){try{var T=[];if(window.__WTPL&&window.__WTPL['FRM-014'])T.pus
  T.forEach(function(t){if(t.__nm14)return;var C={};(t.blocks||[]).forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){var m=x&&x.k&&/^m14_nm(\d+)$/.exec(x.k);if(m&&x.lab)C[+m[1]]=x})})});
   var ks=Object.keys(C).map(Number).sort(function(a,b){return a-b}),names=ks.map(function(k){return String(C[k].dv||'')});var i=names.indexOf('김민성');if(i<0){t.__nm14=1;return}names.splice(i,1);names.push('');ks.forEach(function(k,j){C[k].dv=names[j]});t.__nm14=1})}catch(e){}}
 fixNm14();setTimeout(fixNm14,3000);setInterval(fixNm14,30000);
+/* 2026-12-28 근무일보(배합팀) 마지막 이름이 이름 칸이 아닌 일반 칸(m14_204)에 있어 위 줄 올리기에서 빠지고 총인원에도 안 들어가던 것 → 빈 이름 줄(nm16)로 올림 */
+function fixNm14b(){try{var T=[];if(window.__WTPL&&window.__WTPL['FRM-014'])T.push(window.__WTPL['FRM-014']);(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&f.code==='FRM-014')T.push(f.wtpl)});
+ T.forEach(function(t){var a=null,b=null;(t.blocks||[]).forEach(function(B){(B.rows||[]).forEach(function(r){(r||[]).forEach(function(x){if(x&&x.k==='m14_nm16')a=x;else if(x&&x.k==='m14_204')b=x})})});
+  if(a&&b&&!String(a.dv||'').trim()&&String(b.dv||'').trim()){a.dv=b.dv;b.dv=''}})}catch(e){}}
+fixNm14b();setTimeout(fixNm14b,3100);setInterval(fixNm14b,30000);
+/* 아직 결재 올리지 않은 저장본: 빈 16번 줄이면 17번 줄(이름 · 시간 · 식수)을 그대로 올리고 인원을 다시 셈 — 올린 일지 · 지금 고치는 일지는 그대로 */
+function liftNm14(){if(window.yumDocFresh&&!yumDocFresh())return;try{var u=Auth.user();if(!u||!DB.data||!DB.data.docs)return;var fm={};(DB.data.forms||[]).forEach(function(f){if(f&&f.code==='FRM-014')fm[f.id]=1});var n=0;
+ DB.data.docs.forEach(function(d){if(!d||!fm[d.formId]||d.deleted||d.status!=='saved'||d.apSub||d.ap2||d.apArch||!d.data||!d.data.grid)return;
+  if(window.__yumDocId===d.id&&/doc-new/.test(location.hash))return;
+  var g=d.data.grid,ds=String(d.data.pdate||g.pdate||d.createdAt||'').slice(0,10);if(ds<'2026-12-02')return;
+  var val=function(k){return String(g[k]==null?'':g[k]).trim()};if(!val('m14_204')||val('m14_nm16'))return;
+  for(var i=194;i<=203;i++)if(val('m14_'+i))return;
+  g.m14_nm16=g.m14_204;g.m14_204='';for(var j=0;j<10;j++){var a='m14_'+(205+j),b='m14_'+(194+j);if(g[a]!==undefined){g[b]=g[a];g[a]=''}}
+  var t=0;for(var z=0;z<=16;z++)if(val('m14_nm'+z))t++;if(val('m14_total_headcount')&&t===(parseInt(val('m14_total_headcount'),10)||0)+1){var w=parseInt(val('m14_260'),10)||0;if(val('m14_194')||val('m14_195'))w++;g.m14_total_headcount=String(t);if(val('m14_260'))g.m14_260=String(w);if(val('m14_261'))g.m14_261=String(Math.max(0,t-w))}
+  d.updatedAt=new Date(Math.max(Date.now(),(Date.parse(d.updatedAt||'')||0)+1)).toISOString();d.version=(+d.version||1)+1;n++});
+ if(n){try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}}}catch(e){console.warn('[배합 근무일보 명단]',e)}}
+setTimeout(liftNm14,12500);setInterval(liftNm14,60000);window.addEventListener('yum-docs-fresh',function(){setTimeout(liftNm14,1000)});
 /* 2026-12-23 이연우 퇴사: 근무일보(착즙팀 FRM-028) 기본 명단에서 빼고 아래 이름을 한 줄씩 올림 — 이미 저장된 일지는 그 일지에 적힌 이름 그대로 */
 function fixNm28(){try{var T=[];if(window.__WTPL&&window.__WTPL['FRM-028'])T.push(window.__WTPL['FRM-028']);(DB.data.forms||[]).forEach(function(f){if(f&&f.wtpl&&f.code==='FRM-028')T.push(f.wtpl)});
  T.forEach(function(t){if(t.__nm28)return;var C={};(t.blocks||[]).forEach(function(b){(b.rows||[]).forEach(function(r){(r||[]).forEach(function(x){var m=x&&x.k&&/^m28_nm(\d+)$/.exec(x.k);if(m&&x.lab)C[+m[1]]=x})})});
@@ -27663,6 +27680,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-207',tag:'ppl',t:'배합팀 근무일보 명단 빈 줄 정리',by:'함진식',ds:'빈 줄 아래에 혼자 남아 있던 마지막 이름을 한 줄 올려 다른 이름과 같은 칸에 넣었습니다. 총인원에서 빠지던 것도 함께 고쳤고, 아직 결재 올리지 않은 일지도 바로잡습니다.'},
  {d:'12.28',v:'v.15-206',tag:'ppl',t:'포장팀 인시 생산성을 보고방 엑셀과 맞춤 (12월 18~20일)',by:'함진식',ds:'12월 3주차 실 인시생산성 표의 18 · 19 · 20일 생산량 · 투입시간 · 인원을 포장1팀 · 2팀에 넣었습니다.'},
  {d:'12.28',v:'v.15-205',tag:'ppl',t:'세브란스케어 · 고단백 PRO 플레인 용량',by:'함진식',ds:'E호기 세브란스케어는 200ml, 고단백 PRO 플레인은 240ml로 생산량(L)을 계산합니다. 용량을 못 찾아 190ml로 계산하던 경우에만 적용됩니다.'},
  {d:'12.28',v:'v.15-204',tag:'ap',t:'결재함 건수가 바뀌고 일지가 사라졌다 나오던 문제 · DE일보 양식',by:'함진식',ds:'다른 기기에서 고친 최신 일지를 받기 전에 자동 정리가 먼저 돌아 옛 사본으로 덮어쓰던 것과, 작성 서명이 없는 일지가 결재 올림 ↔ 되돌림을 끝없이 반복하던 것을 막았습니다. 맞추는 동안에는 건수 대신 …이 나옵니다. DE생산 현황 일보는 「가동 시간」 제목을 없애고 소비기한 · 생산 시작 · 생산 종료를 오른쪽 한 칸에 모았고 Tray 칸을 넓혔습니다.'},
