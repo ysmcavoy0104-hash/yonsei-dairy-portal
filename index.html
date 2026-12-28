@@ -21799,10 +21799,12 @@ function pkStopFix(code,t,m,bd,h){t=String(t||'');var bun=(!h||h==='A'||h==='B')
  if(c0===8&&c1===1)return {c:'계획 중간 CIP',t:t,code:'8-1'};
  if(c0===8&&c1===2)return {c:'중간 CIP',t:t,code:'8-2'};
  if(c0===10)return {c:c1===1?'SIP 전 대기':c1===2?'SIP 후 대기':c1===3?'CIP 전 대기':'SIP·CIP 전후 대기',t:t,code:cs};
+ /* 2026-12-28 C호기 후포장(캡 · 잉크젯 · 핫멜트) 정지 = C호기 설비 정지 (10분 이상 고장 · 미만 순간정지) — 자재 부족 · 유액 대기 · 적재로봇은 그대로 */
+ if(h==='C'&&(!c0||c0===9)&&/(후\s*포장|캡|CAP(?![A-Za-z])|잉크\s*젯|ink\s*jet|핫\s*멜트|hot\s*melt)/i.test(t)&&!/(유액|부족|미\s*입고|소진|품절|대기|적재|로봇|로보트|팔레타이저|자동화|교체|교환)/.test(t))return {c:+m>=10?'고장':'순간정지',t:t,fix:c0===9?1:0};
  var c=PKC2[c0]||codeDoc(t,m),eqp=(c0===2||c0===5)&&c1>=1&&c1<=7?c1:null;if(c==='순간정지'&&+m>=10)return {c:'고장',t:t+' (⑤ 순간정지로 적혔으나 10분 이상 → ② 고장)',fix:1,eqp:eqp};
  return {c:c,t:t,eqp:eqp}}
 /* 2026-12-28 자재 대기 = 포장재 · 부자재가 없거나 기다린 정지만 — 트레이 성형 불량 · 밀림 · 빨대 부착 불량 · 셋팅처럼 설비에서 난 정지는 10분 기준으로 순간정지 / 고장 */
-function matWait(t){var N='(?:자재|포장재|트레이|tray(?!\\s*packer)|빨대|스트로우?|straw(?!\\s*app)|paper|페이퍼|필름|테이프|박스|카톤|뚜껑)';
+function matWait(t){var N='(?:자재|포장재|트레이|tray(?!\\s*packer)|빨대|스트로우?|straw(?!\\s*app)|paper|페이퍼|필름|테이프|박스|카톤|뚜껑|캡|cap(?![a-z]))';
  if(/팩\s*부족/.test(t)||new RegExp(N+'[^,·/]{0,12}(?:부족|대기|미\\s*입고|입고|소진|품절|없음|없어|기다)','i').test(t))return true;
  if(/불량|밀림|밀려|걸림|돌아|셋팅|세팅|이탈|안\s*붙|안붙|미부착|부착|성형|진입|안착|터짐|파손|찢|센서|이상|에러|error|조정|조절|청소/i.test(t))return false;
  return /(자재|포장재)/.test(t)||new RegExp(N+'[^,·/]{0,8}(?:교체|교환|투입|보충|장착)','i').test(t)}
@@ -22230,7 +22232,7 @@ function eqDay0(D){var k=D+'|'+sig()+'|'+Object.keys(PXD).length;if(EQC[k])retur
  /* 2026-11-25 멸균 1~5호기 = 멸균팀 포털이 계산한 OEE 결과 그대로 (ster-proxy feed kind=oee) */
  try{var SO=window.yumSterOEE&&yumSterOEE.day(D);(SO&&SO.rows||[]).forEach(function(d){var o=sterOeeEq(d);if(o)out.push(o)})}catch(e){console.warn('[OEE 멸균팀]',e)}
  try{pdfApply(D,out)}catch(e){console.warn('[OEE 보고서 자료]',e)}
- /* 2026-11-19 포장 OEE는 시범 운영 중인 D · F호기 + 2026-11-20 A · B · E호기도 11월부터 */ out=out.filter(function(o){return o.team!=='pack'||o.id==='PD'||o.id==='PF'||((o.id==='PA'||o.id==='PB'||o.id==='PE')&&D>='2026-11-01')});
+ /* 2026-11-19 포장 OEE는 시범 운영 중인 D · F호기 + 2026-11-20 A · B · E호기도 11월부터 */ out=out.filter(function(o){return o.team!=='pack'||o.id==='PD'||o.id==='PF'||(o.id==='PC'&&D>='2026-12-23')/* 2026-12-28 C호기는 12/23 생산부터 */||((o.id==='PA'||o.id==='PB'||o.id==='PE')&&D>='2026-11-01')});
  out=out.map(function(o){try{if(o&&o.team==='pack')pkStd3(o,D)}catch(e){console.warn('[OEE 개정안]',e)}
   /* 2026-12-22 생산작업일보로 계산한 P가 100%를 넘으면 포장팀 포털 기록(시각 · 정지 · 수량)으로 계산 */
   try{if(o&&o.team==='pack'&&o.Praw!=null&&o.Praw>1.0005&&o.alt){var a=o.alt.filter(function(x){return x&&/포장팀 포털|포장팀 사이트/.test(String(x.src||''))})[0];if(a){try{pkStd3(a,D)}catch(e2){}
@@ -22354,7 +22356,7 @@ function ttRows(D,team,only){var R=[];
    if(pe!=null&&ce!=null){var cs0=!ov.ce&&src.cs?ttm(src.cs):null;if(cs0!=null&&((cs0-pe)%1440+1440)%1440>360)cs0=null;var a3=ttSeg(cs0!=null?cs0:pe,ce);var fx=!ov.ce&&src.ce0?' (일보 '+src.ce0+' → '+src.ce+' 오타 추정)':'';if(a3&&a3[1]-a3[0]<600)segs.push({x:a3,k:'cip',t:(cs0!=null?'CIP '+src.cs:'생산 종료 '+src.pe)+' ~ CIP 종료 '+(ov.ce||src.ce)+fx})}
    /* 2026-12-02 CIP 종료 시각이 일지 · 포장팀 일보 어디에도 없으면: OEE 계산과 똑같이 그 호기 최근 실제 CIP 평균 시간(자료가 모자라면 B·C·D·A·E 120분 · F 150분)으로 다른 CIP와 똑같이 */
    else if(pe!=null&&ce==null&&!(src&&src.live)){var pp=pkPostE(h)||120,a4=ttSeg(pe,(pe+pp)%1440);if(a4)segs.push({x:a4,k:'cip',est:1,t:'생산 종료 '+src.pe+' ~ CIP 종료 '+(function(t){t=((t%1440)+1440)%1440;return ('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2)})(pe+pp)})}
-   var L=dm?(dm.stops||[]):((PKST[D]||{})[h]||[]),bdT=(typeof pkBundleOn==='function')&&pkBundleOn(D,h,[].concat((src&&(src.items||src.item))||[]),L);L.forEach(function(x){var a=ttm(x.start||x.a),m=+x.min||0,b=ttm(x.end||x.b);if(a==null)return;if(b==null&&m)b=(a+m)%1440;var sg=ttSeg(a,b);if(!sg)return;var why=[x.equipment,x.location,x.reason||x.problem||x.txt].filter(Boolean).join(' · '),c='기타',cdT=x.code!=null&&x.code!==''?String(x.code):'';try{var fxT=pkStopFix(x.code,why,m,bdT,h);c=fxT.c;why=fxT.t;if(fxT.fix)cdT=c==='하류 대기'?'9':'2'}catch(e){}
+   var L=dm?(dm.stops||[]):((PKST[D]||{})[h]||[]),bdT=(typeof pkBundleOn==='function')&&pkBundleOn(D,h,[].concat((src&&(src.items||src.item))||[]),L);L.forEach(function(x){var a=ttm(x.start||x.a),m=+x.min||0,b=ttm(x.end||x.b);if(a==null)return;if(b==null&&m)b=(a+m)%1440;var sg=ttSeg(a,b);if(!sg)return;var why=[x.equipment,x.location,x.reason||x.problem||x.txt].filter(Boolean).join(' · '),c='기타',cdT=x.code!=null&&x.code!==''?String(x.code):'';try{var fxT=pkStopFix(x.code,why,m,bdT,h);c=fxT.c;why=fxT.t;if(fxT.fix)cdT=c==='하류 대기'?'9':c==='순간정지'?'5':'2'}catch(e){}
     stops.push({x:sg,c:c,code:cdT,t:(x.start||x.a||'')+(x.end||x.b?'~'+(x.end||x.b):'')+' · '+why+' · '+(m||Math.round(sg[1]-sg[0]))+'분'})});
    ((PKSL[D]||{})[h]||[]).forEach(function(z){var sg=ttSeg(ttm(z.a),ttm(z.b));if(sg)stops.push({x:sg,c:'순간정지',slow:1,t:'순간정지 '+z.a+'~'+z.b+' · '+z.sp+'개/h · '+(z.why||'')})});
    var e=eqDay(D).filter(function(o){return o.id==='P'+h})[0];
@@ -27643,6 +27645,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-194',tag:'oee',t:'C호기 OEE 시작',by:'함진식',ds:'12월 23일 생산부터 C호기도 OEE에 들어갑니다. 기준 속도 시간당 6,000개, 표준시간은 작업준비 30분 · SIP 60분 · CIP 120분이고, 후포장(캡 · 잉크젯 · 핫멜트) 정지는 C호기 설비 정지로 봅니다.'},
  {d:'12.28',v:'v.15-193',tag:'oee',t:'자재 대기 분류 · 타임라인 멸균 구간',by:'함진식',ds:'기계 정지 현황에서 트레이 · 빨대라는 말만 있으면 자재 대기로 넣던 것을 고쳤습니다. 자재가 없거나 기다린 정지만 자재 대기로, 성형 불량 · 밀림 · 셋팅은 10분 기준 순간정지 · 고장으로 봅니다. 설비 타임라인은 일지에 멸균완료 시각이 없으면 SIP 시작부터 생산 시작까지 전부 멸균으로 칠하던 것을, SIP 표준시간과 그 뒤 대기로 나눠 보여 줍니다. OEE 값은 그대로입니다.'},
  {d:'12.28',v:'v.15-192',tag:'mix',t:'배합 공정 KPI 빈 화면',by:'함진식',ds:'오늘 일지가 아직 없으면 기록이 있는 최근 7일(없으면 30일)을 먼저 보여 줍니다. 자료 한 줄이 잘못돼도 화면 전체가 비지 않게 했습니다.'},
  {d:'12.27',v:'v.15-191',tag:'fix',t:'착즙 근무일보 명단 정리',by:'함진식',ds:'서버 자료를 새로 받은 직후 일지를 열면 퇴사자 이름이 다시 나타나던 문제를 고쳤습니다. 원본 명단에서 빼고 아래 이름을 한 줄씩 올렸으며, 아직 결재 올리지 않은 일지에 남은 빈 줄도 정리합니다.'},
