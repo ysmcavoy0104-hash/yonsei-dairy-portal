@@ -214,7 +214,7 @@ body{font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;letter-spacing
 .plan .pl{font-size:11.5px;font-weight:700;color:#8491A5}.plan .pi{font-size:12.5px;color:#334155}.plan .pi b{font-size:12.5px;color:#0F1F3D}
 .tanks{gap:10px}
 .tank{--tc:var(--empty);border:1px solid #E7EBF1;border-top:3px solid var(--tc);border-radius:14px;padding:10px 6px 10px;gap:4px;background:#fff;transition:transform .15s,box-shadow .15s}
-.tank:hover{transform:translateY(-1px);box-shadow:0 10px 20px -16px rgba(18,35,63,.6)}
+.tank:hover{box-shadow:0 10px 20px -16px rgba(18,35,63,.6)}
 .tank.sel{outline:0;box-shadow:0 0 0 2px #12244A,0 10px 20px -14px rgba(18,35,63,.6)}
 .tank .id{font-size:12.5px;font-weight:800;color:#0F1F3D;letter-spacing:.02em}
 .tank .st{font-size:12px;font-weight:800;color:var(--tc)!important}
@@ -727,28 +727,34 @@ function renderLive(){
 
    ''+'</div>';
   var pct=x.P.planned?Math.min(100,Math.round(x.moved/x.P.planned*100)):0;
-  var sig=JSON.stringify([x.P.product,x.pstat,x.tanks.map(function(t){return [t.state,t.lv,t.off,Math.round((t.level||0)*20),t.spray,t.pour,t.hot,t.mixP==null?null:Math.floor(t.mixP*3)]}),SEL]);
   var body='';
   if(x.sim)body='<div class="fnote" title="06:30 분리유액(두유 원액 · 약 80℃) 상단 투입 → 탱크 40%마다 다음 탱크로 · 07:30 배합 시작 · 하이셰어믹서 제품은 1번 약 08:30 완료">기준 시간표로 예상한 상태입니다 · 생산작업일보에 유입 · 혼합 시각을 적으면 실제 기록으로 바뀝니다</div>';
   else if(!x.doc)body=x.pstat&&!x.plan.length?'<div class="nodoc" style="'+(x.pstat==='정비'?'background:#FFF7ED;color:#9A3412':'')+'"><b style="font-size:15px">'+x.pstat+'</b><br>'+(x.pstat==='정비'?'생산계획표에 오늘 '+L.h+'호기 정비가 잡혀 있습니다.':'생산계획표에 오늘 '+L.h+'호기 생산 계획이 없습니다.')+'</div>':'<div class="nodoc">오늘 '+L.h+'호기 생산작업일보가 아직 없습니다.<br>일지를 작성하면서 <b>임시저장</b>하면 바로 여기에 나타납니다.</div>';
   if(x.pstat==='정비'&&x.plan.length)body+='<div class="nodoc" style="background:#FFF7ED;color:#9A3412">생산계획표에 오늘 <b>정비</b>도 함께 적혀 있습니다.</div>';
-  if(el.dataset.sig!==sig){
-   el.innerHTML=head+
-    '<div class="lf">'+lfTop(x)+'</div><div class="tanks">'+x.tanks.map(function(t){var border=t.off?'#CBD5E1':t.lv==='red'?'var(--redb)':t.lv==='amber'||t.lv==='pred'?'var(--amb)':t.color;
+  /* 2026-12-28 바뀐 부분만 고침 (갱신할 때마다 카드를 통째로 다시 그려 높이가 풀렸다 맞춰지고 탱크 움직임이 처음부터 다시 돌던 것 수정) */
+  var tw=function(t){return wave(80-66*t.level,t.sp===1?2.6:1.4,74)},pgT=function(t){return t.progTxt?t.progTxt+' '+Math.round(t.prog*100)+'%':t.prog>=1?'이송 완료':Math.round(t.prog*100)+'%'},pgW=function(t){return Math.max(8,Math.round(t.prog*100))+'%'};
+  var tkSig=function(t){return JSON.stringify([t.id,t.state,t.lv,t.off,t.color,t.sp,t.spray,t.pour,t.hot?Math.round((t.level||0)*20):0,t.fill,x.P.product,(t.level||0)>0,t.prog!=null,t.prog>=1,SEL===t.id])};
+  var tkHtml=function(t){var border=t.off?'#CBD5E1':t.lv==='red'?'var(--redb)':t.lv==='amber'||t.lv==='pred'?'var(--amb)':t.color;
      return '<button type="button" class="tank '+(t.lv==='red'?'alert':t.lv==='amber'?'warn':'')+(t.off?' off':'')+(SEL===t.id?' sel':'')+'" style="--tc:'+border+'" data-t="'+t.id+'" aria-label="'+t.id+' 탱크 '+t.state+'">'+
-     '<span class="id">'+t.id+'</span>'+(!(t.prog!=null&&!t.off)?'<span class="tbar ph" aria-hidden="true"></span>':'')+(t.prog!=null&&!t.off?'<span class="tbar'+(t.prog>=1?' done':'')+'" title="이송 진행 '+Math.round(t.prog*100)+'%"><i style="--p:'+Math.max(8,Math.round(t.prog*100))+'%"></i><b>'+(t.progTxt?t.progTxt+' '+Math.round(t.prog*100)+'%':t.prog>=1?'이송 완료':Math.round(t.prog*100)+'%')+'</b></span>':'')+tankSvg(t,x.P.product)+'<span class="st" style="color:'+(t.off?'var(--mute)':t.color)+'">'+t.state+'</span><span class="bt">'+(t.batch?t.batch.label:'-')+'</span><span class="sb" data-sub style="color:'+(t.lv==='red'?'var(--red)':t.lv?'var(--ready)':'var(--mute)')+'">'+esc(t.sub)+'</span></button>'}).join('')+'</div><div class="lf lfb">'+lfBot(x)+'</div>'+body+
-    '<div class="nw-in" data-now></div>';
-   el.dataset.sig=sig}
-  else{el.querySelector('.lhw').outerHTML=head;
-   x.tanks.forEach(function(t){var b=el.querySelector('[data-t="'+t.id+'"]');if(!b)return;b.querySelector('[data-sub]').textContent=t.sub;var p=b.querySelector('[data-wave]');if(p&&t.level)p.setAttribute('d',wave(80-66*t.level,t.sp===1?2.6:1.4,74))})}
+     '<span class="id">'+t.id+'</span>'+(!(t.prog!=null&&!t.off)?'<span class="tbar ph" aria-hidden="true"></span>':'')+(t.prog!=null&&!t.off?'<span class="tbar'+(t.prog>=1?' done':'')+'" title="이송 진행 '+Math.round(t.prog*100)+'%"><i style="--p:'+pgW(t)+'"></i><b>'+pgT(t)+'</b></span>':'')+tankSvg(t,x.P.product)+'<span class="st" style="color:'+(t.off?'var(--mute)':t.color)+'">'+t.state+'</span><span class="bt">'+(t.batch?t.batch.label:'-')+'</span><span class="sb" data-sub style="color:'+(t.lv==='red'?'var(--red)':t.lv?'var(--ready)':'var(--mute)')+'">'+esc(t.sub)+'</span></button>'};
+  var top=lfTop(x),bot=lfBot(x),C=el.__c,ids=x.tanks.map(function(t){return t.id}).join();
+  if(!C||C.ids!==ids||!el.querySelector('.tanks')){
+   el.innerHTML='<div data-head style="display:contents">'+head+'</div><div class="lf">'+top+'</div><div class="tanks">'+x.tanks.map(tkHtml).join('')+'</div><div class="lf lfb">'+bot+'</div><div data-body style="display:contents">'+body+'</div><div class="nw-in" data-now></div>';
+   el.__c={ids:ids,head:head,top:top,bot:bot,body:body,tk:x.tanks.map(tkSig)}}
+  else{
+   if(C.head!==head){var oh=el.querySelector('.lhw'),mh=oh?oh.style.minHeight:'';el.querySelector('[data-head]').innerHTML=head;var nh=el.querySelector('.lhw');if(nh)nh.style.minHeight=mh;C.head=head}
+   if(C.top!==top){el.querySelector('.lf:not(.lfb)').innerHTML=top;C.top=top}
+   if(C.bot!==bot){el.querySelector('.lfb').innerHTML=bot;C.bot=bot}
+   if(C.body!==body){el.querySelector('[data-body]').innerHTML=body;C.body=body}
+   x.tanks.forEach(function(t,i){var b=el.querySelector('[data-t="'+t.id+'"]');if(!b)return;var s=tkSig(t);
+    if(C.tk[i]!==s){b.outerHTML=tkHtml(t);C.tk[i]=s;return}
+    var set=function(q,v){var e=b.querySelector(q);if(e&&e.textContent!==v)e.textContent=v};
+    set('[data-sub]',String(t.sub==null?'':t.sub));set('.bt',t.batch?String(t.batch.label):'-');
+    if(t.prog!=null&&!t.off){set('.tbar b',pgT(t));var pi=b.querySelector('.tbar i');if(pi&&pi.style.getPropertyValue('--p')!==pgW(t)){pi.style.setProperty('--p',pgW(t));pi.parentNode.title='이송 진행 '+Math.round(t.prog*100)+'%'}}
+    var p=b.querySelector('[data-wave]');if(p&&t.level){var d=tw(t);if(p.getAttribute('d')!==d)p.setAttribute('d',d)}})}
   var nw=nowIn(x,V.m),nb=el.querySelector('[data-now]');if(nb.__h!==nw.h){if(nb.__h)nb.classList.add('seen');nb.__h=nw.h;nb.innerHTML=nw.h}nb.classList.toggle('run',nw.run)});
- renderNow();renderDetail();alignTanks();
+ renderNow();renderDetail();lineAlign();
 }
-/* 나란히 놓인 호기 카드끼리 탱크 그림 높이를 맞춤 (카드 머리 글 줄 수가 달라도 반듯하게) */
-function alignTanks(){try{var Ls=[].slice.call(document.querySelectorAll('#rooms .line'));Ls.forEach(function(l){var t=l.querySelector('.tanks');if(t){t.style.marginTop='';var f=t.previousElementSibling;if(f&&f.classList.contains('lf'))f.style.marginTop=''}});
- var rows={};Ls.forEach(function(l){var t=l.querySelector('.tanks');if(!t||!l.offsetParent)return;var k=Math.round(l.getBoundingClientRect().top);(rows[k]=rows[k]||[]).push(t)});
- Object.keys(rows).forEach(function(k){var R=rows[k];if(R.length<2)return;var tops=R.map(function(t){var v=t.querySelector('svg[width="72"]')||t;return v.getBoundingClientRect().top}),mx=Math.max.apply(null,tops);R.forEach(function(t,i){var d=Math.round(mx-tops[i]);var f=t.previousElementSibling&&t.previousElementSibling.classList.contains('lf')?t.previousElementSibling:t;if(d>0)f.style.marginTop=(f===t?d:d+2)+'px'})})}catch(e){}}
-window.addEventListener('resize',function(){clearTimeout(window.__alT);window.__alT=setTimeout(alignTanks,150)});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-t]');if(!b)return;SEL=SEL===b.dataset.t?null:b.dataset.t;document.querySelectorAll('.line').forEach(function(l){l.dataset.sig=''});renderLive();var d=document.getElementById('detail');if(SEL&&d.firstChild)d.scrollIntoView({behavior:'smooth',block:'nearest'})});
 function specFor(p){var S=(DATA&&DATA.planSpec)||{},n=String(p||'').replace(/\s+/g,'');if(!n)return null;var best=null;Object.keys(S).forEach(function(c){var s=S[c]||{},sn=String(s.name||'').replace(/\s+/g,'');if(!sn)return;if(sn.indexOf(n)>=0||n.indexOf(sn.split('[')[0])>=0){if(!best)best=Object.assign({code:c},s)}});return best}
 function renderDetail(){
@@ -1344,13 +1350,14 @@ var _rcrew=renderCrew;renderCrew=function(){_rcrew.apply(this,arguments);try{var
  '#crewbar .cb-g b{font-size:12px;color:#0F172A}#crewbar .cb-g em{font-style:normal;font-size:11px;color:#64748B}#crewbar .cb-g i{font-style:normal;font-weight:700;color:#0F766E;font-size:12.5px}#crewbar .cb-g:not(.on) i{color:#334155}'+
  '#crewbar .cb-more{margin-left:auto;border:0;background:none;color:#2563EB;font-weight:700;font-size:12px;cursor:pointer}';document.head.appendChild(st)})();
 /* 2026-11-12 같은 줄의 호기 카드끼리 높이 맞추기: 제품 설명 줄 수가 달라도 진행 막대 · 오늘 계획 · 탱크가 같은 높이에 오도록 */
-function lineAlign(){try{var L=[].slice.call(document.querySelectorAll('.line')).filter(function(x){return x.offsetParent});
- L.forEach(function(c){['.lhw','.prog','.plan','.lf'].forEach(function(s){var e=c.querySelector(s);if(e)e.style.marginTop=''});var h=c.querySelector('.lhw');if(h)h.style.minHeight=''});
- if(window.innerWidth<760)return;var rows={};L.forEach(function(c){var k=Math.round(c.getBoundingClientRect().top+scrollY);(rows[k]=rows[k]||[]).push(c)});
- Object.keys(rows).forEach(function(k){var R=rows[k];if(R.length<2)return;
-  var mh=Math.max.apply(null,R.map(function(c){var h=c.querySelector('.lhw');return h?h.offsetHeight:0}));R.forEach(function(c){var h=c.querySelector('.lhw');if(h)h.style.minHeight=mh+'px'});
-  var top=function(c){var f=c.querySelector('.lf');return f?f.getBoundingClientRect().top-c.getBoundingClientRect().top:0},mt=Math.max.apply(null,R.map(top));
-  R.forEach(function(c){var f=c.querySelector('.lf'),d=mt-top(c);if(f&&d>1)f.style.marginTop=(parseFloat(getComputedStyle(f).marginTop)||0)+d+'px'})})}catch(e){}}
+/* 2026-12-28 높이 맞추기를 이 한 곳으로 합침: 재고 고치는 일을 한 번에 끝내고, 값이 같으면 건드리지 않음 */
+function lineAlign(){try{var L=[].slice.call(document.querySelectorAll('#rooms .line')).filter(function(x){return x.offsetParent&&x.querySelector('.tanks')}),wide=window.innerWidth>=760;
+ var I=L.map(function(c){var h=c.querySelector('.lhw'),f=c.querySelector('.lf:not(.lfb)');return {c:c,h:h,f:f,oh:h?h.style.minHeight:'',of:f?f.style.marginTop:'',nh:'',nf:''}}).filter(function(o){return o.h&&o.f});
+ I.forEach(function(o){if(o.oh)o.h.style.minHeight='';if(o.of)o.f.style.marginTop=''});
+ if(wide){var rows={};I.forEach(function(o){var r=o.c.getBoundingClientRect(),z=(o.c.offsetWidth&&r.width/o.c.offsetWidth)||1;/* 화면 확대 배율 */o.H=o.h.getBoundingClientRect().height/z;var v=o.c.querySelector('.tanks svg[width="72"]')||o.c.querySelector('.tanks');o.G=(v.getBoundingClientRect().top-r.top)/z-o.H;var k=Math.round(r.top+scrollY);(rows[k]=rows[k]||[]).push(o)});
+  Object.keys(rows).forEach(function(k){var R=rows[k];if(R.length<2)return;var mh=Math.ceil(Math.max.apply(null,R.map(function(o){return o.H}))-.05),mg=Math.max.apply(null,R.map(function(o){return o.G}));
+   R.forEach(function(o){o.nh=mh+'px';var d=Math.round(mg-o.G);if(d>0)o.nf=(parseFloat(getComputedStyle(o.f).marginTop)||0)+d+'px'})})}
+ I.forEach(function(o){if(o.nh)o.h.style.minHeight=o.nh;if(o.nf)o.f.style.marginTop=o.nf})}catch(e){}}
 var LAT=null;function lineAlignSoon(){clearTimeout(LAT);LAT=setTimeout(lineAlign,60)}
 window.addEventListener('resize',lineAlignSoon);setInterval(lineAlign,1500);
 try{new MutationObserver(function(m){if(m.some(function(x){return x.target&&x.target.closest&&x.target.closest('#rooms')}))lineAlignSoon()}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
