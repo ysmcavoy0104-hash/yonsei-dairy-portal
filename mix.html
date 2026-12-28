@@ -1112,10 +1112,10 @@ function rcpNum(t){var U='(?:\\s*(?:°\\s*)?(?:Bx|Brix|%|도))?',N='(\\d{1,2}(?:
  if(x){a=+x[1]-+x[2];b=+x[1]+ +x[2]}else{x=new RegExp(N+U+'\\s*[~～∼\\-–]\\s*'+N,'i').exec(t);if(!x)return null;a=+x[1];b=+x[2]}
  a=Math.round(a*1000)/1000;b=Math.round(b*1000)/1000;return b>a&&a>0&&b<40?{lo:a,hi:b}:null}
 /* 규격서 글줄에서 Brix 규격: 「Brix」 뒤에 나오는 범위 · 여러 개면 배합 · 조합 · 혼합 줄이 먼저 */
-function rcpBrix(r){var out=[];[].concat(r.pre||[],r.post||[]).forEach(function(l){l=String(l||'');var re=/brix|브릭스|bx(?![a-z])|당도/ig,x;while(x=re.exec(l)){var t=l.slice(x.index+x[0].length).replace(/^\s*[(\[][^)\]\d]*\d*\s*(?:℃|°C|도)?[^)\]\d]*[)\]]/,''),e=t.search(/brix\s*[:：(]|브릭스|당도|pH|산도|비중|점도|온도|℃/i),v=rcpNum(e>0?t.slice(0,e):t);if(v){v.t=l;v.w=/원액|유액|시럽|농축|용해/.test(l.slice(0,x.index))?0:/배합|조합|혼합|최종|멸균\s*전/.test(l)?2:1;out.push(v)}}});
+function rcpBrix(r){var out=[];['pre','post'].reduce(function(a,k){var v=r[k];return a.concat(v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).map(function(q){return v[q]}):v||[])},[]).forEach(function(l){l=String(l||'');var re=/brix|브릭스|bx(?![a-z])|당도/ig,x;while(x=re.exec(l)){var t=l.slice(x.index+x[0].length).replace(/^\s*[(\[][^)\]\d]*\d*\s*(?:℃|°C|도)?[^)\]\d]*[)\]]/,''),e=t.search(/brix\s*[:：(]|브릭스|당도|pH|산도|비중|점도|온도|℃/i),v=rcpNum(e>0?t.slice(0,e):t);if(v){v.t=l;v.w=/원액|유액|시럽|농축|용해/.test(l.slice(0,x.index))?0:/배합|조합|혼합|최종|멸균\s*전/.test(l)?2:1;out.push(v)}}});
  out.sort(function(a,b){return b.w-a.w});return out[0]||null}
 var RCB={open:0};
-function rcpRows(R){var L=((DATA&&DATA.recipes)||{}).list||[],A={},sc=0,xl=0;
+function rcpRows(R){var L=((DATA&&DATA.recipes)||{}).list||[],A={},sc=0,xl=0;if(!Array.isArray(L))L=Object.keys(L).map(function(k){return L[k]});
  L.forEach(function(r){if(!r)return;if(r.kind==='원본'){sc++;return}if(r.kind!=='규격'){xl++;return}var nm=String(r.name||r.sheet||''),k=bxN2(nm)+(bxPl(nm)?'+':'');if(!A[k]||rcpDate(r)>rcpDate(A[k]))A[k]=r});
  var out=[],used={},none=[];
  Object.keys(A).forEach(function(k){var r=A[k],nm=String(r.name||r.sheet||''),b=rcpBrix(r),sp=bxSpec(nm);if(sp)used[sp.p]=1;if(!b){none.push(nm);return}
@@ -1306,7 +1306,7 @@ function kpCpk(X){var h=kpHead(X,'Cpk','Process Capability · 공정능력지수
  var wavg=C.length?C.reduce(function(a,r){return a+Math.max(0,Math.min(r.cpk,3))*r.v.length},0)/C.reduce(function(a,r){return a+r.v.length},0):null;
  h+=kpTiles([['평균 Cpk',wavg==null?'—':wavg.toFixed(2),'배치 수 가중 · 제품 '+C.length+'개',wavg==null?'':cpkGrade(wavg)[1]],['Cpk 1.33 이상',C.length?good+' / '+C.length:'—',C.length?'제품 '+kpFmt(kpPct(good,C.length)):'제품 없음'],['규격 이탈 배치',outN+'배치',tot?kpFmt(kpPct(outN,tot))+' · 최종 Brix 기준':'—',outN?'#B91C1C':''],['규격 적용 제품',R.length+'개',tot+'배치'],['규격 확인 필요',noN.length+'개',noN.length?'규격이 없거나 단위가 다름':'모두 찾음',noN.length?'#B45309':''],['Brix 입력 확인',R.reduce(function(a,r){return a+r.bad.length},0)+'배치','규격과 크게 달라 계산에서 뺌']]);
  if(!R.length)return h+'<div class="card"><div class="empty">이 기간 최종 Brix와 규격이 함께 있는 배치가 없습니다.</div></div>';
- h+=cpkBoard(C)+rcpBoard(R);
+ h+=cpkBoard(C);try{h+=rcpBoard(R)}catch(e){console.warn('[배합비 대조]',e)}/* 대조 표가 실패해도 나머지 화면은 그대로 */
  h+='<details class="card"><summary style="cursor:pointer;font-weight:800;font-size:15px">제품별 상세 숫자</summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>제품</th><th>배치</th><th>규격(저~고)</th><th>평균</th><th>표준편차</th><th>Cp</th><th>Cpk</th><th>판정</th><th>이탈</th></tr></thead><tbody>'+
   R.slice().sort(function(a,b){return (a.cpk==null)-(b.cpk==null)||(a.cpk||0)-(b.cpk||0)||b.v.length-a.v.length}).map(function(r){var g=cpkGrade(r.cpk);return '<tr><td>'+esc(r.p)+'</td><td>'+r.v.length+'</td><td>'+r.sp.lo+' ~ '+r.sp.hi+'</td><td>'+r.st.m.toFixed(cpkDec(r.sp))+'</td><td>'+(r.st.n>1?r.st.s.toFixed(cpkDec(r.sp)+1):'—')+'</td><td>'+cpkFmt(r.cp)+'</td><td><b>'+cpkFmt(r.cpk)+'</b></td><td style="color:'+g[1]+';font-weight:700">'+g[0]+'</td><td'+(r.out?' style="color:#B91C1C;font-weight:700"':'')+'>'+r.out+'</td></tr>'}).join('')+'</tbody></table></div></details>';
  if(noN.length)h+='<section class="card"><h2>규격 확인이 필요한 제품 <small class="note">혼합수율에 맞는 규격이 없거나 단위가 다름 · Cpk 계산에서 제외</small></h2><div style="display:flex;flex-wrap:wrap;gap:6px">'+noN.sort(function(a,b){return nos[b]-nos[a]}).map(function(n){return '<span class="chip-s">'+esc(n)+' · '+nos[n]+'배치</span>'}).join('')+'</div></section>';
