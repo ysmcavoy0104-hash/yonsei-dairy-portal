@@ -1106,6 +1106,34 @@ var KPHC=null;function kpHB(){var d=today();if(KPHC&&KPHC.d===d&&Date.now()-KPHC
 function kpHist(nm){var sp=bxSpec(nm);return kpHB().filter(function(x){return x.f!=null&&(x.prod||'')===nm&&!(sp&&kpFar(x.f,sp))}).map(function(x){return x.f})}
 function kpPool(sp){var G={};kpHB().forEach(function(x){if(x.f==null||!x.prod)return;var q=bxSpec(x.prod);if(!q||kpFar(x.f,q))return;(G[x.prod]=G[x.prod]||[]).push(x.f/(q.hi-q.lo))});var ss=0,df=0;Object.keys(G).forEach(function(k){var L=G[k];if(L.length<2)return;var m=L.reduce(function(a,b){return a+b},0)/L.length;L.forEach(function(v){ss+=(v-m)*(v-m)});df+=L.length-1});return df>0?Math.sqrt(ss/df)*(sp.hi-sp.lo):null}
 function kpMin(s,sp){return Math.max(s,(sp.hi-sp.lo)*0.02)}
+/* 2026-12-28 배합비(배합 규격서) ↔ 혼합수율 Brix 규격 대조 — 배합비 내용은 서버 자료에서만 읽음 · 규격은 바꾸지 않고 다른 것만 보여 줌 */
+function rcpDate(r){var f=function(s){var x=/(20\d{2})\s*[.\-\/년_ ]?\s*(\d{1,2})\s*[.\-\/월_ ]?\s*(\d{1,2})(?!\d)/.exec(String(s||''));return x&&+x[2]>=1&&+x[2]<=12&&+x[3]>=1&&+x[3]<=31?x[1]+'-'+('0'+x[2]).slice(-2)+'-'+('0'+x[3]).slice(-2):''};return f(r.rev)||f(r.f)}
+function rcpNum(t){var U='(?:\\s*(?:°\\s*)?(?:Bx|Brix|%|도))?',N='(\\d{1,2}(?:\\.\\d+)?)',x=new RegExp(N+U+'\\s*(?:±|\\+\\s*\\/?\\s*-)\\s*'+N,'i').exec(t),a,b;
+ if(x){a=+x[1]-+x[2];b=+x[1]+ +x[2]}else{x=new RegExp(N+U+'\\s*[~～∼\\-–]\\s*'+N,'i').exec(t);if(!x)return null;a=+x[1];b=+x[2]}
+ a=Math.round(a*1000)/1000;b=Math.round(b*1000)/1000;return b>a&&a>0&&b<40?{lo:a,hi:b}:null}
+/* 규격서 글줄에서 Brix 규격: 「Brix」 뒤에 나오는 범위 · 여러 개면 배합 · 조합 · 혼합 줄이 먼저 */
+function rcpBrix(r){var out=[];[].concat(r.pre||[],r.post||[]).forEach(function(l){l=String(l||'');var re=/brix|브릭스|bx(?![a-z])|당도/ig,x;while(x=re.exec(l)){var t=l.slice(x.index+x[0].length).replace(/^\s*[(\[][^)\]\d]*\d*\s*(?:℃|°C|도)?[^)\]\d]*[)\]]/,''),e=t.search(/brix\s*[:：(]|브릭스|당도|pH|산도|비중|점도|온도|℃/i),v=rcpNum(e>0?t.slice(0,e):t);if(v){v.t=l;v.w=/원액|유액|시럽|농축|용해/.test(l.slice(0,x.index))?0:/배합|조합|혼합|최종|멸균\s*전/.test(l)?2:1;out.push(v)}}});
+ out.sort(function(a,b){return b.w-a.w});return out[0]||null}
+var RCB={open:0};
+function rcpRows(R){var L=((DATA&&DATA.recipes)||{}).list||[],A={},sc=0,xl=0;
+ L.forEach(function(r){if(!r)return;if(r.kind==='원본'){sc++;return}if(r.kind!=='규격'){xl++;return}var nm=String(r.name||r.sheet||''),k=bxN2(nm)+(bxPl(nm)?'+':'');if(!A[k]||rcpDate(r)>rcpDate(A[k]))A[k]=r});
+ var out=[],used={},none=[];
+ Object.keys(A).forEach(function(k){var r=A[k],nm=String(r.name||r.sheet||''),b=rcpBrix(r),sp=bxSpec(nm);if(sp)used[sp.p]=1;if(!b){none.push(nm);return}
+  var m=sp&&R.filter(function(x){return x.sp.p===sp.p&&x.sp.lo===sp.lo&&x.sp.hi===sp.hi});
+  var n=0,s=0;(m||[]).forEach(function(x){n+=x.v.length;x.v.forEach(function(v){s+=v})});
+  out.push({p:nm,d:rcpDate(r),b:b,sp:sp,n:n,m:n?s/n:null,st:!sp?2:sp.near?1:Math.abs(sp.lo-b.lo)<0.0051&&Math.abs(sp.hi-b.hi)<0.0051?3:0})});
+ out.sort(function(a,b){return a.st-b.st||b.n-a.n||a.p.localeCompare(b.p)});
+ return {L:out,none:none,sc:sc,xl:xl,miss:R.filter(function(x){return !used[x.sp.p]}).map(function(x){return x.p}),any:L.length}}
+function rcpBoard(R){var X=rcpRows(R),N=[0,0,0,0];X.L.forEach(function(x){N[x.st]++});
+ var S=[['다름','#B91C1C','#FEF2F2'],['이름 확인','#B45309','#FFFBEB'],['수율 규격 없음','#475569','#F1F5F9'],['같음','#15803D','#F0FDF4']],rg=function(a){return a?a.lo+' ~ '+a.hi:'—'};
+ var h='<section class="card rcb"><div class="cb-top"><h2>배합비 규격 대조</h2><div class="cb-sum">'+S.map(function(s,i){return '<span style="color:'+s[1]+';background:'+s[2]+'">'+s[0]+' <b>'+N[i]+'</b></span>'}).join('')+'</div></div>';
+ if(!X.any)return h+'<div class="empty">등록된 배합비가 없습니다.</div></section>';
+ var V=RCB.open?X.L:X.L.filter(function(x){return x.st<2});
+ if(V.length)h+='<div class="tw"><table><thead><tr><th>배합비 제품</th><th>개정일</th><th>배합비 Brix</th><th>혼합수율 Brix</th><th>실제 평균</th><th>실제와 맞는 쪽</th><th>결과</th></tr></thead><tbody>'+V.map(function(x){var iB=x.m!=null&&x.m>=x.b.lo&&x.m<=x.b.hi,iS=x.m!=null&&x.sp&&x.m>=x.sp.lo&&x.m<=x.sp.hi;
+  return '<tr><td><b>'+esc(x.p)+'</b>'+(x.sp&&bxN2(x.sp.p)!==bxN2(x.p)?'<br><small style="color:#64748B">수율: '+esc(x.sp.p)+'</small>':'')+'</td><td>'+esc(x.d||'—')+'</td><td title="'+esc(x.b.t)+'"><b>'+rg(x.b)+'</b></td><td><b>'+rg(x.sp)+'</b></td><td>'+(x.m==null?'—':x.m.toFixed(2)+' <small style="color:#64748B">('+x.n+'배치)</small>')+'</td><td>'+(x.m==null?'—':iB&&iS?'둘 다':iB?'배합비':iS?'혼합수율':'없음')+'</td><td><b style="color:'+S[x.st][1]+'">'+S[x.st][0]+'</b></td></tr>'}).join('')+'</tbody></table></div>';
+ else h+='<div class="empty">'+(X.L.length?'다른 규격이 없습니다.':'배합비에서 Brix 규격을 찾지 못했습니다.')+'</div>';
+ var li=function(t,a){return a.length?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">'+t+' '+a.length+'개</summary><div style="padding:6px 0;line-height:1.7">'+a.map(esc).join(' · ')+'</div></details>':''};
+ return h+'<div style="margin-top:10px"><button type="button" class="btn" onclick="RCB.open=!RCB.open;renderKpi()">'+(RCB.open?'다른 것만 보기':'전체 보기 ('+X.L.length+')')+'</button></div>'+li('배합비에 Brix가 없는 제품',X.none)+li('배합비를 찾지 못한 생산 제품',X.miss)+(X.sc?'<div style="margin-top:8px;font-weight:700">글자를 읽을 수 없는 스캔 PDF '+X.sc+'개</div>':'')+'</section>'}
 function kpCpkRows(BB){var P={},nos={};BB.forEach(function(x){if(x.f==null)return;var nm=x.prod||'';if(!nm)return;var sp=bxSpec(nm);if(!sp){nos[nm]=(nos[nm]||0)+1;return}var o=P[nm]=P[nm]||{p:nm,sp:sp,v:[],e:[],bad:[]};o.v.push(x.f);o.e.push(x)});
  Object.keys(P).forEach(function(k){var o=P[k],q=o.v.slice().sort(function(a,b){return a-b}),m=q[q.length>>1],c=(o.sp.lo+o.sp.hi)/2;if(q.length>1&&(m>c*3||m<c/3)){nos[k]=o.v.length;delete P[k];return}o.bad=o.e.filter(function(x){return kpFar(x.f,o.sp)});o.e=o.e.filter(function(x){return !kpFar(x.f,o.sp)});o.v=o.e.map(function(x){return x.f});if(!o.v.length){nos[k]=o.bad.length;delete P[k]}});
  var R=Object.keys(P).map(function(k){var o=P[k],st=kpStat(o.v);o.st=st;o.out=o.v.filter(function(v){return v<o.sp.lo||v>o.sp.hi}).length;
@@ -1278,7 +1306,7 @@ function kpCpk(X){var h=kpHead(X,'Cpk','Process Capability · 공정능력지수
  var wavg=C.length?C.reduce(function(a,r){return a+Math.max(0,Math.min(r.cpk,3))*r.v.length},0)/C.reduce(function(a,r){return a+r.v.length},0):null;
  h+=kpTiles([['평균 Cpk',wavg==null?'—':wavg.toFixed(2),'배치 수 가중 · 제품 '+C.length+'개',wavg==null?'':cpkGrade(wavg)[1]],['Cpk 1.33 이상',C.length?good+' / '+C.length:'—',C.length?'제품 '+kpFmt(kpPct(good,C.length)):'제품 없음'],['규격 이탈 배치',outN+'배치',tot?kpFmt(kpPct(outN,tot))+' · 최종 Brix 기준':'—',outN?'#B91C1C':''],['규격 적용 제품',R.length+'개',tot+'배치'],['규격 확인 필요',noN.length+'개',noN.length?'규격이 없거나 단위가 다름':'모두 찾음',noN.length?'#B45309':''],['Brix 입력 확인',R.reduce(function(a,r){return a+r.bad.length},0)+'배치','규격과 크게 달라 계산에서 뺌']]);
  if(!R.length)return h+'<div class="card"><div class="empty">이 기간 최종 Brix와 규격이 함께 있는 배치가 없습니다.</div></div>';
- h+=cpkBoard(C);
+ h+=cpkBoard(C)+rcpBoard(R);
  h+='<details class="card"><summary style="cursor:pointer;font-weight:800;font-size:15px">제품별 상세 숫자</summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>제품</th><th>배치</th><th>규격(저~고)</th><th>평균</th><th>표준편차</th><th>Cp</th><th>Cpk</th><th>판정</th><th>이탈</th></tr></thead><tbody>'+
   R.slice().sort(function(a,b){return (a.cpk==null)-(b.cpk==null)||(a.cpk||0)-(b.cpk||0)||b.v.length-a.v.length}).map(function(r){var g=cpkGrade(r.cpk);return '<tr><td>'+esc(r.p)+'</td><td>'+r.v.length+'</td><td>'+r.sp.lo+' ~ '+r.sp.hi+'</td><td>'+r.st.m.toFixed(cpkDec(r.sp))+'</td><td>'+(r.st.n>1?r.st.s.toFixed(cpkDec(r.sp)+1):'—')+'</td><td>'+cpkFmt(r.cp)+'</td><td><b>'+cpkFmt(r.cpk)+'</b></td><td style="color:'+g[1]+';font-weight:700">'+g[0]+'</td><td'+(r.out?' style="color:#B91C1C;font-weight:700"':'')+'>'+r.out+'</td></tr>'}).join('')+'</tbody></table></div></details>';
  if(noN.length)h+='<section class="card"><h2>규격 확인이 필요한 제품 <small class="note">혼합수율에 맞는 규격이 없거나 단위가 다름 · Cpk 계산에서 제외</small></h2><div style="display:flex;flex-wrap:wrap;gap:6px">'+noN.sort(function(a,b){return nos[b]-nos[a]}).map(function(n){return '<span class="chip-s">'+esc(n)+' · '+nos[n]+'배치</span>'}).join('')+'</div></section>';
