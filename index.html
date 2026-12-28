@@ -27650,6 +27650,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-202',tag:'doc',t:'근무일보 인쇄: 조 · 중 · 석 · 야식 0.5 한 줄로',by:'함진식',ds:'배합 · 착즙 · 가공1팀 근무일보를 인쇄할 때 식사 칸의 0.5 · 1.0이 두 줄로 갈라져 칸이 아래로 늘어나던 것을 고쳤습니다. 배합팀 업무포털 공정 KPI의 Cpk 화면에 「배합비 규격 대조」를 추가했습니다.'},
  {d:'12.28',v:'v.15-201',tag:'mix',t:'제품별 Brix 결과를 배치별 위아래 그래프로 변경',by:'함진식',ds:'배합팀 업무포털 Cpk 화면에서 배치 하나하나가 규격보다 높은지 낮은지 위아래 점과 이어진 선으로 보이고, 마우스를 대면 그 배치의 상세 정보가 나옵니다. 뼈플러스 제품과 리얼검은약콩프로틴에 잘못 붙던 규격도 바로잡았습니다.'},
  {d:'12.28',v:'v.15-200',tag:'ppl',t:'근무 편성 담당 1명 추가',by:'함진식',ds:'가공2팀 이상민 님도 배합팀 업무포털에서 근무표 PDF를 올리고, 두 포털에서 주간근무계획표와 근무스케쥴을 직접 고칠 수 있습니다. 자동 편성은 최고관리자만 할 수 있습니다.'},
  {d:'12.28',v:'v.15-199',tag:'mix',t:'배합팀 업무포털 탱크 화면이 흔들리던 문제',by:'함진식',ds:'자료를 새로 받을 때마다 호기 카드 높이가 풀렸다 맞춰지며 흔들리고, 탱크 움직임이 처음부터 다시 시작되던 것을 고쳤습니다. 이제 바뀐 부분만 새로 고칩니다.'},
@@ -29028,6 +29029,16 @@ function hook(){var o=window.yumTplPrep;if(!o||o.__drvc)return;var n=function(f)
 hook();setTimeout(hook,1500);setTimeout(hook,4000);setTimeout(hook,9000);
 })();</script>
 
+<script>/*__YUM_MEAL1L__ 2026-12-28 근무일보 인쇄: 좁은 칸의 0.5 · 1.0 · 8.0이 「0.」「5」 두 줄로 갈라져 줄이 늘어나던 것 → 한 줄 (칸보다 넓으면 글자를 줄임)*/(function(){
+var C={'FRM-014':1,'FRM-028':1,'FRM-066':1,'FRM-067':1,'FRM-068':1,'FRM-069':1,'FRM-070':1};
+function one(){var L=[].filter.call(document.querySelectorAll('td'),function(t){return !t.children.length&&/^\s*\d{1,2}\.\d{1,2}\s*$/.test(t.textContent)});
+ L.forEach(function(t){var s=t.style;t.textContent=t.textContent.trim();s.setProperty('white-space','nowrap','important');s.setProperty('word-break','keep-all','important');s.setProperty('padding-left','0','important');s.setProperty('padding-right','0','important')});
+ L.forEach(function(t){var r=document.createRange();r.selectNodeContents(t);var z=parseFloat(getComputedStyle(t).fontSize),m=z*0.6;while(z>m&&r.getBoundingClientRect().width>t.clientWidth-1){z*=0.95;t.style.setProperty('font-size',z.toFixed(2)+'px','important')}})}
+function hook(){var o=window.yumWordHTMLTpl;if(!o||o.__m1l)return;var n=function(f){var h=o.apply(this,arguments);if(typeof h!=='string'||!f||!C[f.code])return h;
+  var sc='<script>try{('+one.toString()+')()}catch(e){}<\/script>',i=h.lastIndexOf('</table>');
+  return i<0?h:h.slice(0,i+8)+sc+h.slice(i+8)};n.__m1l=1;for(var k in o)try{n[k]=o[k]}catch(e){}window.yumWordHTMLTpl=n}
+hook();setTimeout(hook,1500);setTimeout(hook,4000);setTimeout(hook,9000);
+})();</script>
 <script>/*__YUM_HIDEMENU__*/(function(){
 window.yumHiddenMenu=function(){try{var M=DB.data.menuShow=DB.data.menuShow||{},L=[['dash','대시보드'],['kpi','KPI']];
  var h='<div style="display:flex;flex-direction:column;gap:12px;font-size:14px"><div>숨긴 메뉴는 화면에서만 빠지고 자료는 그대로 남아 있습니다.</div>'+L.map(function(x){return '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-hm="'+x[0]+'"'+(M[x[0]]?' checked':'')+'> '+x[1]+' 메뉴 보이기</label>'}).join('')+
