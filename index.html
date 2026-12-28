@@ -15066,8 +15066,8 @@ console.log('[확장 모듈 60] 지연·정비 기록 입력 보강 로드 완�
 (function(){
 if(window.__YUM_WSLOCK__)return;window.__YUM_WSLOCK__=1;
 function sup0(){try{var u=Auth.user();return !!u&&u.role==='superadmin'}catch(e){return false}}
-/* 2026-12-01 근무 편성 담당 3명(윤인기 · 조의석 · 채승엽): 휴일체크 · 근무스케쥴 · 주간근무계획표를 직접(한 명씩) 넣고 고칠 수 있음 — 자동 편성은 최고관리자만 */
-var WPMGR=['윤인기','조의석','채승엽'];
+/* 2026-12-01 근무 편성 담당 4명(윤인기 · 조의석 · 채승엽 · 이상민): 휴일체크 · 근무스케쥴 · 주간근무계획표를 직접(한 명씩) 넣고 고칠 수 있음 — 자동 편성은 최고관리자만 */
+var WPMGR=['윤인기','조의석','채승엽','이상민'];
 function mgr(){try{var u=Auth.user();if(!u||u.status==='deleted')return false;var n=String(u.name||'').replace(/\s+/g,'');return WPMGR.indexOf(n)>=0}catch(e){return false}}
 window.yumWpMgr=function(){return mgr()&&!sup0()};
 var AUTO={plan:1,solve:1,run:1};
@@ -27650,6 +27650,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.28',v:'v.15-200',tag:'ppl',t:'근무 편성 담당 1명 추가',by:'함진식',ds:'가공2팀 이상민 님도 배합팀 업무포털에서 근무표 PDF를 올리고, 두 포털에서 주간근무계획표와 근무스케쥴을 직접 고칠 수 있습니다. 자동 편성은 최고관리자만 할 수 있습니다.'},
  {d:'12.28',v:'v.15-199',tag:'mix',t:'배합팀 업무포털 탱크 화면이 흔들리던 문제',by:'함진식',ds:'자료를 새로 받을 때마다 호기 카드 높이가 풀렸다 맞춰지며 흔들리고, 탱크 움직임이 처음부터 다시 시작되던 것을 고쳤습니다. 이제 바뀐 부분만 새로 고칩니다.'},
  {d:'12.28',v:'v.15-198',tag:'ppl',t:'포장팀 인원 · 투입시간에 팀장 포함',by:'함진식',ds:'근무일보에 시간이 적힌 팀장도 포장1팀 · 2팀 인원과 투입시간에 넣습니다. 검토 서명을 한 사람을 빼던 규칙을 없앴습니다.'},
  {d:'12.28',v:'v.15-197',tag:'ppl',t:'포장팀 인시 생산성을 보고방 엑셀과 맞춤 (12월 23~27일)',by:'함진식',ds:'포장1팀 · 2팀의 12월 23~27일 생산량 · 투입시간 · 인원을 보고방 엑셀 값으로 맞췄습니다. 같은 날 근무일보가 두 장일 때 옛 장에만 있던 사람까지 세던 것도 고쳤습니다. 표에서 날짜를 누르면 그날 근무일보 명단과 엑셀 인원을 함께 볼 수 있습니다.'},
