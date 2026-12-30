@@ -1470,12 +1470,14 @@ var QUEUE=[],BUSY=false,QT=null;
 /* fn(d): 서버 최신본 d를 고침 — 몇 번이고 다시 불려도 같은 결과가 되게 */
 function mxSave(fn){QUEUE.push(fn);clearTimeout(QT);QT=setTimeout(flush,500)}
 window.mxSave=mxSave;
+window.mxAuth=async function(){try{if(!SB&&window.supabase)SB=window.supabase.createClient(SUPA_URL,SUPA_ANON);var g=await SB.auth.getSession();if(g&&g.data&&g.data.session)return true;if(!SB.auth.refreshSession)return false;var n=await SB.auth.refreshSession();return !!(n&&n.data&&n.data.session)}catch(e){return false}};
 async function flush(){if(BUSY){clearTimeout(QT);QT=setTimeout(flush,800);return}if(!QUEUE.length)return;BUSY=true;var L=QUEUE.splice(0);mxState('저장 중…');
  try{if(!SB&&window.supabase)SB=window.supabase.createClient(SUPA_URL,SUPA_ANON);if(!SB)throw new Error('서버 연결 없음');
+  var lg=await mxAuth();
   for(var t=0;t<6;t++){var r=await SB.from('app_state').select('data,updated_at').eq('id',1).maybeSingle();if(r.error)throw r.error;if(!r.data||!r.data.data)throw new Error('서버 자료 없음');
    var d=r.data.data;L.forEach(function(f){f(d)});var ts=new Date().toISOString();d._kv=makeKv(d,ts);
    var w=await SB.from('app_state').update({data:d,updated_at:ts}).eq('id',1).eq('updated_at',r.data.updated_at).select('updated_at');if(w.error)throw w.error;
-   if(Array.isArray(w.data)&&!w.data.length){await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}
+   if(Array.isArray(w.data)&&!w.data.length){if(!lg&&t)throw new Error('서버 로그인이 끊겼습니다. 부문포털에서 다시 로그인해 주세요');await new Promise(function(z){setTimeout(z,300+Math.random()*700)});continue}
    var docs=DATA&&DATA.docs,trash=DATA&&DATA.trash;DATA=d;if(d._docsV2){DATA.docs=docs||[];DATA.trash=trash||[]}LAST_AT=ts;try{LASTFULL=Date.now()}catch(e){}
    mxState('저장됨 · '+nowT(),true);BUSY=false;try{mxRepaint()}catch(e){}return}
   throw new Error('다른 사람과 동시에 저장되어 저장하지 못했습니다');
@@ -1831,7 +1833,9 @@ document.head.appendChild(css);
 <script>
 /* ============ 2026-12-24 업무보고 (배합팀) — 부문포털에서 옮겨 옴 ============
    · 저장: 공용 자료 workRpt_YYYYMM[날짜] 의 「t2.mix」(내용) · 「t2.mixw」(작성자) 칸 — 부문포털에서 쓰던 자료를 그대로 이어 씀
-   · 작성은 배합팀과 최고관리자만 · 서버에는 「저장하기」를 누를 때만 올림 · 쓰던 내용은 이 PC에 보관 */
+   · 작성은 배합팀과 최고관리자만 · 서버에는 「저장하기」를 누를 때만 올림 · 쓰던 내용은 이 PC에 보관
+   · 2026-12-30 저장이 계속 밀리거나 나갔다 오면 사라지던 문제: 전체 공용 자료(id 1) 대신 업무보고만 따로 두는 작은 줄(app_state id 12)에 저장.
+     「저장하기」 → 이 PC에 보관(OUT) → 서버 저장 확인 뒤에만 보관본을 지움. 예전 보고(id 1)는 그대로 함께 읽음 (칸마다 더 나중에 쓴 것) */
 (function(){'use strict';if(window.__MIX_RPT__)return;window.__MIX_RPT__=1;
 var CD=null,F=null,OPEN={},MORE=30,WD='일월화수목금토';
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -1839,13 +1843,20 @@ function root(){return document.getElementById('mxr-root')}
 function td(){return dstr(new Date())}
 function okD(d){return /^\d{4}-\d\d-\d\d$/.test(d||'')&&!isNaN(Date.parse(d))}
 function mk(d){return 'workRpt_'+d.slice(0,4)+d.slice(5,7)}
-function cell(d,k,D){return (((D||DATA||{})[mk(d)]||{})[d]||{})[k]}
-function val(d,k,D){var c=cell(d,k,D);return c&&c.v!=null?String(c.v):''}
+var ROWID=12,RS={},OUT={},OUID=null,SYN=false,TRY=0,GOT=0,MSG='',BAD='',KEPT=true,FB={};
+function uid(){try{var s=session();return s&&s.uid||''}catch(e){return ''}}
+function outLoad(){var u=uid();if(u===OUID)return;OUID=u;OUT={};try{OUT=JSON.parse(localStorage.getItem('mix_rpt_out:'+u)||'{}')||{}}catch(e){}}
+function outKeep(){try{var k='mix_rpt_out:'+OUID;if(Object.keys(OUT).length)localStorage.setItem(k,JSON.stringify(OUT));else localStorage.removeItem(k);KEPT=true}catch(e){KEPT=false}}
+try{RS=JSON.parse(localStorage.getItem('mix_rpt_srv')||'{}')||{}}catch(e){}
+function newer(a,b){return !a?b:!b?a:(+b.at||0)>(+a.at||0)?b:a}
+function main(d,k,D){return (((D||DATA||{})[mk(d)]||{})[d]||{})[k]}
+function cell(d,k){var c=newer(main(d,k),(RS[d]||{})[k]),o=OUT[d];if(o&&k==='t2.mix')return {v:o.c,at:o.at,by:o.by};if(o&&k==='t2.mixw')return {v:o.w,at:o.at,by:o.by};return c}
+function val(d,k){var c=cell(d,k);return c&&c.v!=null?String(c.v):''}
 function who(d){return val(d,'t2.mixw')||val(d,'t2.w')}
 function me(){return window.mxMe?mxMe():null}
 function can(){var u=me();return !!u&&(u.role==='superadmin'||/배합/.test(u.team||''))}
 function ko(d){return (+d.slice(5,7))+'월 '+(+d.slice(8))+'일 ('+WD[new Date(d+'T00:00:00').getDay()]+')'}
-function stamp(d){var c=cell(d,'t2.mix');if(!c||!c.at)return '';var x=new Date(c.at),u=((DATA||{}).users||[]).filter(function(y){return y.id===c.by})[0];return '마지막 저장 '+(u&&u.name?u.name+' ':'')+(x.getMonth()+1)+'/'+x.getDate()+' '+pad(x.getHours())+':'+pad(x.getMinutes())}
+function stamp(d){if(OUT[d])return '서버 저장 전 · 이 PC에 보관 중';var c=cell(d,'t2.mix');if(!c||!c.at)return '';var x=new Date(c.at),u=((DATA||{}).users||[]).filter(function(y){return y.id===c.by})[0];return '마지막 저장 '+(u&&u.name?u.name+' ':'')+(x.getMonth()+1)+'/'+x.getDate()+' '+pad(x.getHours())+':'+pad(x.getMinutes())}
 /* 같은 보고를 두 사람이 고쳤으면 바뀐 부분끼리 합침 (같은 자리면 둘 다 남김) */
 function span(a,b){var p=0,m=Math.min(a.length,b.length);while(p<m&&a[p]===b[p])p++;var s=0;while(s<m-p&&a[a.length-1-s]===b[b.length-1-s])s++;return {p:p,e:a.length-s,t:b.slice(p,b.length-s)}}
 function mix3(o,x,y){if(x===y||y===o)return x;if(x===o)return y;var a=span(o,x),b=span(o,y);
@@ -1860,27 +1871,56 @@ function load(d){var c=val(d,'t2.mix'),w=who(d),o=null;try{o=JSON.parse(localSto
  if(!F.w&&!F.bw&&!F.c){var u=me();if(u&&/배합/.test(u.team||''))F.w=F.bw=u.name||''}}
 function dirty(){return !!F&&(F.c!==F.bc||F.w!==F.bw)}
 function keep(){try{if(dirty())localStorage.setItem(dk(CD),JSON.stringify(F));else localStorage.removeItem(dk(CD))}catch(e){}}
-function days(){var o=[],D=DATA||{};Object.keys(D).forEach(function(m){if(!/^workRpt_\d{6}$/.test(m))return;Object.keys(D[m]||{}).forEach(function(d){if(okD(d)&&val(d,'t2.mix').trim())o.push(d)})});return o.sort().reverse()}
+function days(){var s={},D=DATA||{};Object.keys(D).forEach(function(m){if(/^workRpt_\d{6}$/.test(m))Object.keys(D[m]||{}).forEach(function(d){s[d]=1})});Object.keys(RS).concat(Object.keys(OUT)).forEach(function(d){s[d]=1});return Object.keys(s).filter(function(d){return okD(d)&&val(d,'t2.mix').trim()}).sort().reverse()}
 function save(){if(!can())return mxToast('업무보고는 배합팀만 작성할 수 있습니다.',true);if(!F.w.trim())return mxToast('작성자를 적어 주세요.',true);if(!F.c.trim()&&!F.bc.trim())return mxToast('내용을 적어 주세요.',true);if(!dirty()&&F.c===val(CD,'t2.mix'))return mxToast('바뀐 내용이 없습니다.');
- var d=CD,f={c:F.c,w:F.w.trim(),bc:F.bc},u=me(),at=Date.now();
- var ap=function(D){var m=D[mk(d)]=D[mk(d)]||{},x=m[d]=m[d]||{},o=x['t2.mix'],ow=x['t2.mixw'];
-  x['t2.mix']={v:mix3(f.bc,f.c,o&&o.v!=null?String(o.v):''),at:Math.max(at,(o&&o.at||0)+1),by:u.id};x['t2.mixw']={v:f.w,at:Math.max(at,(ow&&ow.at||0)+1),by:u.id}};
- if(DATA)ap(DATA);mxSave(ap);try{localStorage.removeItem(dk(d))}catch(e){}var c=val(d,'t2.mix');F={c:c,w:f.w,bc:c,bw:f.w};paint()}
+ outLoad();var d=CD,u=me(),q=cell(d,'t2.mix'),cv=q&&q.v!=null?String(q.v):'',c=mix3(F.bc,F.c,cv),p=OUT[d],w=F.w.trim();
+ OUT[d]={c:c,w:w,bc:p?p.bc:cv,at:Math.max(Date.now(),(q&&+q.at||0)+1),by:u.id};outKeep();
+ if(KEPT)try{localStorage.removeItem(dk(d))}catch(e){}
+ F={c:c,w:w,bc:c,bw:w};MSG='서버에 저장하는 중…';BAD='';paint();push()}
+/* 서버로 올리기: 보관본(OUT)을 최신 줄과 합쳐 저장 → 저장된 것이 확인되면 보관본을 지움. 안 되면 15초마다 다시 */
+function put(M,L){L.forEach(function(q){var d=q[0],i=q[1],x=M[d]=M[d]||{},b=newer(main(d,'t2.mix'),x['t2.mix']);if(b&&b.by===i.by&&+b.at===i.at)return;
+  var v=mix3(i.bc,i.c,b&&b.v!=null?String(b.v):''),at=Math.max(i.at,(b&&+b.at||0)+1);if(at!==i.at)i.at=at;x['t2.mix']={v:v,at:at,by:i.by};x['t2.mixw']={v:i.w,at:at,by:i.by}})}
+function done(L){L.forEach(function(q){var d=q[0],i=q[1];if(OUT[d]===i)delete OUT[d];else if(OUT[d])OUT[d].bc=i.c;delete FB[d]});outKeep();
+ if(!Object.keys(OUT).length){var n=new Date();MSG='서버에 저장됨 · '+pad(n.getHours())+':'+pad(n.getMinutes());BAD=''}if(TAB==='rpt')paint(true);show()}
+function cache(){try{localStorage.setItem('mix_rpt_srv',JSON.stringify(RS))}catch(e){}}
+function sb(){if(!SB&&window.supabase)SB=window.supabase.createClient(SUPA_URL,SUPA_ANON);if(!SB)throw new Error('서버 연결 없음');return SB}
+function no(t,k){var e=new Error(t);e.k=k;return e}
+async function push(){outLoad();if(SYN||!Object.keys(OUT).length)return;SYN=true;TRY=Date.now();var L=Object.keys(OUT).map(function(d){return [d,OUT[d]]});
+ try{var c=sb(),lg=await mxAuth();
+  for(var t=0,was=null,ok=false;t<8&&!ok;t++){var g=await c.from('app_state').select('data,updated_at').eq('id',ROWID).maybeSingle();if(g.error)throw g.error;
+   if(g.data&&was===g.data.updated_at)throw no('서버가 저장을 받지 않음',lg?'deny':'auth');var B=g.data&&g.data.data;if(B&&B.kind!=='workRpt')throw no('저장 칸을 쓸 수 없음','deny');
+   B=B||{kind:'workRpt',d:{}};B.d=B.d||{};put(B.d,L);outKeep();var ts=new Date().toISOString(),w;
+   if(g.data){if(ts===g.data.updated_at)ts=new Date(Date.now()+1).toISOString();was=g.data.updated_at;w=await c.from('app_state').update({data:B,updated_at:ts}).eq('id',ROWID).eq('updated_at',was).select('updated_at')}
+   else w=await c.from('app_state').insert({id:ROWID,data:B,updated_at:ts}).select('updated_at');
+   if(w.error){if(w.error.code==='23505')continue;throw lg?w.error:no('서버 로그인이 끊겼습니다','auth')}
+   if(!w.data||!w.data.length){if(!lg&&t)throw no('서버 로그인이 끊겼습니다','auth');await new Promise(function(z){setTimeout(z,150+Math.random()*350)});continue}
+   RS=B.d;cache();ok=true}
+  if(!ok)throw new Error('다른 저장과 겹침');done(L)
+ }catch(e){console.warn('[업무보고 저장]',e);
+  if(e&&(e.k==='deny'||e.code==='42501')){/* 전용 줄을 못 쓰면 예전처럼 공용 자료에 — 올라간 것이 보이면 보관본을 지움 */L.forEach(function(q){if(FB[q[0]]===q[1])return;FB[q[0]]=q[1];mxSave(function(D){var M={},m=D[mk(q[0])]=D[mk(q[0])]||{};if(m[q[0]])M[q[0]]=m[q[0]];put(M,[q]);if(M[q[0]])m[q[0]]=M[q[0]]})});MSG='서버에 저장하는 중…';BAD=''}
+  else{BAD=e&&e.k==='auth'?'auth':'net';MSG=BAD==='auth'?'서버 로그인이 끊겨 이 PC에만 보관 중':'아직 서버에 저장 안 됨 · 이 PC에 보관 중 · 다시 시도하는 중'}show()}
+ SYN=false;if(!BAD&&Object.keys(OUT).some(function(d){return !FB[d]}))setTimeout(push,50)}
+async function fetchRow(){GOT=Date.now();try{var g=await sb().from('app_state').select('data,updated_at').eq('id',ROWID).maybeSingle();if(g.error||!g.data||!g.data.data||g.data.data.kind!=='workRpt')return;if(SYN)return;RS=g.data.data.d||{};cache();if(TAB==='rpt')paint(true)}catch(e){}}
+function tick(){outLoad();var L=Object.keys(OUT).filter(function(d){var c=main(d,'t2.mix'),i=OUT[d];return FB[d]===i&&c&&c.by===i.by&&+c.at===i.at}).map(function(d){return [d,OUT[d]]});if(L.length){done(L);if(TAB==='rpt')paint(true)}
+ if(Object.keys(OUT).length&&Date.now()-TRY>14000)push();else if(Date.now()-GOT>(TAB==='rpt'?30000:600000)&&!document.hidden)fetchRow()}
+function show(){var s=root()&&root().querySelector('.mxr-st');if(s){s.className='mxr-st'+(BAD?' bad':/저장됨/.test(MSG)?' ok':'');s.innerHTML=E(MSG)+(BAD==='auth'?' <a href="index.html">다시 로그인</a>':'')}var l=root()&&root().querySelector('.mxr-l');if(l&&CD)l.textContent=stamp(CD)}
 function list(){var L=days(),y='';if(!L.length)return '<div class="empty">쌓인 업무보고가 없습니다.</div>';
  return L.slice(0,MORE).map(function(d){var h='';if(d.slice(0,7)!==y){y=d.slice(0,7);h='<div class="mxr-m">'+y.slice(0,4)+'년 '+(+y.slice(5))+'월</div>'}var o=!!OPEN[d];
   return h+'<button type="button" class="mxr-r'+(o?' on':'')+'" data-r="open" data-d="'+d+'" aria-expanded="'+o+'"><b>'+ko(d)+' 업무보고</b><span>'+E(who(d))+'</span></button>'+(o?'<div class="mxr-v"><div class="mxr-tx">'+E(val(d,'t2.mix'))+'</div><div class="mxr-vf"><span>'+E(stamp(d))+'</span>'+(can()?'<button type="button" class="btn ghost2" data-r="edit" data-d="'+d+'">고치기</button>':'')+'</div></div>':'')}).join('')+(L.length>MORE?'<button type="button" class="btn ghost2 mxr-mo" data-r="more">더 보기</button>':'')}
 function fit(){var t=document.getElementById('mxr-c');if(!t)return;var y=window.scrollY;t.style.height='auto';t.style.height=Math.max(260,t.scrollHeight+2)+'px';if(window.scrollY!==y)window.scrollTo(0,y)}
 function mark(){var s=root()&&root().querySelector('.mxr-s');if(s){s.textContent=dirty()?'저장 전':'';}}
-function paint(soft){var b=root();if(!b||!DATA)return;if(!CD)CD=td();
+function paint(soft){var b=root();if(!b||!DATA)return;outLoad();if(!CD)CD=td();
  if(soft){var a=document.activeElement;if(dirty()||(a&&b.contains(a)&&/^(TEXTAREA|INPUT)$/.test(a.tagName))){var l0=document.getElementById('mxr-ls');if(l0){var h0=list();if(l0.__h!==h0){l0.__h=h0;l0.innerHTML=h0}}return}}
  load(CD);var y=window.scrollY,e=can(),h='';
- if(e)h='<section class="card mxr-card"><div class="mxr-hd"><h2>업무보고</h2><span class="mxr-s"></span><span class="mx-st"></span><button type="button" class="btn gold" data-r="save">저장하기</button></div>'+
+ if(e)h='<section class="card mxr-card"><div class="mxr-hd"><h2>업무보고</h2><span class="mxr-s"></span><span class="mxr-st"></span><button type="button" class="btn gold" data-r="save">저장하기</button></div>'+
   '<div class="mxr-t"><label><span>작성자</span><input type="text" id="mxr-w" autocomplete="off"></label><label><span>날짜</span><input type="date" id="mxr-d" value="'+CD+'"></label></div>'+
   '<label class="mxr-f"><span>내용 및 특이사항</span><textarea id="mxr-c" spellcheck="false"></textarea></label><div class="mxr-l">'+E(stamp(CD))+'</div></section>';
  h+='<section class="card mxr-card"><div class="mxr-hd"><h2>지난 업무보고</h2></div><div id="mxr-ls"></div></section>';
  b.innerHTML=h;var l=document.getElementById('mxr-ls');l.__h=list();l.innerHTML=l.__h;
- if(e){document.getElementById('mxr-w').value=F.w;document.getElementById('mxr-c').value=F.c;fit();mark()}window.scrollTo(0,y)}
+ if(e){document.getElementById('mxr-w').value=F.w;document.getElementById('mxr-c').value=F.c;fit();mark();show()}window.scrollTo(0,y)}
 window.mxRptPaint=paint;
+setTimeout(function(){tick();setInterval(tick,5000)},1200);window.addEventListener('online',function(){TRY=0;push()});
+window.addEventListener('beforeunload',function(e){if(Object.keys(OUT).length&&(SYN||!KEPT)){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',function(e){var t=e.target;if(!F||!t)return;if(t.id==='mxr-c'){F.c=t.value;fit()}else if(t.id==='mxr-w')F.w=t.value;else return;keep();mark()});
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='mxr-d'&&okD(e.target.value)){keep();CD=e.target.value;paint()}});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#mxr-root [data-r]');if(!b)return;var a=b.dataset.r,d=b.dataset.d;
@@ -1890,7 +1930,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 var _rp=window.mxRepaint;window.mxRepaint=function(){try{_rp&&_rp()}catch(e){}if(TAB==='rpt')paint(true)};
 setInterval(function(){try{if(TAB==='rpt')paint(true)}catch(e){}},5000);
 var st=document.createElement('style');st.textContent='#mxr-root{display:flex;flex-direction:column;gap:14px;max-width:1100px;width:100%;margin:0 auto}.mxr-card{padding:18px 20px}.mxr-hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}.mxr-hd h2{margin:0;font-size:18px}.mxr-hd .btn{margin-left:auto}.mxr-s{font-size:12.5px;font-weight:800;color:#B45309}'+
- '.mxr-t{display:grid;grid-template-columns:1fr 1fr;border:1px solid #CBD5E1;border-radius:8px;overflow:hidden}.mxr-t label{display:flex;margin:0;min-width:0}.mxr-t label+label{border-left:1px solid #CBD5E1}.mxr-t span{flex:none;width:72px;display:flex;align-items:center;justify-content:center;background:#F1F5F9;font-size:13px;font-weight:800;color:#334155}.mxr-t input{flex:1;min-width:0;border:0;height:42px;padding:0 12px;font:inherit;font-size:15px;color:#0F172A;background:#fff}'+
+ '.mxr-st{font-size:12.5px;font-weight:700;color:#64748B}.mxr-st.ok{color:#047857}.mxr-st.bad{color:#B91C1C}.mxr-st a{color:#B91C1C;text-decoration:underline}.mxr-hd .mxr-st:not(:empty){margin-left:auto}.mxr-hd .mxr-st:not(:empty)+.btn{margin-left:0}.mxr-t{display:grid;grid-template-columns:1fr 1fr;border:1px solid #CBD5E1;border-radius:8px;overflow:hidden}.mxr-t label{display:flex;margin:0;min-width:0}.mxr-t label+label{border-left:1px solid #CBD5E1}.mxr-t span{flex:none;width:72px;display:flex;align-items:center;justify-content:center;background:#F1F5F9;font-size:13px;font-weight:800;color:#334155}.mxr-t input{flex:1;min-width:0;border:0;height:42px;padding:0 12px;font:inherit;font-size:15px;color:#0F172A;background:#fff}'+
  '.mxr-f{display:block;margin-top:14px}.mxr-f>span{display:block;font-size:14px;font-weight:800;color:#334155;margin-bottom:6px}.mxr-f textarea{display:block;width:100%;box-sizing:border-box;min-height:260px;resize:none;overflow:hidden;border:1px solid #CBD5E1;border-radius:8px;padding:12px;font:inherit;font-size:15px;line-height:1.7;color:#0F172A;background:#fff}.mxr-l{min-height:18px;margin-top:8px;text-align:right;font-size:12.5px;color:#64748B}'+
  '#mxr-ls{border:1px solid #D5DCE6;border-radius:8px;overflow:hidden}.mxr-m{padding:7px 14px;background:#F1F5F9;font-size:13px;font-weight:800;color:#475569}.mxr-r{display:flex;width:100%;justify-content:space-between;gap:12px;padding:13px 14px;border:0;border-top:1px solid #EEF2F7;background:#fff;color:#0F172A;font:inherit;font-size:15px;text-align:left;cursor:pointer}.mxr-r:hover,.mxr-r.on{background:#F8FAFC}.mxr-r span{color:#475569;font-size:13.5px}.mxr-v{padding:4px 14px 14px;background:#F8FAFC}.mxr-tx{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:12px;font-size:15px;line-height:1.7;color:#0F172A}.mxr-vf{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12.5px;color:#64748B}.mxr-mo{display:block;margin:12px auto}@media(max-width:640px){.mxr-t{grid-template-columns:1fr}.mxr-t label+label{border-left:0;border-top:1px solid #CBD5E1}}';
 document.head.appendChild(st);
