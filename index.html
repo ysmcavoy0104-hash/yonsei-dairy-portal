@@ -24594,7 +24594,7 @@ function view(){if(!own())return '<div class="panel"><b>이 화면은 볼 수 �
  var I=store().items,R=recent(),names={};Object.keys(I).forEach(function(k){if(I[k]&&!I[k].del)names[k]=1});Object.keys(R).forEach(function(k){names[k]=1});
  var q=S.q.toLowerCase(),L=Object.keys(names).filter(function(p){if(q&&p.toLowerCase().indexOf(q)<0)return false;if(S.only&&!(I[p]&&I[p].n!=null&&!I[p].del))return false;return true}).sort(function(a,b){var ra=R[a]?R[a].d:'',rb=R[b]?R[b].d:'';return ra<rb?1:ra>rb?-1:a.localeCompare(b,'ko')});
  var set=Object.keys(I).filter(function(k){return I[k]&&I[k].n!=null&&!I[k].del}).length,miss=Object.keys(R).filter(function(k){return !(I[k]&&I[k].n!=null&&!I[k].del)}).length;
- var h='<div class="mc"><div class="mc-hd"><div><h1>배합 품목별 적정 인원</h1><p>품목마다 실제로 투입되어야 하는 인원을 적어 두면, 배합팀 업무포털 공정 KPI의 「적정인원 편성률」(주간근무계획표 배합 편성 인원 ÷ 그날 가동한 호기의 품목 적정 인원 합)에 반영됩니다. 이 표는 시스템 최고관리자 계정에서만 보이고 고칠 수 있습니다.</p></div>'+
+ var h='<div class="mc"><div class="mc-hd"><div><h1>배합 품목별 적정 인원</h1><p>품목마다 실제로 투입되어야 하는 인원을 적어 두면, 배합팀 업무포털 공정 KPI의 「적정인원 편성률」(배합 오전 · 정상 기존 인원 ÷ 그날 생산계획표의 품목 적정 인원 합)에 반영됩니다. 이 표는 시스템 최고관리자 계정에서만 보이고 고칠 수 있습니다.</p></div>'+
   '<div class="mc-st"><span><b>'+set+'</b>품목 입력</span><span class="'+(miss?'w':'')+'"><b>'+miss+'</b>최근 60일 생산 · 미입력</span></div></div>';
  h+='<div class="mc-flt"><input id="mc-q" placeholder="품목 찾기" value="'+E(S.q)+'" oninput="yumMixCrew.q(this.value)"><label><input type="checkbox" '+(S.only?'checked':'')+' onchange="yumMixCrew.only(this.checked)"> 입력한 품목만</label>'+
   '<span class="mc-add"><input id="mc-new" placeholder="품목 직접 추가"><button type="button" onclick="yumMixCrew.add()">추가</button></span></div>';
@@ -26843,6 +26843,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.31',v:'v.15-221',tag:'mix',t:'배합 적정 인원을 생산계획표 기준으로',by:'함진식',ds:'공정 KPI 인원 편성률의 적정 인원을 그날 생산계획표 품목으로 계산합니다. 실제 편성 인원은 배합 오전 · 정상만 세고(오후 · 착즙 제외), 편성률은 신규 직원을 뺀 기존 인원으로 계산합니다. 적정 인원보다 몇 명 많고 적은지 「과부족」으로 보여 줍니다. 이름을 「적정 인원」 · 「실제 편성 인원」으로 바꿨습니다.'},
  {d:'12.30',v:'v.15-220',tag:'ui',t:'홈 화면 배경 영상 교체',by:'함진식',ds:'홈 화면 배경을 은하수 · 두유팩 영상으로 바꿨습니다. 전체 영상은 하루 첫 방문에 한 번 나오고, 이후에는 은하와 우유 바다 장면이 잔잔하게 반복됩니다.'},
  {d:'12.30',v:'v.15-219',tag:'fix',t:'배합팀 업무보고 저장이 사라지거나 밀리던 것',by:'함진식',ds:'업무보고를 따로 마련한 저장 칸에 저장해 다른 사람의 저장과 겹치지 않게 했습니다. 저장하기를 누르면 서버 저장이 확인될 때까지 이 PC에 보관하고, 못 올렸으면 화면을 나갔다 와도 남아 있다가 자동으로 다시 올립니다. 서버 로그인이 끊긴 경우는 따로 알립니다.'},
  {d:'12.30',v:'v.15-218',tag:'prod',t:'AI 현장 4층 실제 배치 · 계량실 추가',by:'함진식',ds:'AI 현장의 4층 로스팅 설비실을 현장 사진 배치대로 다시 그렸습니다. 멸균실 옆에 계량실을 만들어 계량실 인원은 계량실에 나오고, 멸균실에는 생산·근무 계획의 멸균팀 근무 시간에 맞는 사람만 나옵니다.'},
