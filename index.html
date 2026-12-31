@@ -9084,6 +9084,12 @@ Views.docNew=function(q){
 };
 
 
+/* 2026-12-31 새로고침 때 페이지를 다 읽기 전에 일지를 그려, 나중에 실행되는 양식 수정이 빠진 옛 양식으로 보이던 것 → 다 읽은 뒤에 그림 */
+['docNew','docView'].forEach(function(k){var o=Views[k];if(!o)return;Views[k]=function(q){
+ if(document.readyState==='loading'&&(k==='docView'||(q&&(q.edit||q.form)))){window.__yumFormHash='';if(!window.__yumDocWait){window.__yumDocWait=1;document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){if(/^#\/doc(-new\?|\/)/.test(location.hash||'')&&document.getElementById('yum-docwait')){window.__yumFormHash='';try{App.render()}catch(e){}}},0)})}
+  return '<div class="empty" id="yum-docwait" style="padding:40px"><b>일지를 불러오는 중…</b>잠시만 기다려 주세요.</div>'}
+ return o.apply(this,arguments)}});
+
 /* ---------- 9. 삭제 · 휴지통 · 복구 · 완전삭제 ---------- */
 function isAdm(){var u=me();return !!u&&(u.role==='admin'||u.role==='superadmin')}
 function canDel(d){var u=me();if(!u)return false;if(isAdm())return true;return d.authorId===u.id&&['temp','saved','draft','rejected','archived'].indexOf(d.status)>=0}
@@ -17020,7 +17026,7 @@ function putH(e,v){if(!e)return;if(e.dataset.hman==='1'&&String(e.value||'').tri
 function hours(tr,ev){
  var nm=tr.querySelector(NMSEL);if(!nm)return;
  var ins=[].slice.call(tr.querySelectorAll('[data-gk]')).filter(function(e){return RE.test(e.getAttribute('data-gk'))});var i=ins.indexOf(nm);if(i<0)return;
- var Y=lay(nm),st=ins[i+1],en=ins[i+2],wk=ins[i+Y.wk],ot=ins[i+Y.ot],ng=ins[i+Y.ng],meals=ins.slice(i+Y.m0,i+Y.m0+4);
+ var Y=lay(nm),st=ins[i+1],en=ins[i+2],wk=ins[i+Y.wk],ot=ins[i+Y.ot],ng=ins[i+Y.ng],meals=ins.slice(i+Y.m0,i+Y.m0+4);if(/^m69_/.test(nm.getAttribute('data-gk')))meals=ins.filter(function(e){return /^m69_\d+_(7|8|9|10)$/.test(e.getAttribute('data-gk'))});
  var a=mins(st&&st.value),b=mins(en&&en.value);
  var tx=function(e){return String((e&&e.value)||'').trim()},both=a!=null&&b!=null,sig=[a==null?tx(st):a,b==null?tx(en):b].concat(meals.map(function(e){return parseFloat(tx(e))||0})).join('|'),old=tr.__hs,
   chg=ev&&(old?old.s!==sig:(ev.isTrusted&&ev.type!=='blur'&&(ev.target===st||ev.target===en||meals.indexOf(ev.target)>=0)));
@@ -17072,7 +17078,7 @@ function onEv(e){var el=e.target;if(!el||!el.getAttribute)return;var k=el.getAtt
 var CT=null,LASTP=null;new MutationObserver(function(){var p=document.querySelector('#docpaper [data-gk="m14_nm0"],#docpaper [data-gk="m28_nm0"],#docpaper [data-gk="m66_nm0"],#docpaper [data-gk="m70_nm0"],#docpaper [data-gk="m67_nm0"],#docpaper [data-gk="m68_nm0"],#docpaper [data-gk="m69_nm0"]');if(p&&p!==LASTP){LASTP=p;clearTimeout(CT);CT=setTimeout(function(){allHours();counts();sums()},300)}}).observe(document.documentElement,{childList:true,subtree:true});
 /* 2026-11-18 일지를 열 때 이미 적힌 시업 · 종업(근무표 불러오기 · 저장된 일지)으로 사람마다 근무 · OT · 심야와 합계를 채움 — 이미 적힌 값은 그대로 */
 function allHours(){[].forEach.call(document.querySelectorAll('#docpaper tr'),function(tr){var nm=tr.querySelector(NMSEL);if(!nm)return;var ins=[].slice.call(tr.querySelectorAll('[data-gk]')).filter(function(e){return RE.test(e.getAttribute('data-gk'))}),i=ins.indexOf(nm);if(i<0)return;var Y=lay(nm);[Y.wk,Y.ot,Y.ng].forEach(function(o){var e=ins[i+o];if(e&&String(e.value||'').trim()&&e.dataset.hauto!=='1')e.dataset.hman='1'});try{hours(tr)}catch(x){}})}
-setInterval(function(){if(document.querySelector('#docpaper [data-gk$="_sum_ot"]')){try{allHours();sums()}catch(e){}}},4000);
+setInterval(function(){if(document.querySelector('#docpaper [data-gk$="_sum_ot"],#docpaper [data-gk="m69_nm0"]')){try{allHours();sums()}catch(e){}}},4000);
 window.yumF14Counts=counts;
 document.addEventListener('input',onEv,true);document.addEventListener('change',onEv,true);document.addEventListener('blur',onEv,true);
 document.head.insertAdjacentHTML('beforeend','<style>#docpaper input.cell[data-gk^="m14_"],#docpaper input.cell[data-gk^="m28_"],#docpaper input.cell[data-gk^="m66_"],#docpaper input.cell[data-gk^="m70_"],#docpaper input.cell[data-gk^="m67_"],#docpaper input.cell[data-gk^="m68_"],#docpaper input.cell[data-gk^="m69_"]{text-align:center!important}</style>');
@@ -26843,6 +26849,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.31',v:'v.15-225',tag:'doc',t:'상온포장2팀 근무일보 2027년 양식 · DE일보가 옛 양식으로 돌아가던 것 수정',by:'함진식',ds:'상온포장2팀 근무일보를 2027년 1월 1일 일지부터 새 양식(20명 · 식사 칸을 서명 옆으로 · 비고 및 OT 내역)으로 바꿨습니다. 일지를 쓰다가 새로고침되면 DE생산 현황 일보 등이 옛 양식으로 보이던 것을 고쳤습니다. · 근무일보 인쇄 때 식사 칸 숫자가 왼쪽에 붙던 것을 가운데로 · 생산 · 근무 계획의 포장팀 근무 표에서 A호기 2팀이 1팀 칸에 나오던 것과, 올린 계획서보다 포털 자료가 먼저 떴다 바뀌던 것 수정'},
  {d:'12.31',v:'v.15-224',tag:'oee',t:'포장기 중간 CIP → 성능 손실 · 포장팀 미배정 인원 표시',by:'함진식',ds:'포장기 OEE에서 ⑧ 중간 CIP(기계 멸균 깨짐 등 계획에 없던 것)를 시간 손실에서 성능 손실로 옮겼습니다. 지난 날짜도 같은 기준으로 다시 계산되며, 계획된 중간 CIP(8-1)는 그대로 계산에서 뺍니다. · 생산 · 근무 계획의 포장팀 근무 표에 호기 미배정 인원 표시 · 하루 시간 그림에서 고장이 순간정지로 묶여 보이던 것을 따로 나눔'},
  {d:'12.31',v:'v.15-223',tag:'plan',t:'포장팀 근무 계획서 읽기 오류 수정 · 제품명 한 줄 · 1팀/2팀 표시',by:'함진식',ds:'포장팀 주간근무 계획서의 요일 칸 모양이 달라도 읽도록 고쳤습니다. 생산 계획의 제품명은 한 줄로 나오고, 포장팀 근무 표에 1팀(전포장) · 2팀(후포장)과 오전조 · 오후조를 표시합니다. · 설비 타임라인에서 생산 종료 ~ CIP 시작 시간을 「준비교체」가 아닌 CIP에 넣었습니다.'},
  {d:'12.31',v:'v.15-222',tag:'mix',t:'배합 인원 편성률 → 인원 효율',by:'함진식',ds:'적정 인원 ÷ 투입한 기존 인원으로 계산해, 적정 인원보다 적게 투입하면 100% 이상이 됩니다. 「과부족」은 「인원 차이」로 바꾸고 「2명 부족」 · 「1명 여유」처럼 보여 줍니다. 한 명이 몇 명분의 일을 했는지 「1인당 업무량」도 추가했습니다.'},
@@ -27704,9 +27711,11 @@ var PB={t:0,d:null,crew:null};
 function pbLoad(){if(Date.now()-PB.t<120e3)return;PB.t=Date.now();try{fetch('https://firestore.googleapis.com/v1/projects/yonsei-portal/databases/(default)/documents/publicBoard/today',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.fields){if(PB.crew===null)PB.crew=[];return}var F=j.fields,cr=((F.crew||{}).arrayValue||{}).values||[];PB.d=F.date&&F.date.stringValue;
   PB.crew=cr.map(function(v){var f=(v.mapValue||{}).fields||{},g=function(k){var x=f[k];return x?(x.stringValue!=null?x.stringValue:x.booleanValue!=null?x.booleanValue:''):''};return {name:String(g('name')||''),time:String(g('time')||''),team:String(g('team')||''),mc:String(g('machine')||'')}}).filter(function(c){return c.name});if(on())paint()}).catch(function(){if(PB.crew===null)PB.crew=[]})}catch(e){}}
 /* 2026-12-31 제품명 길이(글자 폭 어림 · em) */function shN(t){var m=/^(\d{1,2}):/.exec(String(t||''));return m?'<em class="ydq-sn'+(+m[1]>=12?' pm':'')+'">'+(+m[1]>=12?'오후조':'오전조')+'</em>':''}function pnW(t){var w=0;String(t||'').split('').forEach(function(c){w+=/[가-힣]/.test(c)?.93:/[A-Z]/.test(c)?.7:/[\s.,()\/·]/.test(c)?.34:.6});return w}
+/* 「김영길 한규범」처럼 쉼표 없이 적힌 두 사람을 나눔 */
+function pkTwo(L){var o=[];(L||[]).forEach(function(x){var T=String(x.n||'').trim().split(/\s+/);if(T.length>1&&T.every(function(n){return /^[가-힣]{2,4}\*?$/.test(n)&&!/^(조장|반장|팀장|차장|과장|대리|주임|사원)$/.test(n)}))T.forEach(function(n){o.push({n:n.replace(/\*$/,''),post:x.post})});else o.push(x)});return o}
 function packPdfDay(D){var W=packStore()[monOf(D)],d=W&&W.days&&W.days[dowi(D)];if(!d||!(d.shifts||[]).length&&!(d.off||[]).length)return null;var seen={};
  var ord=function(a,b){var o=function(k){return /^[A-F]$/.test(k)?k.charCodeAt(0):k==='선물정비'?200:300};return o(a)-o(b)};
- var sh=(d.shifts||[]).map(function(s){(s.lead||[]).forEach(function(n){seen[n]=1});Object.keys(s.m||{}).forEach(function(k){s.m[k].forEach(function(o){seen[o.n]=1})});return {t:s.t||'',lead:s.lead||[],m:s.m||{},keys:Object.keys(s.m||{}).sort(ord)}});
+ var sh=(d.shifts||[]).map(function(s){var M={};(s.lead||[]).forEach(function(n){seen[n]=1});Object.keys(s.m||{}).forEach(function(k){M[k]=pkTwo(s.m[k]);M[k].forEach(function(o){seen[o.n]=1})});return {t:s.t||'',lead:s.lead||[],m:M,keys:Object.keys(s.m||{}).sort(ord)}});
  return {shifts:sh,n:Object.keys(seen).length,off:d.off||[],src:'pdf',file:W.name||'',old:!(+W.cv>=2)}}
 /* 2026-12-31 호기 미배정 인원 (함진식 요청) — 포장팀 포털은 호기가 정해진 사람만 보냄 → 포장1 · 2팀 근무일보 명단에서 편성에 없는 사람을 찾음
    그날 근무일보에 출근이 있으면 근무 중인 미배정(출근 시각의 조에), 근무일보가 아직 없으면 휴무와 구분할 수 없어 맨 아래 한 줄 */
@@ -27720,9 +27729,14 @@ function packRest(D,used){var R={work:[],idle:[]};try{var WT=window.__WTPL||{},f
   var last=ks.length?read(L[ks[ks.length-1]]):Object.keys(def).map(function(i){return {n:pkNm(def[i]),t:'',on:false}}),today=L[D]?read(L[D]):null,has=!!(today&&today.some(function(x){return x.on})),seen={};
   var jo=((window.__yumPkJoin||{})[z[0]]||{}).L||[];jo.forEach(function(j){if(j.from<=D)last.push({n:pkNm(j.n),t:'',on:false,nw:1})});
   (has?today:last).forEach(function(x){if(!x.n||used[x.n]||seen[x.n])return;seen[x.n]=1;if(window.yumWsLeft&&yumWsLeft(x.n,D))return;if(has){if(x.on)R.work.push({n:x.n,t:x.t,post:!!ti});return}if(cnt>=3&&!past[x.n]&&!x.nw)return;R.idle.push({n:x.n,post:!!ti})})})}catch(e){console.warn('[포장 미배정]',e)}return R}
-function pack(D){var pdf=packPdfDay(D);if(D!==kst())return pdf||{none:1};pbLoad();if(PB.crew===null)return pdf||{wait:1};if(PB.d!==D||!PB.crew.length)return pdf||{none:1};
+/* 2026-12-31 1팀 · 2팀 구분: 포장팀 포털은 A호기 2팀을 「선물포장」으로 보냄 → 근무일보 명단으로 가리고, 명단에 없으면 작업 이름으로 */
+function pkTeams(){var R={};try{[['FRM-068','m68',1],['FRM-069','m69',2]].forEach(function(z){var f=(DB.data.forms||[]).filter(function(x){return x&&x.code===z[0]})[0],re=new RegExp('^'+z[1]+'_nm\\d+$');(function w(x){if(Array.isArray(x))x.forEach(w);else if(x&&typeof x==='object'){if(re.test(x.k||'')&&x.dv){var n=pkNm(x.dv);R[n]=R[n]&&R[n]!==z[2]?3:z[2]}for(var q in x)if(x[q]&&typeof x[q]==='object')w(x[q])}})((f&&f.wtpl)||(window.__WTPL||{})[z[0]]);(((window.__yumPkJoin||{})[z[0]]||{}).L||[]).forEach(function(j){R[pkNm(j.n)]=z[2]})})}catch(e){}return R}
+var PKT={t:0,m:null};function pkPost(c){if(!PKT.m||Date.now()-PKT.t>3e4){PKT.m=pkTeams();PKT.t=Date.now()}var k=PKT.m[pkNm(c.name)];return k===1?false:k===2?true:/후포장|선물/.test(c.team)}
+/* 2026-12-31 올린 주간 계획서를 서버에서 받기 전에 포장팀 포털 자료가 먼저 떴다 바뀌던 것 → 받을 때까지(최대 15초) 기다림 · 계획서가 있으면 늘 계획서로 */
+var PKW0=Date.now(),PKW1=0;function pkWait(){try{var S=window.SupaSync;if(!S||!S.on()||S.adopted||Date.now()-PKW0>15e3)return false;if(!PKW1)PKW1=setInterval(function(){if(S.adopted||Date.now()-PKW0>15e3){clearInterval(PKW1);try{paint()}catch(e){}}},400);return true}catch(e){return false}}
+function pack(D){var pdf=packPdfDay(D);if(!pdf&&pkWait())return {wait:1};if(D!==kst())return pdf||{none:1};if(pdf&&(pdf.shifts||[]).length)return pdf;pbLoad();if(PB.crew===null)return pdf||{wait:1};if(PB.d!==D||!PB.crew.length)return pdf||{none:1};
  /* 2026-12-15 오늘도 올린 주간 계획서가 실시간 편성보다 사람이 많으면(실시간은 일부만 올라옴) 계획서로 */if(pdf&&(pdf.n||0)>=PB.crew.length)return pdf;
- var S={};PB.crew.forEach(function(c){var st=(c.time.match(/\d{1,2}:\d{2}/)||['—'])[0],s=S[st]=S[st]||{t:st,lead:[],m:{}};if(/조장/.test(c.team)){s.lead.push(c.name);return}var k=c.mc?String(c.mc).toUpperCase().replace(/호기/,''):(/선물/.test(c.team)?'선물정비':'호기 미표기');(s.m[k]=s.m[k]||[]).push({n:c.name,post:/후포장/.test(c.team)})});
+ var S={};PB.crew.forEach(function(c){var st=(c.time.match(/\d{1,2}:\d{2}/)||['—'])[0],s=S[st]=S[st]||{t:st,lead:[],m:{}};if(/조장/.test(c.team)){s.lead.push(c.name);return}var k=c.mc?String(c.mc).toUpperCase().replace(/호기/,''):(/선물/.test(c.team)?'선물정비':'호기 미표기');(s.m[k]=s.m[k]||[]).push({n:c.name,post:pkPost(c)})});
  var us={};PB.crew.forEach(function(c){us[pkNm(c.name)]=1});var RS=packRest(D,us),off=(pdf&&pdf.off||[]).map(pkNm);RS.idle=RS.idle.filter(function(o){return off.indexOf(o.n)<0});
  RS.work.forEach(function(o){var a=tmin(o.t),b=null,bd=121;Object.keys(S).forEach(function(k){var q=tmin(k);if(a!=null&&q!=null&&Math.abs(q-a)<bd){bd=Math.abs(q-a);b=k}});var k=b||o.t||'—',s=S[k]=S[k]||{t:k,lead:[],m:{}};(s.m['호기 미표기']=s.m['호기 미표기']||[]).push({n:o.n,post:o.post})});
  var ord=function(a,b){var o=function(k){return /^[A-F]$/.test(k)?k.charCodeAt(0):k==='선물정비'?200:300};return o(a)-o(b)};
@@ -28278,7 +28292,7 @@ function foot(b,g){var R=b.rows||[],h=-1;for(var i=0;i<R.length;i++)if(R[i]&&R[i
  var out=[L(H).concat([hd('소비기한')])],e=n-4;
  for(var q=0;q<n;q++){var r=L(B[q]);if(q===0)r.push(val(ex,e,1));else if(q===e)r.push(hd('생산 시작'));else if(q===e+1)r.push(val(st));else if(q===e+2)r.push(hd('생산 종료'));else if(q===e+3)r.push(val(en));out.push(r)}
  var nb=Object.assign({},b);nb.rows=R.slice(0,h).concat(out,R.slice(h+10));if(Array.isArray(b.h))nb.h=b.h.slice(0,h+1+n).concat(b.h.slice(h+10));return nb}
-function tx(f,t,g){if(!f||f.code!=='FRM-026'||!t||!t.blocks)return t;g=g||{};if(String(g.p26_22_16||'').trim()||String(g.p26_23_16||'').trim())return t;
+function tx(f,t,g){if(!f||f.code!=='FRM-026'||!t||!t.blocks)return t;if(window.__yumDe3)t=window.__yumDe3(f,t)||t;g=g||{};if(String(g.p26_22_16||'').trim()||String(g.p26_23_16||'').trim())return t;
  try{var ch=false,B=t.blocks.map(function(b){var n=b&&b.t==='tbl'?foot(b,g):null;if(n){ch=true;return n}return b});return ch?Object.assign({},t,{blocks:B}):t}catch(e){return t}}
 function hook(){var o=window.yumTplPrep;if(!o||o.__defoot)return;var n=function(f,t,g){return tx(f,o.apply(this,arguments),g)};n.__defoot=1;window.yumTplPrep=n}
 hook();setTimeout(hook,1600);setTimeout(hook,4100);setTimeout(hook,9100);
@@ -28286,7 +28300,7 @@ hook();setTimeout(hook,1600);setTimeout(hook,4100);setTimeout(hook,9100);
 <script>/*__YUM_MEAL1L__ 2026-12-28 근무일보 인쇄: 좁은 칸의 0.5 · 1.0 · 8.0이 「0.」「5」 두 줄로 갈라져 줄이 늘어나던 것 → 한 줄 (칸보다 넓으면 글자를 줄임)*/(function(){
 var C={'FRM-014':1,'FRM-028':1,'FRM-066':1,'FRM-067':1,'FRM-068':1,'FRM-069':1,'FRM-070':1};
 function one(){var L=[].filter.call(document.querySelectorAll('td'),function(t){return !t.children.length&&/^\s*\d{1,2}\.\d{1,2}\s*$/.test(t.textContent)});
- L.forEach(function(t){var s=t.style;t.textContent=t.textContent.trim();s.setProperty('white-space','nowrap','important');s.setProperty('word-break','keep-all','important');s.setProperty('padding-left','0','important');s.setProperty('padding-right','0','important')});
+ L.forEach(function(t){var s=t.style;t.textContent=t.textContent.trim();s.setProperty('white-space','nowrap','important');s.setProperty('word-break','keep-all','important');s.setProperty('padding-left','0','important');s.setProperty('padding-right','0','important');s.setProperty('text-align','center','important')});[].forEach.call(document.querySelectorAll('td'),function(t){if(/^\s*(조|중|석|심|직급)\s*$/.test(t.textContent))t.style.setProperty('text-align','center','important')});
  L.forEach(function(t){var r=document.createRange();r.selectNodeContents(t);var z=parseFloat(getComputedStyle(t).fontSize),m=z*0.6;while(z>m&&r.getBoundingClientRect().width>t.clientWidth-1){z*=0.95;t.style.setProperty('font-size',z.toFixed(2)+'px','important')}})}
 function hook(){var o=window.yumWordHTMLTpl;if(!o||o.__m1l)return;var n=function(f){var h=o.apply(this,arguments);if(typeof h!=='string'||!f||!C[f.code])return h;
   var sc='<script>try{('+one.toString()+')()}catch(e){}<\/script>',i=h.lastIndexOf('</table>');
@@ -28317,6 +28331,7 @@ function wide(b){var R=b.rows||[],W=b.w;if(!Array.isArray(W)||W.length!==18||b._
 function tx(f,t){if(!f||f.code!=='FRM-026'||!t||!t.blocks)return t;try{t.blocks.forEach(function(b){wide(b);var R=b.rows||[];if(JSON.stringify(R).indexOf('p26_11c_')>=0)return;
  for(var i=0;i<R.length-1;i++){var r=R[i],c0=r&&r[0];if(!c0||String(c0.x||'').replace(/\s+/g,'')!=='교체시간'||(c0.rs||1)!==2)continue;var nx=R[i+1];if(!nx||!nx[0]||!/^p26_11b_/.test(nx[0].k||''))continue;
   c0.rs=3;var cp=JSON.parse(JSON.stringify(nx)).map(function(c){if(c&&c.k)c.k=c.k.replace(/^p26_11b_/,'p26_11c_');return c});R.splice(i+2,0,cp);if(Array.isArray(b.h)&&b.h.length>i+1)b.h.splice(i+2,0,b.h[i+1]);break}})}catch(e){}return t}
+window.__yumDe3=tx;
 function hook(){var o=window.yumTplPrep;if(!o||o.__straw3)return;var n=function(f){return tx(f,o.apply(this,arguments))};n.__straw3=1;window.yumTplPrep=n}
 hook();setTimeout(hook,1500);setTimeout(hook,4000);setTimeout(hook,9000);
 })();</script>
@@ -28829,6 +28844,31 @@ var _r=App.render;App.render=function(){if(!on()||!me())return _r.apply(this,arg
 var tm=0;function soon(){if(!on()||tm)return;tm=setTimeout(function(){tm=0;if(on()&&!document.hidden)upd()},400)}
 ['yum-docs-synced','yum-oeefeed','yum-sterfeed','yum-lbfeed'].forEach(function(k){window.addEventListener(k,soon)});setInterval(soon,60000);
 var st=document.createElement('style');st.textContent='.yst{background:#1747C9;color:#fff;border-radius:18px;padding:18px 20px 14px}.yst-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.yst-hd h1{margin:0;font-size:26px;font-weight:800;color:#fff}.yst-n{font-weight:700;font-size:15px}.yst-n b{font-size:26px;color:#FFC629;margin:0 2px 0 6px}.yst-bar{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 4px;align-items:center}.yst-bar i{width:1px;height:20px;background:rgba(255,255,255,.35)}.yst-bar button{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:8px;padding:8px 13px;background:#0C2C86;color:#DCE6FF;cursor:pointer}.yst-bar button:hover{background:#0A2470}.yst-bar button[aria-pressed=true]{background:#FFC629;color:#12265C}.yst-bar button:focus-visible{outline:3px solid #fff}#yst-f{margin:0 auto;width:min(100%,max(860px,calc((100vh - 190px)*1.2533)))}.yf{position:relative}.yf-cv{display:block;width:100%}.yf-tip{display:none;position:absolute;transform:translate(-50%,-100%);background:#0B1F5E;color:#fff;border-radius:8px;padding:8px 12px;pointer-events:none;box-shadow:0 6px 18px rgba(5,15,50,.4);white-space:nowrap;font-size:13px;z-index:3}.yf-tip b{display:block;font-size:14px}.yf-tip span{display:block;color:#C9D7FF;margin-top:2px}.ov-act .pm-ai{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;padding:11px 20px;background:#FFC629;color:#12265C;cursor:pointer}.ov-act .pm-ai:hover{background:#FFD45C}.ov-act .pm-ai:focus-visible{outline:3px solid #fff}@media(max-width:760px){.yst{padding:14px 12px;border-radius:12px}.yst-w{overflow-x:auto;margin:0 -12px}#yst-f{width:960px}}';document.head.appendChild(st);
+})();
+</script>
+<script>
+/* 2026-12-31 포장2팀 근무일보 2027년 양식: 2027-01-01 일지부터 — 제목 「상온포장 2팀」 · 조/중/석/심을 서명 옆으로 · 맨 오른쪽 「비고 및 OT 내역」 · 20줄 (칸 이름은 그대로라 집계 · 저장 내용은 그대로 · 2026년 일지는 예전 모양) */
+(function(){'use strict';if(window.__YUM_PK2V27__)return;window.__YUM_PK2V27__=1;
+var ORD=['임채범','손형완','정낙만','한승헌','이현근','김영길','박현호','한규범','김영민','김정현','함진식','김동규','한성민','황상언','이명환','권구현','김휘엽','홍빈','김원준','천범우'],N=20,FROM='2027-01-01';
+var W=[560,800,1250,1200,1200,1050,850,850,1600,520,520,520,520,4960],TW=16400;
+function p2(v){return ('0'+(+v)).slice(-2)}
+function full(g,ed){if(!ed)return g||{};var m=/[?&]edit=([^&]+)/.exec(location.hash),id=m?decodeURIComponent(m[1]):'',d=id&&(DB.data.docs||[]).filter(function(x){return x&&x.id===id})[0];return d?Object.assign({pdate:(d.data||{}).pdate||d.createdAt||''},(d.data||{}).grid||{},g||{}):id?null:(g||{})}
+function day(g,ed){if(!g)return '';if(g.dM&&g.dD)return (g.dY||new Date().getFullYear())+'-'+p2(g.dM)+'-'+p2(g.dD);if(g.pdate)return String(g.pdate).slice(0,10);if(!ed)return '';var t=new Date();return t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate())}
+var BASE="font-family:'Malgun Gothic','맑은 고딕',sans-serif;border:0 none!important;background:transparent!important;vertical-align:middle!important;";
+function tx(f,t,g0,ed){if(!f||f.code!=='FRM-069'||!t||!t.blocks||t.pk27)return t;var g=full(g0,ed),ds=day(g,ed);if(!ds||ds<FROM)return t;
+ var T=t.blocks.filter(function(b){return b&&b.w&&b.w.length===14})[0];if(!T)return t;
+ var val=function(k,dv){return String((g[k]!=null?g[k]:dv)||'').trim()},P=[];
+ T.rows.forEach(function(r,i){if(!r||r.length!==14||!/^m69_nm\d+$/.test((r[2]||{}).k||''))return;var nm=val(r[2].k,r[2].dv).replace(/\s/g,''),q=ORD.indexOf(nm),has=!!nm||r.slice(3).some(function(c){return c&&c.k&&val(c.k)});P.push({r:r,i:i,q:nm?(q<0?500+i:q):has?700+i:900+i,has:has})});
+ if(P.length<N)return t;P.sort(function(a,b){return a.q-b.q});P=P.filter(function(x,i){return i<N||x.has});
+ var ro=function(r){return r.slice(0,9).concat(r.slice(10,14),[r[9]])},H=ro(T.rows[0]).map(function(c,i){c=Object.assign({},c,{b:1,a:'c'});if(i===0)c.x='';if(i===13)c.x='비고 및 OT 내역';return c});
+ var rows=[H].concat(P.map(function(p,n){return ro(p.r).map(function(c,i){if(i===0)return Object.assign({},c,{x:String(n+1),b:1});if(i===1)return Object.assign({},c,{st:p.r[2].st});return c})}));
+ var D=t.blocks.filter(function(b){return b&&b.w&&b.w.length===1&&JSON.stringify(b.rows||'').indexOf('{dl2}')>=0})[0],tst=function(m){return ';table-layout:fixed;border-collapse:collapse;margin:'+m+' auto 0;'};
+ return Object.assign({},t,{land:1,pk27:1,blocks:[
+  {t:'tbl',x2:1,w:[TW],h:[36],rows:[[{tpl:'{r:24:b:상온포장 2팀}',a:'c',st:BASE+'text-align:center!important;'}]],tst:tst('0pt')},
+  D?Object.assign({},D,{w:[TW],h:[20]}):{t:'tbl',x2:1,w:[TW],h:[20],rows:[[{tpl:'{dl2}',a:'r',st:239}]],tst:tst('0pt')},
+  Object.assign({},T,{w:W.slice(),h:[24].concat(P.map(function(){return Math.min(23,Math.floor(4600/P.length)/10)})),rows:rows,tst:tst('3pt')})]})}
+function hook(){var o=window.yumTplPrep;if(o&&o.__pk27)return;var n=function(f,t,g,ed){var r=o?o.apply(this,arguments):t;try{return tx(f,r||t,g,ed)}catch(e){console.warn('[포장2팀 양식]',e);return r}};if(o)Object.keys(o).forEach(function(k){n[k]=o[k]});n.__pk27=1;window.yumTplPrep=n}
+hook();setTimeout(hook,1800);setTimeout(hook,4400);
 })();
 </script>
 </body>
