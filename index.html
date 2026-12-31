@@ -26849,6 +26849,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'12.31',v:'v.15-226',tag:'doc',t:'일지 파일 불러오기',by:'함진식',ds:'사라진 일지를 파일에서 다시 넣는 버튼을 「시스템 → 숨긴 메뉴 · 백업」에 추가했습니다. 같은 날짜 일지가 이미 있으면 넣지 않습니다.'},
  {d:'12.31',v:'v.15-225',tag:'doc',t:'상온포장2팀 근무일보 2027년 양식 · DE일보가 옛 양식으로 돌아가던 것 수정',by:'함진식',ds:'상온포장2팀 근무일보를 2027년 1월 1일 일지부터 새 양식(20명 · 식사 칸을 서명 옆으로 · 비고 및 OT 내역)으로 바꿨습니다. 일지를 쓰다가 새로고침되면 DE생산 현황 일보 등이 옛 양식으로 보이던 것을 고쳤습니다. · 근무일보 인쇄 때 식사 칸 숫자가 왼쪽에 붙던 것을 가운데로 · 생산 · 근무 계획의 포장팀 근무 표에서 A호기 2팀이 1팀 칸에 나오던 것과, 올린 계획서보다 포털 자료가 먼저 떴다 바뀌던 것 수정'},
  {d:'12.31',v:'v.15-224',tag:'oee',t:'포장기 중간 CIP → 성능 손실 · 포장팀 미배정 인원 표시',by:'함진식',ds:'포장기 OEE에서 ⑧ 중간 CIP(기계 멸균 깨짐 등 계획에 없던 것)를 시간 손실에서 성능 손실로 옮겼습니다. 지난 날짜도 같은 기준으로 다시 계산되며, 계획된 중간 CIP(8-1)는 그대로 계산에서 뺍니다. · 생산 · 근무 계획의 포장팀 근무 표에 호기 미배정 인원 표시 · 하루 시간 그림에서 고장이 순간정지로 묶여 보이던 것을 따로 나눔'},
  {d:'12.31',v:'v.15-223',tag:'plan',t:'포장팀 근무 계획서 읽기 오류 수정 · 제품명 한 줄 · 1팀/2팀 표시',by:'함진식',ds:'포장팀 주간근무 계획서의 요일 칸 모양이 달라도 읽도록 고쳤습니다. 생산 계획의 제품명은 한 줄로 나오고, 포장팀 근무 표에 1팀(전포장) · 2팀(후포장)과 오전조 · 오후조를 표시합니다. · 설비 타임라인에서 생산 종료 ~ CIP 시작 시간을 「준비교체」가 아닌 CIP에 넣었습니다.'},
@@ -28310,9 +28311,9 @@ hook();setTimeout(hook,1500);setTimeout(hook,4000);setTimeout(hook,9000);
 <script>/*__YUM_HIDEMENU__*/(function(){
 window.yumHiddenMenu=function(){try{var M=DB.data.menuShow=DB.data.menuShow||{},L=[['dash','대시보드'],['kpi','KPI']];
  var h='<div style="display:flex;flex-direction:column;gap:12px;font-size:14px"><div>숨긴 메뉴는 화면에서만 빠지고 자료는 그대로 남아 있습니다.</div>'+L.map(function(x){return '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-hm="'+x[0]+'"'+(M[x[0]]?' checked':'')+'> '+x[1]+' 메뉴 보이기</label>'}).join('')+
- '<button type="button" class="btn btn-o" id="hm-bk">백업 파일 받기 (포털 전체 자료 · JSON)</button></div>';
+ '<button type="button" class="btn btn-o" id="hm-bk">백업 파일 받기 (포털 전체 자료 · JSON)</button><button type="button" class="btn btn-o" id="hm-doc">일지 파일 불러오기</button></div>';
  U.modal('숨긴 메뉴 · 백업',h);setTimeout(function(){document.querySelectorAll('[data-hm]').forEach(function(c){c.onchange=function(){M[c.getAttribute('data-hm')]=c.checked?1:0;try{DB.save()}catch(e){}try{if(window.SupaSync&&SupaSync.on())SupaSync.queuePush()}catch(e){}try{App.render()}catch(e){}}});
-  var b=document.getElementById('hm-bk');if(b)b.onclick=function(){try{var t=new Date(Date.now()+9*3600e3).toISOString().slice(0,16).replace(/[-:T]/g,'');var bl=new Blob([JSON.stringify(DB.data)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='업무포털_백업_'+t+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}catch(e){alert('백업 실패: '+e)}}},50)}catch(e){alert('열 수 없습니다: '+e)}};
+  var bd=document.getElementById('hm-doc');if(bd)bd.onclick=function(){window.yumDocFilePick()};var b=document.getElementById('hm-bk');if(b)b.onclick=function(){try{var t=new Date(Date.now()+9*3600e3).toISOString().slice(0,16).replace(/[-:T]/g,'');var bl=new Blob([JSON.stringify(DB.data)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='업무포털_백업_'+t+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}catch(e){alert('백업 실패: '+e)}}},50)}catch(e){alert('열 수 없습니다: '+e)}};
 })();</script>
 <script>/*__YUM_RCPSEL__ 2026-12-17 B · D호기 생산작업일보 레시피 24,000 / 26,500 고르기*/(function(){
 var C={'FRM-023':'p23','FRM-049':'p49'};
@@ -28869,6 +28870,25 @@ function tx(f,t,g0,ed){if(!f||f.code!=='FRM-069'||!t||!t.blocks||t.pk27)return t
   Object.assign({},T,{w:W.slice(),h:[24].concat(P.map(function(){return Math.min(23,Math.floor(4600/P.length)/10)})),rows:rows,tst:tst('3pt')})]})}
 function hook(){var o=window.yumTplPrep;if(o&&o.__pk27)return;var n=function(f,t,g,ed){var r=o?o.apply(this,arguments):t;try{return tx(f,r||t,g,ed)}catch(e){console.warn('[포장2팀 양식]',e);return r}};if(o)Object.keys(o).forEach(function(k){n[k]=o[k]});n.__pk27=1;window.yumTplPrep=n}
 hook();setTimeout(hook,1800);setTimeout(hook,4400);
+})();
+</script>
+<script>
+/* 2026-12-31 사라진 일지를 파일에서 다시 넣기 (시스템 → 숨긴 메뉴 · 백업 → 일지 파일 불러오기): 새 일지로만 저장 · 같은 양식 · 같은 날짜가 이미 있으면 넣지 않음 */
+(function(){'use strict';if(window.__YUM_DOCFILE__)return;window.__YUM_DOCFILE__=1;
+function dayOf(d){var x=d.data||{},g=x.grid||{},p=function(v){return ('0'+(+v)).slice(-2)};return g.dY&&+g.dM&&+g.dD?g.dY+'-'+p(g.dM)+'-'+p(g.dD):String(x.pdate||'').slice(0,10)}
+window.yumDocFileLoad=function(j){var u=Auth.user();if(!u)throw new Error('로그인이 필요합니다');
+ if(!j||j.kind!=='yum-doc'||!/^FRM-\d+$/.test(j.form||'')||!/^\d{4}-\d{2}-\d{2}$/.test(j.pdate||'')||!j.grid||typeof j.grid!=='object')throw new Error('일지 파일이 아닙니다');
+ if(window.yumDocSynced&&!yumDocSynced())throw new Error('서버 자료를 받는 중입니다. 잠시 뒤 다시 눌러 주세요');
+ var f=(DB.data.forms||[]).filter(function(x){return x&&x.code===j.form})[0];if(!f)throw new Error('양식이 없습니다');
+ if((DB.data.docs||[]).some(function(d){return d&&d.formId===f.id&&!d.deleted&&d.status!=='deleted'&&dayOf(d)===j.pdate}))throw new Error(j.pdate+' 일지가 이미 있습니다');
+ var g={};Object.keys(j.grid).forEach(function(k){if(/^[\w-]+$/.test(k))g[k]=String(j.grid[k])});g.dY=j.pdate.slice(0,4);g.dM=String(+j.pdate.slice(5,7));g.dD=String(+j.pdate.slice(8));
+ var now=new Date().toISOString(),data={pdate:j.pdate,grid:g},t='['+f.name+'] '+j.pdate;try{if(window.yumDocTag)t+=window.yumDocTag(f,data)}catch(e){}
+ var d={id:uid(),docNo:newDocNo(),formId:f.id,title:t,authorId:u.id,dept:u.dept,createdAt:now,updatedAt:now,savedAt:now,status:'saved',version:1,data:data,attachments:[],audit:[],apprLine:null,signs:{}};
+ DB.data.docs.unshift(d);addAudit(d,u.name,'저장','파일에서 다시 넣음');try{if(window.yumCell&&yumCell.stamp(d,{},now))d.dataAt=now}catch(e){}
+ DB.save();try{Auth.log(u,'DOC_SAVE',f.name+' 파일에서 다시 넣음 ('+d.docNo+')')}catch(e){}
+ try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data).then(function(er){if(er)U.toast('서버에 아직 저장되지 않았습니다. 잠시 후 자동으로 다시 올립니다.','bad')})}}catch(e){}
+ return d};
+window.yumDocFilePick=function(){var i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.style.display='none';document.body.appendChild(i);i.onchange=function(){var fl=i.files&&i.files[0];i.remove();if(!fl)return;var r=new FileReader();r.onload=function(){try{var d=window.yumDocFileLoad(JSON.parse(r.result));try{U.closeModal()}catch(e){}U.toast('일지를 다시 넣었습니다.','ok');App.go('#/doc/'+d.id)}catch(e){alert('넣지 못했습니다: '+e.message)}};r.readAsText(fl)};i.click()};
 })();
 </script>
 </body>
