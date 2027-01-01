@@ -1014,7 +1014,7 @@ console.log('[확장 모듈 39] 홈페이지 리뉴얼 로드 완료');
           <div class="field"><label class="f">이메일 <span style="font-weight:500;color:var(--faint)">(선택)</span></label><input type="text" id="su-email" placeholder="입력하지 않아도 됩니다" autocomplete="off"></div>
         </div>
         <div class="field"><label class="f">전화번호 <span style="font-weight:500;color:var(--faint)">(선택)</span></label><input type="tel" id="su-phone" placeholder="입력하지 않아도 됩니다"></div>
-        <div class="field"><label class="f">비밀번호 * <span style="font-weight:500;color:var(--faint)">(길이·문자 제한 없음, 특수문자 사용 가능)</span></label><input type="password" id="su-pw" autocomplete="new-password"></div>
+        <div class="field"><label class="f">비밀번호 * <span style="font-weight:500;color:var(--faint)">(8자 이상 · 영문과 숫자 함께)</span></label><input type="password" id="su-pw" autocomplete="new-password"></div>
         <div class="field"><label class="f">비밀번호 확인 *</label><input type="password" id="su-pw2" autocomplete="new-password"></div>
         <button class="btn btn-p" style="width:100%;padding:13px">회원가입 신청</button>
         <div class="auth-err" id="su-err"></div>
@@ -1023,12 +1023,7 @@ console.log('[확장 모듈 39] 홈페이지 리뉴얼 로드 완료');
       </form>
 
       <form id="f-reset" style="display:none" onsubmit="return Auth.reset(event)">
-        <div class="field"><label class="f">사번</label><input type="text" id="rs-emp" required></div>
-        
-        <button class="btn btn-p" style="width:100%;padding:13px">임시 비밀번호 발급 요청</button>
-        <div class="auth-err" id="rs-err"></div>
-        <div class="auth-ok" id="rs-ok"></div>
-        <div class="auth-note">※ 실제 운영 시 메일 발송(SMTP)으로 처리됩니다. 데모에서는 임시 비밀번호를 화면에 표시합니다.</div>
+        <div class="auth-note" style="font-size:14px;line-height:1.8">비밀번호를 잊으셨으면 <b>팀장 또는 관리자</b>에게 초기화를 요청해 주세요. (내선 8210)</div><div class="auth-err" id="rs-err"></div><div class="auth-ok" id="rs-ok"></div>
       </form>
     </div>
     <div style="text-align:center;margin-top:22px"><a href="#" onclick="App.goLanding();return false" style="color:var(--blue-soft);font-size:13px">← 기업 홈페이지로 돌아가기</a></div>
@@ -1077,6 +1072,13 @@ console.log('[확장 모듈 39] 홈페이지 리뉴얼 로드 완료');
 <script>if(!window.supabase){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')}</script>
 <script>
 /* ============ UTILS ============ */
+/* 2027-01-01 비밀번호 규칙 */
+const YUM_WEAK='46708f23d682fef9aa996ecbb139bfb6c9ffdc039905ad6ad5c85a88b9411d97';
+async function yumWeakPw(p){return (await sha256(String(p||'')))===YUM_WEAK}
+async function yumPwRule(p,emp){p=String(p||'');if(p.length<8||!/[A-Za-z]/.test(p)||!/\d/.test(p))return '비밀번호는 8자 이상, 영문과 숫자를 함께 써 주세요.';
+ if(emp&&p.toLowerCase().indexOf(String(emp).toLowerCase())>=0)return '비밀번호에 사번을 넣을 수 없습니다.';
+ if(await yumWeakPw(p))return '이 비밀번호는 쓸 수 없습니다. 다른 비밀번호를 입력해 주세요.';return ''}
+function yumTmpPw(){const C='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz',N='23456789',A=C+N,x=new Uint32Array(12);crypto.getRandomValues(x);let o='';for(let i=0;i<12;i++){const S=i===0?C:i===1?N:A;o+=S[x[i]%S.length]}return o}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>'id-'+Math.random().toString(36).slice(2,10);
@@ -1108,8 +1110,7 @@ const DB={
    if(!this.data){if(prev){this.data=prev;return}this.data=Seed.build();this.save()}
    if(this.data._idbDocs){/* 2026-12-04 두 번째로 불릴 때: 메모리에 이미 있는 일지는 그대로 */this.data.docs=(prev&&prev.docs)||this.data.docs||[];this.data.trash=(prev&&prev.trash)||this.data.trash||[];if(prev&&prev.purged)this.data.purged=prev.purged}
    try{if(!window.__yumIdbAsked){window.__yumIdbAsked=1;yumIdbLoad()}}catch(e){window.__yumIdbOK=true}
-   /* 기본 비밀번호 해시 (데모 계정만, 운영 전환 시 서버(Auth)가 담당) */
-   for(const u of this.data.users){if(u.pwDefault&&!u.pwHash){sha256(u.empNo+'::Pass123!').then(h=>{u.pwHash=h;this.save()})}}},
+   },
  save(){try{if(window.__YUM_LSFULL&&Date.now()-window.__YUM_LSFULL<60e3)throw 'skip';var o=this.data;if(window.__YUM_QM){var W=window.__WTPL||{};o=Object.assign({},o);o.forms=(o.forms||[]).map(function(f){if(f&&f.wtpl&&W[f.code]){var g=Object.assign({},f);delete g.wtpl;return g}return f});if(Array.isArray(o.logs)&&o.logs.length>50)o.logs=o.logs.slice(0,50)}yumCachePut(o)}catch(e){if(e!=='skip'){window.__YUM_LSFULL=Date.now();console.warn('[저장 공간] 이 PC 저장 공간이 모자라 10분 동안 포털 자료 사본 저장을 쉽니다 (원본은 서버)')}} if(window.SupaSync)SupaSync.queuePush();},
  /* 실제 운영 전환 지점: 이 메서드만 Supabase(POSTGRES)/REST 로 교체하면 전 화면이 그대로 동작합니다. */
  replace(remote){this.data=remote;this.save()},
@@ -1128,7 +1129,7 @@ const Seed={
     {id:'d5',name:'품질팀',head:'-'},{id:'d6',name:'시스템관리팀',head:'-'},
     {id:'d7',name:'관리지원팀',head:'한경우'}],
    users:[
-    {id:'u-admin2',empNo:'ys20190000',name:'최고관리자',dept:'d8',team:'지원팀',title:'관리자',role:'superadmin',super:true,status:'active',pw:'',pwDefault:true,pwFixedOnce:1,fails:0,lockedUntil:null}],
+    {id:'u-admin2',empNo:'ys20190000',name:'최고관리자',dept:'d8',team:'지원팀',title:'관리자',role:'superadmin',super:true,status:'active',pw:'',pwDefault:false,pwFixedOnce:1,fails:0,lockedUntil:null}],
    forms:[
      {id:'f9',code:'FRM-009',name:'착즙공정일보',origin:'word',line:'L3',active:true,sub:'원본 Word 양식 그대로',desc:'YS-생관-P-300-206 · 착즙 공정 일보 (원산지 표기란 포함)',fields:[{k:'pdate',l:'작성일',t:'date'},{k:'writer',l:'작성자',t:'text'}]},
      {id:'f10',code:'FRM-010',name:'원액생산작업일보',origin:'word',line:'L3',active:true,sub:'원본 Word 양식 그대로',desc:'YS-생관-P-300-202 · 원액 생산 작업 일보',fields:[{k:'pdate',l:'작성일',t:'date'},{k:'writer',l:'작성자',t:'text'}]},
@@ -1316,7 +1317,7 @@ const Auth={
  clearErr(){$$('.auth-err,.auth-ok').forEach(e=>{e.classList.remove('on');e.textContent=e.classList.contains('auth-ok')?e.textContent:''});$('#su-ok').textContent='신청이 접수되었습니다. 관리자 승인 후 로그인할 수 있습니다.'},
  async login(ev){ev.preventDefault();this.clearErr();
   const id=$('#li-id').value.trim(),pw=$('#li-pw').value,auto=$('#li-auto').checked;
-  this._srvR=null;this._srvOk=null;let _fast=false;try{const _l=(DB.data.users||[]).find(x=>String(x.empNo||'').toLowerCase()===id.toLowerCase()||String(x.email||'').toLowerCase()===id.toLowerCase());if(_l&&_l.status==='active'&&_l.pwHash&&(await sha256(_l.empNo+'::'+pw))===_l.pwHash)_fast=true}catch(e){}
+  this._srvR=null;this._srvOk=null;let _fast=false;try{const _l=(DB.data.users||[]).find(x=>String(x.empNo||'').toLowerCase()===id.toLowerCase()||String(x.email||'').toLowerCase()===id.toLowerCase());if(_l&&_l.status==='active'&&_l.pwHash&&!(await yumWeakPw(pw))&&(await sha256(_l.empNo+'::'+pw))===_l.pwHash)_fast=true}catch(e){}
   if(window.SupaSync&&SupaSync.on()){const _sync=async()=>{try{
    let emp=id,em=null;
    if(id.indexOf('@')>=0){em=id;const lu=(DB.data.users||[]).find(x=>(x.email||'').toLowerCase()===id.toLowerCase());emp=lu?lu.empNo:id.split('@')[0]}
@@ -1333,16 +1334,15 @@ const Auth={
   if(!u)return fail(window.SupaSync&&SupaSync.on()&&this._srvOk===false?'사번 또는 비밀번호가 일치하지 않습니다. 가입 신청 후 승인 전이라면 승인을 기다려 주세요.':'등록되지 않은 사번·이메일입니다.');
   if(u.status==='pending')return fail('관리자 승인 대기 중인 계정입니다. 승인 후 로그인해 주세요.');
   if(u.status==='rejected')return fail('가입 신청이 반려된 계정입니다. 시스템관리팀에 문의해 주세요.');
-  if(this._srvOk!==true&&u.lockedUntil&&Date.now()<new Date(u.lockedUntil).getTime()&&!(u.pwDefault===true&&pw==='Pass123!'))return fail(`로그인 실패 횟수 초과로 잠긴 계정입니다. (${new Date(u.lockedUntil).toLocaleTimeString('ko-KR')} 이후 재시도)`);
-  if(!u.pwHash)u.pwHash=await sha256(u.empNo+'::Pass123!');
-  const h=await sha256(u.empNo+'::'+pw);
-  const defOk=(u.pwDefault===true&&pw==='Pass123!');
+  if(this._srvOk!==true&&u.lockedUntil&&Date.now()<new Date(u.lockedUntil).getTime())return fail(`로그인 실패 횟수 초과로 잠긴 계정입니다. (${new Date(u.lockedUntil).toLocaleTimeString('ko-KR')} 이후 재시도)`);
+  const h=await sha256(u.empNo+'::'+pw),defOk=false,_weak=await yumWeakPw(pw);
+  if(_weak&&this._srvOk!==true)return fail(_srvUnk?'서버 응답이 늦어 비밀번호를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.':'이 비밀번호로는 로그인할 수 없습니다. 관리자에게 비밀번호 초기화를 요청해 주세요.');
   if(h!==u.pwHash&&!defOk&&window.SupaSync&&SupaSync.on()&&this._srvOk===true){u.pwHash=h;u.pwChangedAt=new Date().toISOString();u.pwDefault=false;DB.save()}
    if(h!==u.pwHash&&!defOk&&_srvUnk)return fail('서버 응답이 늦어 비밀번호를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요. (이번 시도는 실패 횟수에 넣지 않았습니다)');
    if(h!==u.pwHash&&!defOk){u.fails=(u.fails||0)+1;
    if(u.fails>=5){u.lockedUntil=new Date(Date.now()+10*60*1000).toISOString();DB.save();return fail('로그인 실패 5회 — 계정이 10분간 잠겼습니다.')}
    DB.save();return fail(`비밀번호가 일치하지 않습니다. (${u.fails}/5회) 관리자에게 잠금 해제 문의: 8210`)}
-  if(defOk){u.pwHash=h;u.pwDefault=true;setTimeout(function(){try{U.toast('기본 비밀번호로 로그인했습니다. 보안을 위해 비밀번호를 변경해 주세요.')}catch(e){}},1100)}
+  try{if(_weak)localStorage.setItem('yum_pwmust',JSON.stringify({u:u.id,at:Date.now()}))}catch(e){}
   u.fails=0;u.lockedUntil=null;u.lastLogin=new Date().toISOString();DB.save();
   const sess={uid:u.id,at:Date.now(),exp:auto?Date.now()+30*24*3600*1000:null};
   (auto?localStorage:sessionStorage).setItem(this.sessKey,JSON.stringify(sess));try{auto?localStorage.setItem('yum_auto','1'):localStorage.removeItem('yum_auto')}catch(e){}
@@ -1361,6 +1361,7 @@ const Auth={
   if(!/^ys\d{8}$/.test(emp))return this.err('su-err','사번은 ys + 숫자 8자리 형식입니다. (예: ys20190001)');
   if(!team&&title!=='부문장'&&window.yumDeptName&&window.yumDeptName(dept)==='상온제품생산부문')return this.err('su-err','상온제품생산부문 소속은 팀을 선택해 주세요. (착즙·배합·멸균·포장·지원팀)');
   if(!pw)return this.err('su-err','비밀번호를 입력해 주세요.');
+  {const _e=await yumPwRule(pw,emp);if(_e)return this.err('su-err',_e)}
   if(pw!==pw2)return this.err('su-err','비밀번호와 비밀번호 확인이 서로 다릅니다.');
   if(window.SUPA_URL&&!window.supabase)return this.err('su-err','공유 서버 연결 모듈을 불러오지 못했습니다. 인터넷(사내망 차단 여부)을 확인한 뒤 새로고침해 주세요.');
   if(S&&S.on()){
@@ -1386,14 +1387,7 @@ const Auth={
   }catch(e){console.error('[signup]',e);return this.err('su-err','가입 처리 중 오류가 발생했습니다: '+(e&&e.message?e.message:String(e)))}
   finally{if(btn){btn.disabled=false;btn.textContent=label}if(signed&&S){try{await S.c().auth.signOut()}catch(e){}}}
  },
- async reset(ev){ev.preventDefault();this.clearErr();
-  const emp=$('#rs-emp').value.trim();
-  const u=DB.data.users.find(x=>x.empNo.toLowerCase()===emp.toLowerCase());
-  if(!u)return this.err('rs-err','일치하는 사번이 없습니다. 사번을 확인해 주세요.');
-  const tmp='Temp'+Math.random().toString(36).slice(2,8)+'!';
-  u.pwHash=await sha256(u.empNo+'::'+tmp);u.pwChangedAt=new Date().toISOString();u.pwDefault=false;u.fails=0;u.lockedUntil=null;DB.save();
-  this.log(u,'PW_RESET','임시 비밀번호 발급');
-  const ok=$('#rs-ok');ok.innerHTML=`임시 비밀번호: <b>${esc(tmp)}</b> — 로그인 후 반드시 변경하세요. (운영 전환 시 이메일 발송으로 대체)`;ok.classList.add('on');return false},
+ async reset(ev){if(ev)ev.preventDefault();return false},
  logout(silent){sessionStorage.removeItem(this.sessKey);localStorage.removeItem(this.sessKey);try{localStorage.removeItem('yum_auto')}catch(e){}if(window.SupaSync&&SupaSync.on()){try{SupaSync.c().auth.signOut()}catch(e){}}
   if(!silent){U.toast('로그아웃되었습니다.');App.goLanding()}else App.show('landing')},
  log(u,act,d){DB.data.logs.unshift({at:new Date().toISOString(),u:u?u.name:'비로그인',act,ip:'10.20.x.x',d});DB.data.logs=DB.data.logs.slice(0,300);DB.save()},
@@ -2238,7 +2232,7 @@ Views.profile=function(){const me=Auth.user();
   +'<tr><th>권한</th><td><span class="badge bg-navy">'+roleLabel[me.role]+'</span></td></tr>'
   +'<tr><th>이메일</th><td>'+esc(me.email)+'</td></tr><tr><th>전화</th><td>'+esc(me.phone||'-')+'</td></tr>'
   +'<tr><th>최근 로그인</th><td>'+fmtDT(me.lastLogin)+'</td></tr></tbody></table></div>';
- const pw='<div class="panel"><div class="ph"><h3>비밀번호 변경</h3></div><div class="field"><label class="f">현재 비밀번호</label><input type="password" id="pc-cur"></div><div class="field"><label class="f">새 비밀번호 (제한 없음 · 특수문자 가능)</label><input type="password" id="pc-new"></div><div class="field"><label class="f">새 비밀번호 확인</label><input type="password" id="pc-new2"></div><button class="btn btn-p" onclick="Auth.changePw()">변경</button></div>';
+ const pw='<div class="panel"><div class="ph"><h3>비밀번호 변경</h3></div><div class="field"><label class="f">현재 비밀번호</label><input type="password" id="pc-cur"></div><div class="field"><label class="f">새 비밀번호 (8자 이상 · 영문과 숫자 함께)</label><input type="password" id="pc-new"></div><div class="field"><label class="f">새 비밀번호 확인</label><input type="password" id="pc-new2"></div><button class="btn btn-p" onclick="Auth.changePw()">변경</button></div>';
  const act='<div class="panel" style="margin-top:18px"><div class="ph"><h3>나의 활동 요약</h3></div><div class="grid g4">'
   +[['내 문서',DB.data.docs.filter(d=>d.authorId===me.id).length],['결재 대기',myTodoApprovals().length],['결재 완료 이력',DB.data.docs.filter(d=>d.apprLine&&d.apprLine.steps.some(s=>s.userId===me.id&&s.status==='approved')).length],['보관 문서',DB.data.docs.filter(d=>d.authorId===me.id&&['completed','archived'].indexOf(d.status)>=0).length]].map(a=>'<div class="kpi"><div class="kl">'+a[0]+'</div><div class="kv">'+a[1]+'<small>건</small></div></div>').join('')+'</div></div>';
  return head+'<div class="grid g32">'+info+pw+'</div>'+act;
@@ -2306,7 +2300,7 @@ const Admin={
  unlock(id){const u=userById(id);u.status='active';u.statusAt=new Date().toISOString();u.fails=0;u.lockedUntil=null;DB.save();U.toast('잠금이 해제되었습니다.','ok');App.render();},
  setRole(id,role){const u=userById(id);u.role=role;u.infoAt=new Date().toISOString();DB.save();Auth.log(Auth.user(),'USER_ROLE',u.name+' → '+roleLabel[role]);U.toast('권한이 변경되었습니다.','ok');},
  resetPw(id){const u=userById(id);U.confirm(u.name+'님의 비밀번호를 초기화하시겠습니까? (임시 비밀번호가 표시됩니다)',async function(){
-  const tmp='Temp'+Math.random().toString(36).slice(2,8)+'!';u.pwHash=await sha256(u.empNo+'::'+tmp);u.pwChangedAt=new Date().toISOString();u.pwDefault=false;u.fails=0;DB.save();
+  const tmp=yumTmpPw();u.pwHash=await sha256(u.empNo+'::'+tmp);u.pwChangedAt=new Date().toISOString();u.pwDefault=false;u.fails=0;DB.save();
   U.modal('임시 비밀번호','<p style="font-size:16px"><b>'+esc(u.name)+'</b> ('+esc(u.empNo)+')<br><br>임시 비밀번호: <b style="color:var(--blue);font-size:20px">'+esc(tmp)+'</b></p><p style="margin-top:12px;font-size:12.5px;color:var(--muted)">운영 전환 시 사용자 이메일로 발송됩니다.</p>',{size:'sm'});});},
  editInfo(id){const u=userById(id);if(!u)return;
   const opts=(DB.data.departments||[]).filter(function(d){return d.id===u.dept||!window.yumDeptShow||yumDeptShow(d)}).map(function(d){return '<option value="'+esc(d.id)+'"'+(u.dept===d.id?' selected':'')+'>'+esc(d.name)+'</option>'}).join('');
@@ -2371,11 +2365,11 @@ const NotionAdmin={
 };
 /* ============ 비밀번호 변경 / INIT ============ */
 Auth.changePw=async function(){const me=Auth.user();const cur=document.getElementById('pc-cur').value,nw=document.getElementById('pc-new').value,nw2=document.getElementById('pc-new2').value;
- if(!me.pwHash)me.pwHash=await sha256(me.empNo+'::Pass123!');
  if(await sha256(me.empNo+'::'+cur)!==me.pwHash)return U.toast('현재 비밀번호가 일치하지 않습니다.','bad');
  if(!nw)return U.toast('새 비밀번호를 입력해 주세요.','bad');
  if(nw!==nw2)return U.toast('새 비밀번호가 일치하지 않습니다.','bad');
- if(nw==='Pass123!')return U.toast('기본 비밀번호와 다른 비밀번호를 입력해 주세요.','bad');
+ {const _e=await yumPwRule(nw,me.empNo);if(_e)return U.toast(_e,'bad')}
+ if(nw===cur)return U.toast('지금 비밀번호와 다른 비밀번호를 입력해 주세요.','bad');
  /* 서버(로그인 서버) 비밀번호를 먼저 바꾸고, 성공했을 때만 포털 비밀번호도 바꿈 — 한쪽만 바뀌어 예전 비밀번호로 되돌아가던 문제 방지 */
  if(window.SupaSync&&SupaSync.on()){var se='';try{var c=SupaSync.c(),ss=null;try{ss=await c.auth.getSession()}catch(e){}
    if(!(ss&&ss.data&&ss.data.session)){var em=me.authEmail||me.email||await SupaSync.resolveEmail(me.empNo);await SupaSync.ensureSession(me.empNo,cur,em,false)}
@@ -3682,15 +3676,9 @@ function heal(tag){
   DB.data.users.forEach(function(u){
    if((u.empNo||'').toLowerCase()==='ys20190000'){
     if(u.fails||u.lockedUntil||u.status!=='active'){u.fails=0;u.lockedUntil=null;u.status='active';fixed++}
-    if(!u.pwFixedOnce){u.pwFixedOnce=1;if(u.pwDefault!==true){u.pwDefault=true;fixed++}}
    }
   });
   var ps=[];
-  DB.data.users.forEach(function(u){
-   if(u.pwDefault===true&&u.status!=='locked'&&u.empNo&&!u.pwHash){
-    ps.push(sha256(u.empNo+'::Pass123!').then(function(h){if(!u.pwHash){u.pwHash=h;u.pwFixedAt=new Date().toISOString();return true}return false}));
-   }
-  });
   return Promise.all(ps).then(function(r){if(r.some(Boolean)||fixed){DB.save();console.log('['+tag+'] 기본 비밀번호/잠금 복구 완료 (해시 '+r.filter(Boolean).length+'건, 잠금·상태 '+fixed+'건)')}return true});
  }catch(e){console.error('['+tag+'] 비밀번호 복구 실패',e);return Promise.resolve(false)}
 }
@@ -3859,7 +3847,7 @@ function heal(){
   if(!sup){
    var dep=(d.departments||[]).filter(function(x){return x.name==='상온제품생산부문'})[0];
    sup={id:'u-admin2',empNo:'ys20190000',name:'최고관리자',dept:dep?dep.id:'d8',team:'지원팀',title:'관리자',
-        role:'superadmin',super:true,status:'active',pw:'',pwDefault:true,pwFixedOnce:1,fails:0,lockedUntil:null};
+        role:'superadmin',super:true,status:'active',pw:'',pwDefault:false,pwFixedOnce:1,fails:0,lockedUntil:null};
    us.push(sup);
   }
   sup.name='최고관리자';sup.empNo='ys20190000';sup.role='superadmin';sup.super=true;sup.status='active';
@@ -12576,7 +12564,7 @@ Views.profile=function(){
   '<button class="btn btn-p" onclick="yumMe.save()">저장</button></div>';
  h+='<div style="display:flex;flex-direction:column;gap:18px"><div class="panel"><div class="ph"><h3>비밀번호 변경</h3></div>'+
   '<div class="field"><label class="f">현재 비밀번호</label><input type="password" id="pc-cur" autocomplete="current-password"></div>'+
-  '<div class="field"><label class="f">새 비밀번호</label><input type="password" id="pc-new" autocomplete="new-password"></div>'+
+  '<div class="field"><label class="f">새 비밀번호 (8자 이상 · 영문과 숫자 함께)</label><input type="password" id="pc-new" autocomplete="new-password"></div>'+
   '<div class="field"><label class="f">새 비밀번호 확인</label><input type="password" id="pc-new2" autocomplete="new-password"></div>'+
   (u.pwDefault?'<div class="mi-warn">기본 비밀번호를 사용 중입니다. 변경해 주세요.</div>':'')+
   '<button class="btn btn-p" onclick="Auth.changePw()">비밀번호 변경</button></div>'+
@@ -14610,10 +14598,6 @@ window.yumReconnect=reconnect;
 /* 로그인: 포털 비밀번호는 맞는데 서버가 거부하고, 서버는 아직 예전 기본 비밀번호인 경우 → 서버 비밀번호를 맞춤 */
 var _al=S.afterLogin.bind(S);
 S.afterLogin=async function(u,pw){
- try{if(S.on()&&Auth._srvOk===false&&pw&&pw!=='Pass123!'){
-  var em=u.authEmail||u.email,r=await S.ensureSession(u.empNo,'Pass123!',em,false);
-  if(r.ok){var ur=await S.c().auth.updateUser({password:await S.authPw(u.empNo,pw)});if(!(ur&&ur.error)){Auth._srvOk=true;console.log('[SupaSync] 서버 비밀번호를 포털 비밀번호로 맞췄습니다.')}}
- }}catch(e){}
  return _al(u,pw)};
 console.log('[확장 모듈 57] 서버 동기화 실패 보강 로드 완료');
 })();
@@ -26849,6 +26833,7 @@ window.yumOeeStd.print=print;
 var ROUTE='#/changelog';
 var TAGS={dash:'대시보드',oee:'OEE',mix:'혼합수율',stb:'안정성',ap:'결재',ppl:'인원 · 근무'};
 var LOG=[
+ {d:'1.1',v:'v.15-227',tag:'fix',t:'로그인 · 비밀번호 보안 강화',by:'함진식',ds:'비밀번호를 잊으면 관리자에게 초기화를 요청하도록 바꾸고, 새 비밀번호는 8자 이상 영문과 숫자를 함께 쓰도록 했습니다.'},
  {d:'12.31',v:'v.15-226',tag:'doc',t:'일지 파일 불러오기',by:'함진식',ds:'사라진 일지를 파일에서 다시 넣는 버튼을 「시스템 → 숨긴 메뉴 · 백업」에 추가했습니다. 같은 날짜 일지가 이미 있으면 넣지 않습니다.'},
  {d:'12.31',v:'v.15-225',tag:'doc',t:'상온포장2팀 근무일보 2027년 양식 · DE일보가 옛 양식으로 돌아가던 것 수정',by:'함진식',ds:'상온포장2팀 근무일보를 2027년 1월 1일 일지부터 새 양식(20명 · 식사 칸을 서명 옆으로 · 비고 및 OT 내역)으로 바꿨습니다. 일지를 쓰다가 새로고침되면 DE생산 현황 일보 등이 옛 양식으로 보이던 것을 고쳤습니다. · 근무일보 인쇄 때 식사 칸 숫자가 왼쪽에 붙던 것을 가운데로 · 생산 · 근무 계획의 포장팀 근무 표에서 A호기 2팀이 1팀 칸에 나오던 것과, 올린 계획서보다 포털 자료가 먼저 떴다 바뀌던 것 수정'},
  {d:'12.31',v:'v.15-224',tag:'oee',t:'포장기 중간 CIP → 성능 손실 · 포장팀 미배정 인원 표시',by:'함진식',ds:'포장기 OEE에서 ⑧ 중간 CIP(기계 멸균 깨짐 등 계획에 없던 것)를 시간 손실에서 성능 손실로 옮겼습니다. 지난 날짜도 같은 기준으로 다시 계산되며, 계획된 중간 CIP(8-1)는 그대로 계산에서 뺍니다. · 생산 · 근무 계획의 포장팀 근무 표에 호기 미배정 인원 표시 · 하루 시간 그림에서 고장이 순간정지로 묶여 보이던 것을 따로 나눔'},
@@ -28889,6 +28874,30 @@ window.yumDocFileLoad=function(j){var u=Auth.user();if(!u)throw new Error('로�
  try{if(window.SupaSync&&SupaSync.on()){clearTimeout(SupaSync.pushT);SupaSync.pushNow(DB.data).then(function(er){if(er)U.toast('서버에 아직 저장되지 않았습니다. 잠시 후 자동으로 다시 올립니다.','bad')})}}catch(e){}
  return d};
 window.yumDocFilePick=function(){var i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.style.display='none';document.body.appendChild(i);i.onchange=function(){var fl=i.files&&i.files[0];i.remove();if(!fl)return;var r=new FileReader();r.onload=function(){try{var d=window.yumDocFileLoad(JSON.parse(r.result));try{U.closeModal()}catch(e){}U.toast('일지를 다시 넣었습니다.','ok');App.go('#/doc/'+d.id)}catch(e){alert('넣지 못했습니다: '+e.message)}};r.readAsText(fl)};i.click()};
+})();
+</script>
+<script>
+/* 2027-01-01 기본 비밀번호로 들어온 계정은 비밀번호를 바꿔야 화면을 쓸 수 있게 */
+(function(){
+if(window.__YUM_PWMUST__)return;window.__YUM_PWMUST__=1;
+if(/[?&]embed=1(&|$)/.test(location.search))return;
+function need(){try{var u=Auth.user();if(!u||u.status!=='active')return null;var f=JSON.parse(localStorage.getItem('yum_pwmust')||'null');return f&&f.u===u.id&&!(Date.parse(u.pwChangedAt||0)>f.at)?u:null}catch(e){return null}}
+function chk(){var b=document.getElementById('yum-pwmust'),u=need();
+ if(!u){if(b)b.remove();return}
+ if(b)return;
+ b=document.createElement('div');b.id='yum-pwmust';b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');
+ b.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;padding:16px';
+ b.innerHTML='<form style="background:#fff;border-radius:14px;padding:26px;width:100%;max-width:400px;color:#12233F"><h3 style="margin:0 0 6px;font-size:19px">비밀번호를 바꿔 주세요</h3><p style="margin:0 0 16px;font-size:14px;color:#475569">8자 이상 · 영문과 숫자 함께</p>'+
+  '<div class="field"><label class="f">현재 비밀번호</label><input type="password" id="pc-cur" autocomplete="current-password"></div><div class="field"><label class="f">새 비밀번호</label><input type="password" id="pc-new" autocomplete="new-password"></div><div class="field"><label class="f">새 비밀번호 확인</label><input type="password" id="pc-new2" autocomplete="new-password"></div><div id="yum-pwmust-e" style="color:#B91C1C;font-size:14px;min-height:20px;margin-bottom:8px"></div>'+
+  '<div style="display:flex;gap:8px"><button type="button" class="btn btn-o" data-out>로그아웃</button><button class="btn btn-p" style="flex:1">비밀번호 변경</button></div></form>';
+ document.body.insertBefore(b,document.body.firstChild);
+ b.querySelector('[data-out]').onclick=function(){b.remove();Auth.logout()};
+ b.querySelector('form').onsubmit=async function(ev){ev.preventDefault();var t=U.toast,e=document.getElementById('yum-pwmust-e'),bt=b.querySelector('.btn-p');e.textContent='';bt.disabled=true;
+  U.toast=function(m,k){if(k==='bad')e.textContent=m;else t.apply(U,arguments)};
+  try{await Auth.changePw()}catch(x){e.textContent='바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'}finally{U.toast=t;bt.disabled=false}
+  chk()};
+}
+setInterval(chk,1000);window.addEventListener('load',chk);window.yumPwMust=chk;
 })();
 </script>
 </body>
